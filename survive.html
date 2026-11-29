@@ -444,15 +444,31 @@ var REPEATABLES = [
     apply: function(){ player.speed *= 1.03; } }
 ];
 /* 強化を取りきった後に残る、消費アイテムの選択肢（力は増えず、しのぐためのもの） */
+var SURVIVE_LATE_CAP = 300;   /* サバイバーのラテ収入は1日300まで（2026-11-29 魔王様決定） */
+var SURVIVE_LATE_KEY = 'surviveLateDailyV1';   /* 端末専用カウンタ（セーブコードには含めない名前） */
+function surviveLateState(){
+  var t = new Date();
+  var d = t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2);
+  var o = null;
+  try { o = JSON.parse(localStorage.getItem(SURVIVE_LATE_KEY) || 'null'); } catch (e) {}
+  if (!o || o.date !== d || typeof o.amount !== 'number') o = { date: d, amount: 0 };
+  return o;
+}
 function addLateFromSurvive(n){
+  var st = surviveLateState();
+  var grant = Math.max(0, Math.min(n, SURVIVE_LATE_CAP - st.amount));
+  if (grant <= 0) return 0;
+  st.amount += grant;
+  try { localStorage.setItem(SURVIVE_LATE_KEY, JSON.stringify(st)); } catch (e) {}
   try {
     var o = JSON.parse(localStorage.getItem('maouSharedSaveV1') || 'null');
     if (!o || o.version !== 1 || !o.wallet) o = { version:1, playerId:'p' + Math.random().toString(36).slice(2, 10), updatedAt:'', wallet:{ late:0 }, items:[], flags:{} };
     if (typeof o.wallet.late !== 'number') o.wallet.late = 0;
-    o.wallet.late += n;
+    o.wallet.late += grant;
     o.updatedAt = new Date().toISOString();
     localStorage.setItem('maouSharedSaveV1', JSON.stringify(o));
   } catch (e) {}
+  return grant;
 }
 var CONSUMABLES = [
   { id: 'consHeal', icon: '🍖', name: '魔王のごちそう', cons: true,
@@ -462,7 +478,7 @@ var CONSUMABLES = [
   { id: 'consLate', icon: '💰', name: 'ラテ袋', cons: true,
     can: function(){ return true; },
     desc: function(){ return 'ラテが30手に入ります　カジノや釣りで使えます'; },
-    apply: function(){ addLateFromSurvive(30); addFloat(player.x, player.y - 46, '💰 ラテ +30', '#ffe27a'); } },
+    apply: function(){ var gBag = addLateFromSurvive(30); addFloat(player.x, player.y - 46, gBag > 0 ? '💰 ラテ +' + gBag : '💰 ラテは本日の上限です', '#ffe27a'); } },
   { id: 'consXp', icon: '⭐', name: '経験のお守り', cons: true,
     can: function(){ return true; },
     desc: function(){ return '次のレベルまでの経験値が、半分入ります'; },
@@ -1009,8 +1025,8 @@ function killEnemy(idx){
   }
   if (e.mech === 'statue') clearStatueOrbs(e);
   addParts(e.x, e.y, e.col, e.boss ? 26 : 8);
-  if (e.bigboss) { dropShards(e.x, e.y, 24, 2); addFloat(e.x, e.y - 40, '大ボス撃破！', '#ffe27a'); dropHeart(e.x, e.y); addLateFromSurvive(150); addFloat(e.x, e.y - 76, '💰 討伐報酬 +150ラテ', '#ffe27a'); }
-  else if (e.boss) { dropShards(e.x, e.y, 10, 2); addFloat(e.x, e.y - 40, 'ボス撃破！', '#ffe27a'); dropHeart(e.x, e.y); var bossLate = e.mid ? 25 : 50; addLateFromSurvive(bossLate); addFloat(e.x, e.y - 76, '💰 討伐報酬 +' + bossLate + 'ラテ', '#ffe27a'); }
+  if (e.bigboss) { dropShards(e.x, e.y, 24, 2); addFloat(e.x, e.y - 40, '大ボス撃破！', '#ffe27a'); dropHeart(e.x, e.y); var gBig = addLateFromSurvive(150); addFloat(e.x, e.y - 76, gBig > 0 ? '💰 討伐報酬 +' + gBig + 'ラテ' : '💰 ラテは本日の上限です', '#ffe27a'); }
+  else if (e.boss) { dropShards(e.x, e.y, 10, 2); addFloat(e.x, e.y - 40, 'ボス撃破！', '#ffe27a'); dropHeart(e.x, e.y); var bossLate = e.mid ? 25 : 50; var gBoss = addLateFromSurvive(bossLate); addFloat(e.x, e.y - 76, gBoss > 0 ? '💰 討伐報酬 +' + gBoss + 'ラテ' : '💰 ラテは本日の上限です', '#ffe27a'); }
   else if (e.type === 'thief' && e.carryVal > 0) { dropShards(e.x, e.y, e.xp + e.carryVal * 2, 1); addFloat(e.x, e.y - 30, 'かけらを取り返した！', '#67e8f9'); if (Math.random() < HEAL_DROP) dropHeart(e.x, e.y); }
   else { dropShards(e.x, e.y, e.xp, 1); if (Math.random() < HEAL_DROP) dropHeart(e.x, e.y); }
   onKillEffects(e);

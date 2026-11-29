@@ -214,11 +214,29 @@ function loadShared(){
     if(s && s.wallet && typeof s.wallet.late === 'number') return s; }catch(e){}
   return {version:1, playerId:'guest', updatedAt:0, wallet:{late:0}, items:[], flags:{}};
 }
+var BRAVE_LATE_CAP = 300;   /* ブレイブのラテ収入は1日300まで（2026-11-29 魔王様決定） */
+var BRAVE_LATE_KEY = 'braveLateDailyV1';   /* 端末専用カウンタ（セーブコードには含めない名前） */
+function braveLateState(){
+  var t = new Date();
+  var d = t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2);
+  var o = null;
+  try{ o = JSON.parse(localStorage.getItem(BRAVE_LATE_KEY) || 'null'); }catch(e){}
+  if(!o || o.date !== d || typeof o.amount !== 'number') o = {date:d, amount:0};
+  return o;
+}
 function addLate(n){
-  if(!n) return;
-  var s = loadShared(); s.wallet.late += n; s.updatedAt = Date.now();
+  if(!n) return 0;
+  var grant = n;
+  if(n > 0){
+    var st = braveLateState();
+    grant = Math.max(0, Math.min(n, BRAVE_LATE_CAP - st.amount));
+    if(grant > 0){ st.amount += grant; try{ localStorage.setItem(BRAVE_LATE_KEY, JSON.stringify(st)); }catch(e){} }
+  }
+  if(!grant) return 0;
+  var s = loadShared(); s.wallet.late += grant; s.updatedAt = Date.now();
   try{ localStorage.setItem(SAVE_KEY, JSON.stringify(s)); }catch(e){}
-  G.late += n;
+  G.late += grant;
+  return grant;
 }
 function getLate(){ var s = loadShared(); return s.wallet.late; }
 
@@ -458,8 +476,8 @@ function hitEnemy(e, dmg, from){
 }
 function killMob(m){
   var i = G.mobs.indexOf(m); if(i>=0) G.mobs.splice(i,1);
-  G.kills++; G.coins += m.coins; addLate(m.coins);
-  addFloat(m.x, m.y-20, m.coins+'ラテ', '#ffd94d'); addPart(m.x, m.y, '#ffe98a', 10);
+  G.kills++; var gCoin = addLate(m.coins); G.coins += gCoin;
+  addFloat(m.x, m.y-20, gCoin > 0 ? gCoin+'ラテ' : 'ラテは本日の上限です', '#ffd94d'); addPart(m.x, m.y, '#ffe98a', 10);
   if(G.player.focus === m) G.player.focus = null;
 }
 function gyutanSweepCheck(mainTarget){
@@ -655,8 +673,8 @@ function breakArm(id){
 function bossDie(){
   var b = G.boss; b.dead = true; G.clear = true;
   addPart(b.x, b.y, '#ffd94d', 30); addPart(b.x, b.y, '#ffb35c', 20);
-  addLate(300); G.coins += 300;
-  setMsg('鉄の巨人を倒した　試作版クリアです\n倒したザコとボスのぶん、ラテが共通のお財布に入りました');
+  var gBoss = addLate(300); G.coins += gBoss;
+  setMsg('鉄の巨人を倒した　試作版クリアです\n' + (gBoss > 0 ? '倒したザコとボスのぶん、ラテが共通のお財布に入りました' : 'ラテは本日の上限です'));
 }
 function bossAttack(){
   var b = G.boss;

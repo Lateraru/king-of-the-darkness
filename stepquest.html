@@ -616,6 +616,26 @@ var ART = {"slime":"data:image/webp;base64,UklGRoA9AABXRUJQVlA4WAoAAAAQAAAAxwEA/
   function saveShared(o){ try { o.updatedAt = new Date().toISOString(); localStorage.setItem(SHKEY, JSON.stringify(o)); } catch (e) {} }
   function getLate(){ return loadShared().wallet.late; }
   function addLate(n){ var o = loadShared(); o.wallet.late += n; saveShared(o); }
+  var STEP_LATE_CAP = 300;   /* 万歩計RPGのラテ収入は1日300まで（2026-11-29 魔王様決定） */
+  var STEP_LATE_KEY = 'stepLateDailyV1';   /* 端末専用カウンタ（セーブコードには含めない名前） */
+  function stepLateState(){
+    var t = new Date();
+    var d = t.getFullYear() + '-' + ('0' + (t.getMonth() + 1)).slice(-2) + '-' + ('0' + t.getDate()).slice(-2);
+    var o = null;
+    try { o = JSON.parse(localStorage.getItem(STEP_LATE_KEY) || 'null'); } catch (e) {}
+    if (!o || o.date !== d || typeof o.amount !== 'number') o = { date: d, amount: 0 };
+    return o;
+  }
+  function grantStepLate(n){
+    var st = stepLateState();
+    var g = Math.max(0, Math.min(n, STEP_LATE_CAP - st.amount));
+    if (g > 0){
+      st.amount += g;
+      try { localStorage.setItem(STEP_LATE_KEY, JSON.stringify(st)); } catch (e) {}
+      addLate(g);
+    }
+    return g;
+  }
   function spendLate(n){ var o = loadShared(); if (o.wallet.late < n) return false; o.wallet.late -= n; saveShared(o); return true; }
 
   /* ===== 合成進化の端末専用シード ===== */
@@ -804,8 +824,8 @@ var ART = {"slime":"data:image/webp;base64,UklGRoA9AABXRUJQVlA4WAoAAAAQAAAAxwEA/
     var msgs = [];
     if (r.win){
       var applied = SQ.applyVictory(state, battle);
-      addLate(r.late);
-      msgs.push('勝利！　経験値 ' + r.xp + ' と ' + r.late + ' ラテを手に入れた');
+      var gLate = grantStepLate(r.late);
+      msgs.push(gLate > 0 ? '勝利！　経験値 ' + r.xp + ' と ' + gLate + ' ラテを手に入れた' : '勝利！　経験値 ' + r.xp + ' を手に入れた（ラテは本日の上限です）');
       if (applied.heroLevels) msgs.push(state.hero.name + ' は レベル ' + state.hero.lv + ' に あがった！　ふりわけポイント +' + (applied.heroLevels * SQ.POINTS_PER_LEVEL));
       Object.keys(applied.monLevels || {}).forEach(function(uid){
         if (applied.monLevels[uid]){ var m = SQ.findMon(state, uid); if (m) msgs.push(SQ.SPECIES[m.sp].name + ' は レベル ' + m.lv + ' に あがった！'); }
