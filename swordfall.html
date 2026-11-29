@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>魔剣、落としました｜魔王らてらる・魔王らて子 公式ファンサイト</title>
+<meta name="description" content="らてらるが火口に落とした魔剣を導くミニゲーム　地層を切りながら、どこまで深く潜れるか">
+<link rel="stylesheet" href="style.css">
+<style>
+  html,body{overscroll-behavior:none}
+  #hud{display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;margin:8px 0;font-weight:bold}
+  #hud .gauge{width:150px;height:14px;background:#2a1440;border:1px solid #e8b34b;border-radius:999px;overflow:hidden;vertical-align:middle;display:inline-block}
+  #hud .gauge > div{height:100%;background:linear-gradient(90deg,#ff7847,#ffc46b);width:100%}
+  #cvWrap{position:relative;max-width:540px;margin:0 auto;border:2px solid #e8b34b;border-radius:12px;overflow:hidden;background:#160a24;touch-action:none}
+  #cv{display:block;width:100%;height:auto}
+  .panel{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;background:rgba(16,6,30,.82);color:#ffe9a8;padding:18px;z-index:5}
+  .panel h2{margin:4px 0 10px;font-size:1.5rem}
+  .panel p{margin:4px 0;line-height:1.7}
+  .panel .act{margin-top:10px}
+  #overPanel{display:none}
+  #overNav{margin-top:12px}
+  #overNav button{margin:3px}
+</style>
+</head>
+<body>
+
+<header class="site">
+  <div class="inner">
+    <a class="logo" href="index.html">魔王<span>らてらる</span> × 魔王<span style="color:#a06cd5">らて子</span></a>
+    <nav class="main">
+      <a href="index.html">ホーム</a>
+      <a href="index.html#news">お知らせ</a>
+      <a href="board.html">ファン掲示板</a>
+      <a href="chat.html">魔力SIチャット</a>
+      <a href="games.html" class="active">ミニゲーム</a>
+      <a href="secret.html">秘密基地</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<div class="stage">
+<h1>🗡️ 魔剣、落としました</h1>
+<p>らてらるが魔剣を火口に落としてしまった<br>
+落ちていく魔剣を左右に導いて、地層を切りながらどこまでも深く潜ろう<br>
+溶岩だまりは勢いが回復します　硬い核は避けて進もう<br>
+勢いが尽きて地層に刺さったら終わりです<br>
+スマホは画面をドラッグ、パソコンはマウスか←→キーで動きます</p>
+
+<div id="hud">
+  <span>深度 <span id="hudDepth">0</span>m</span>
+  <span>勢い <span class="gauge"><div id="hudMom"></div></span></span>
+  <span>切った層 <span id="hudLayers">0</span></span>
+  <span>ベスト <span id="hudBest">0</span>m</span>
+</div>
+
+<div id="cvWrap">
+  <canvas id="cv" width="540" height="780"></canvas>
+  <div class="panel" id="startPanel">
+    <h2>🗡️ 魔剣、落としました</h2>
+    <p>らてらる「なっ、なんだってー<br>魔剣を火口に落としてしまった」</p>
+    <p>落ちていく魔剣を左右に導いてください<br>
+    地層を切ると勢いが少しずつ減ります<br>
+    オレンジに光る溶岩だまりを切ると勢い回復<br>
+    黒くて硬い核は、刺さると勢いが大きく減ります</p>
+    <p><button type="button" class="act" id="btnStart">▶ 落下スタート</button>
+    <button type="button" class="act" id="btnSound">🔊 音オン</button></p>
+    <p class="small" id="bestLine"></p>
+  </div>
+  <div class="panel" id="overPanel">
+    <h2>地層に刺さって止まった…</h2>
+    <p id="overText"></p>
+    <p><button type="button" class="act" id="btnRetry">↻ もう一度落とす</button></p>
+    <div id="overNav" style="display:none">
+      <a href="games.html"><button type="button">🎮 違うゲームで遊ぶ</button></a>
+      <a href="survive.html"><button type="button">⚔️ 魔王サバイバー</button></a>
+      <a href="https://youtu.be/YL26sVq0rjE" target="_blank" rel="noopener"><button type="button">🎵 404あたし未検出（MV）</button></a>
+      <a href="https://youtu.be/6c3PI1Vy3Nc" target="_blank" rel="noopener"><button type="button">🎧 ヒーリング動画</button></a>
+      <button type="button" onclick="shareSite()">📣 このサイトを知り合いに教える</button>
+    </div>
+  </div>
+</div>
+<p class="small">音が出ます　まわりに気をつけて遊んでください</p>
+</div>
+</main>
+
+<footer>
+  魔王らてらる・魔王らて子 公式ファンサイト（trailer-project.com）
+</footer>
+
+<script>
+function shareSite(){
+  var url = 'https://king-of-the-darkness.trailer-project.com/';
+  var text = '魔王らてらる・魔王らて子の公式ファンサイト　ミニゲームと画像便利ツールがあります';
+  if (navigator.share) { navigator.share({ title: document.title, text: text, url: url }).catch(function(){});
+  } else { window.open('https://social-plugins.line.me/lineit/share?url=' + encodeURIComponent(url), '_blank'); }
+}
+function showOverNav(){ var el = document.getElementById('overNav'); if (el) el.style.display = 'block'; }
+function $(id){ return document.getElementById(id); }
+
+(function(){
+'use strict';
+var W = 540, H = 780, PX_PER_M = 20, SWORD_SY = 330, TIP = 58;
+var cv = $('cv'), ctx = cv.getContext('2d');
+
+function mulberry(seed){ var a = seed >>> 0; return function(){ a |= 0; a = (a + 0x6D2B79F5) | 0; var t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+var sfcRng = mulberry((Date.now() % 2147483647) ^ 0x9e3779b9);
+function rnd(a, b){ return a + sfcRng() * (b - a); }
+
+var TYPES = {
+  ash:      { drain: 2.0,  drag: 1.00, col: '#8a6f5c', col2: '#755c49', name: '灰' },
+  soil:     { drain: 3.5,  drag: 0.92, col: '#6e4a33', col2: '#5d3d2a', name: '土' },
+  rock:     { drain: 9.0,  drag: 0.55, col: '#5b4a52', col2: '#4a3c44', name: '岩盤' },
+  obsidian: { drain: 17.0, drag: 0.32, col: '#2e2138', col2: '#241a2e', name: '黒曜石' },
+  core:     { drain: 34.0, drag: 0.12, col: '#17101f', col2: '#100a16', name: '硬い核' },
+  pool:     { drain: 0.0,  drag: 1.05, col: '#ff7a26', col2: '#e85d0c', name: '溶岩' }
+};
+
+var G = null;
+function newGame(){
+  return {
+    running: false, over: false, t: 0,
+    camY: -260, x: W / 2, tx: W / 2, tilt: 0,
+    momentum: 100, boost: 0, grace: 0,
+    layers: [], nextY: 200, nextId: 1, layersCut: 0,
+    parts: [], embers: [], shake: 0, curSeg: 'air', curLayer: null,
+    best: loadBest(), newBest: false, started: false
+  };
+}
+function loadBest(){ var v = parseFloat(localStorage.getItem('maouSwordfallBest') || '0'); return isNaN(v) ? 0 : v; }
+function depthM(){ return Math.max(0, Math.floor((G.camY + SWORD_SY) / PX_PER_M)); }
+function tipWY(){ return G.camY + SWORD_SY + TIP; }
+
+function genLayer(){
+  var d = Math.max(0, G.nextY / PX_PER_M);
+  var r = sfcRng();
+  var type;
+  var wAsh = Math.max(0.05, 0.42 - d * 0.0006), wSoil = 0.30, wRock = 0.20 + Math.min(0.18, d * 0.0004), wObs = d < 80 ? 0 : Math.min(0.30, 0.08 + (d - 80) * 0.0006);
+  var tot = wAsh + wSoil + wRock + wObs;
+  var x = r * tot;
+  if (x < wAsh) type = 'ash'; else if (x < wAsh + wSoil) type = 'soil'; else if (x < wAsh + wSoil + wRock) type = 'rock'; else type = 'obsidian';
+  var L = { id: G.nextId++, y: G.nextY, h: Math.round(rnd(64, 168)), type: type, cut: false, pool: null, poolUsed: false, core: null, seed: Math.floor(rnd(1, 1e9)) };
+  if (L.id > 3 && sfcRng() < 0.17){ var pw = Math.round(rnd(120, 230)); L.pool = { x: Math.round(rnd(10, W - pw - 10)), w: pw }; }
+  if (d > 120 && sfcRng() < 0.24){ var cw = Math.round(rnd(100, 200)); L.core = { x: Math.round(rnd(10, W - cw - 10)), w: cw }; }
+  G.layers.push(L);
+  G.nextY += L.h;
+}
+function segAt(L, x){
+  if (!L) return 'air';
+  if (L.pool && x >= L.pool.x && x <= L.pool.x + L.pool.w) return 'pool';
+  if (L.core && x >= L.core.x && x <= L.core.x + L.core.w) return 'core';
+  return L.type;
+}
+function layerAt(wy){ for (var i = 0; i < G.layers.length; i++){ var L = G.layers[i]; if (wy >= L.y && wy < L.y + L.h) return L; } return null; }
+
+/* ===== 音（WebAudio合成） ===== */
+var AC = null, soundOn = true;
+function audio(){ if (!AC){ try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
+function beep(freq, dur, type, vol, slideTo){
+  if (!soundOn) return; var ac = audio(); if (!ac) return;
+  var o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, ac.currentTime);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, ac.currentTime + dur);
+  g.gain.setValueAtTime(vol, ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+  o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + dur);
+}
+function noiseBurst(dur, vol, freq){
+  if (!soundOn) return; var ac = audio(); if (!ac) return;
+  var len = Math.floor(ac.sampleRate * dur), buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+  for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  var src = ac.createBufferSource(); src.buffer = buf;
+  var f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 0.8;
+  var g = ac.createGain(); g.gain.value = vol;
+  src.connect(f); f.connect(g); g.connect(ac.destination); src.start();
+}
+function sndCut(hard){ noiseBurst(0.08, 0.20, hard ? 500 : 1400); }
+function sndPool(){ beep(300, 0.35, 'sine', 0.22, 880); noiseBurst(0.25, 0.12, 900); }
+function sndCore(){ beep(90, 0.18, 'square', 0.16, 60); }
+function sndStuck(){ beep(320, 0.6, 'sawtooth', 0.16, 55); }
+
+/* ===== 進行 ===== */
+function startGame(){
+  G = newGame(); G.running = true; G.started = true;
+  for (var i = 0; i < 26; i++) genLayer();
+  for (var j = 0; j < 36; j++) G.embers.push({ x: rnd(0, W), y: rnd(0, H), s: rnd(0.6, 2.2), v: rnd(14, 44) });
+  $('startPanel').style.display = 'none';
+  $('overPanel').style.display = 'none';
+  $('overNav').style.display = 'none';
+  audio();
+  updHud();
+}
+function gameOver(){
+  G.over = true; G.running = false;
+  sndStuck();
+  var d = depthM();
+  if (d > G.best){ G.best = d; G.newBest = true; try { localStorage.setItem('maouSwordfallBest', String(d)); } catch (e) {} }
+  $('overText').innerHTML = '深度 ' + d + 'm　切った層 ' + G.layersCut + (G.newBest ? '<br>🎉 自己ベスト更新です' : '<br>ベスト ' + G.best + 'm');
+  $('overPanel').style.display = 'flex';
+  showOverNav();
+  updHud();
+}
+window.__maouResume = function(){
+  if (!G || !G.over) return false;
+  G.over = false; G.running = true; G.momentum = 55; G.grace = 1.5; G.boost = 0.6;
+  $('overPanel').style.display = 'none';
+  $('overNav').style.display = 'none';
+  return true;
+};
+
+function step(dt){
+  if (!G || !G.running) return;
+  G.t += dt;
+  /* 操舵 */
+  var dx = G.tx - G.x;
+  var maxStep = 640 * dt;
+  var mv = Math.max(-maxStep, Math.min(maxStep, dx));
+  G.x += mv; G.x = Math.max(24, Math.min(W - 24, G.x));
+  G.tilt = Math.max(-0.5, Math.min(0.5, mv * 0.004));
+  /* 現在地の層と区画 */
+  var twy = tipWY();
+  var L = layerAt(twy);
+  var seg = segAt(L, G.x);
+  G.curSeg = seg; G.curLayer = L;
+  var T = TYPES[seg];
+  /* 溶岩バースト */
+  if (seg === 'pool' && L && !L.poolUsed){
+    L.poolUsed = true;
+    G.momentum = Math.min(100, G.momentum + 38);
+    G.boost = 0.9;
+    burst(G.x, SWORD_SY + TIP, '#ffb35c', 22); burst(G.x, SWORD_SY + TIP, '#ff7a26', 14);
+    sndPool();
+  }
+  /* 速度と勢い */
+  var base = Math.min(430, 150 + depthM() * 0.32);
+  var drag = T ? T.drag : 1;
+  var spd = base * drag * (G.boost > 0 ? 1.5 : 1);
+  G.camY += spd * dt;
+  if (G.boost > 0) G.boost -= dt;
+  if (G.grace > 0) G.grace -= dt;
+  else if (T && seg !== 'pool') G.momentum -= T.drain * dt;
+  if (seg === 'core' && Math.random() < dt * 8) sndCore();
+  /* 層の貫通 */
+  for (var i = 0; i < G.layers.length; i++){
+    var l2 = G.layers[i];
+    if (!l2.cut && tipWY() > l2.y + l2.h){
+      l2.cut = true; G.layersCut++;
+      G.momentum = Math.min(100, G.momentum + 3);
+      burst(G.x, SWORD_SY + TIP, seg === 'obsidian' || seg === 'rock' ? '#cfc4d8' : '#ffd9a0', 10);
+      sndCut(seg === 'rock' || seg === 'obsidian' || seg === 'core');
+    }
+  }
+  /* 生成と破棄 */
+  while (G.nextY < G.camY + H + 420) genLayer();
+  while (G.layers.length && G.layers[0].y + G.layers[0].h < G.camY - 240) G.layers.shift();
+  /* パーティクル */
+  for (var p = G.parts.length - 1; p >= 0; p--){ var q = G.parts[p]; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 300 * dt; q.life -= dt; if (q.life <= 0) G.parts.splice(p, 1); }
+  for (var e = 0; e < G.embers.length; e++){ var em = G.embers[e]; em.y -= em.v * dt; em.x += Math.sin(G.t * 2 + e) * 8 * dt; if (em.y < -6){ em.y = H + 6; em.x = rnd(0, W); } }
+  if (G.shake > 0) G.shake -= dt * 3;
+  if (seg === 'core') G.shake = Math.max(G.shake, 0.25);
+  if (G.momentum <= 0){ G.momentum = 0; gameOver(); }
+  updHud();
+}
+function burst(x, y, col, n){
+  for (var i = 0; i < n; i++){ var a = rnd(-Math.PI, 0), sp = rnd(60, 260); G.parts.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40, life: rnd(0.3, 0.8), col: col, s: rnd(1.5, 3.5) }); }
+}
+function updHud(){
+  if (!G) return;
+  $('hudDepth').textContent = depthM();
+  $('hudLayers').textContent = G.layersCut;
+  $('hudBest').textContent = G.best;
+  $('hudMom').style.width = Math.max(0, Math.round(G.momentum)) + '%';
+}
+
+/* ===== 描画 ===== */
+function draw(){
+  ctx.clearRect(0, 0, W, H);
+  if (!G){ return; }
+  var d = depthM();
+  var top = lerpCol([26, 10, 20], [58, 10, 8], Math.min(1, d / 1600));
+  var bot = lerpCol([16, 6, 14], [30, 4, 4], Math.min(1, d / 1600));
+  var gr = ctx.createLinearGradient(0, 0, 0, H);
+  gr.addColorStop(0, rgb(top)); gr.addColorStop(1, rgb(bot));
+  ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  if (G.shake > 0) ctx.translate(rnd(-1, 1) * G.shake * 8, rnd(-1, 1) * G.shake * 8);
+  /* 火口の口（序盤だけ見える） */
+  var rimY = 200 - G.camY;
+  if (rimY > -80){ ctx.fillStyle = '#0d0512'; ctx.fillRect(0, rimY - 400, W, 400); ctx.fillStyle = '#ff5a1f'; ctx.fillRect(0, rimY - 6, W, 6); }
+  /* 地層 */
+  for (var i = 0; i < G.layers.length; i++) drawLayer(G.layers[i]);
+  /* 残り火 */
+  ctx.fillStyle = 'rgba(255,150,60,.55)';
+  for (var e = 0; e < G.embers.length; e++){ var em = G.embers[e]; ctx.globalAlpha = 0.35 + 0.3 * Math.sin(G.t * 3 + e * 1.7); ctx.fillRect(em.x, em.y, em.s, em.s); }
+  ctx.globalAlpha = 1;
+  /* パーティクル */
+  for (var p = 0; p < G.parts.length; p++){ var q = G.parts[p]; ctx.globalAlpha = Math.max(0, q.life * 1.6); ctx.fillStyle = q.col; ctx.fillRect(q.x, q.y, q.s, q.s); }
+  ctx.globalAlpha = 1;
+  drawSword();
+  ctx.restore();
+  drawRuler();
+  /* 勢いが少ない時の警告 */
+  if (G.running && G.momentum < 25){ ctx.fillStyle = 'rgba(255,60,30,' + (0.10 + 0.08 * Math.sin(G.t * 9)) + ')'; ctx.fillRect(0, 0, W, H); }
+}
+function lerpCol(a, b, t){ return [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)]; }
+function rgb(c){ return 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')'; }
+
+function drawLayer(L){
+  var y0 = L.y - G.camY, y1 = y0 + L.h;
+  if (y1 < -30 || y0 > H + 30) return;
+  var T = TYPES[L.type], rngL = mulberry(L.seed);
+  ctx.beginPath();
+  ctx.moveTo(0, y0 + Math.sin(L.seed + 0) * 3);
+  for (var x = 0; x <= W; x += 45) ctx.lineTo(x, y0 + Math.sin(L.seed + x * 0.05) * 3);
+  ctx.lineTo(W, y1); ctx.lineTo(0, y1); ctx.closePath();
+  var g = ctx.createLinearGradient(0, y0, 0, y1);
+  g.addColorStop(0, T.col); g.addColorStop(1, T.col2);
+  ctx.fillStyle = L.cut ? shade(T.col) : g;
+  ctx.fill();
+  /* 質感の点々 */
+  ctx.fillStyle = 'rgba(0,0,0,.18)';
+  for (var i = 0; i < 22; i++){ var px = rngL() * W, py = y0 + rngL() * L.h; ctx.fillRect(px, py, 3, 2); }
+  ctx.fillStyle = 'rgba(255,255,255,.06)';
+  for (var j = 0; j < 10; j++){ var qx = rngL() * W, qy = y0 + rngL() * L.h; ctx.fillRect(qx, qy, 4, 2); }
+  /* 溶岩だまり */
+  if (L.pool){
+    var px0 = L.pool.x, pw = L.pool.w;
+    var pg = ctx.createLinearGradient(0, y0, 0, y1);
+    pg.addColorStop(0, '#ffb35c'); pg.addColorStop(0.5, '#ff7a26'); pg.addColorStop(1, '#d94f04');
+    ctx.fillStyle = pg;
+    ctx.fillRect(px0, y0 + 2, pw, L.h - 4);
+    ctx.fillStyle = 'rgba(255,230,160,.75)';
+    for (var b = 0; b < 5; b++){ var bx = px0 + rngL() * pw, by = y0 + 6 + rngL() * (L.h - 12), br = 2 + rngL() * 3.4 + Math.sin(G.t * 4 + b * 2 + L.seed) * 0.8; ctx.beginPath(); ctx.arc(bx, by, Math.max(0.8, br), 0, 7); ctx.fill(); }
+    if (L.poolUsed){ ctx.fillStyle = 'rgba(60,20,10,.35)'; ctx.fillRect(px0, y0 + 2, pw, L.h - 4); }
+  }
+  /* 硬い核 */
+  if (L.core){
+    var cx0 = L.core.x, cw = L.core.w;
+    ctx.fillStyle = '#17101f'; ctx.fillRect(cx0, y0 + 2, cw, L.h - 4);
+    ctx.strokeStyle = 'rgba(255,90,40,.5)'; ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(cx0 + cw * 0.2, y0 + 4); ctx.lineTo(cx0 + cw * 0.45, y0 + L.h * 0.5); ctx.lineTo(cx0 + cw * 0.35, y1 - 5);
+    ctx.moveTo(cx0 + cw * 0.7, y0 + 5); ctx.lineTo(cx0 + cw * 0.6, y0 + L.h * 0.55); ctx.lineTo(cx0 + cw * 0.8, y1 - 6);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,180,90,.85)'; ctx.strokeRect(cx0 + 0.7, y0 + 2.7, cw - 1.4, L.h - 5.4);
+  }
+  /* 切断面の光 */
+  if (L.cut){ ctx.fillStyle = 'rgba(255,190,90,.20)'; ctx.fillRect(0, y1 - 3, W, 3); }
+}
+function shade(hex){ return hex; }
+
+function drawSword(){
+  var bob = Math.sin(G.t * 7) * 3;
+  var x = G.x, y = SWORD_SY + bob;
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(G.tilt);
+  /* 刃 */
+  var bg = ctx.createLinearGradient(0, -66, 0, TIP);
+  bg.addColorStop(0, '#3a3f52'); bg.addColorStop(0.6, '#232635'); bg.addColorStop(1, '#12131f');
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  ctx.moveTo(-7, -40); ctx.lineTo(7, -40); ctx.lineTo(4, 26); ctx.lineTo(0, TIP); ctx.lineTo(-4, 26); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#e33d2e'; ctx.lineWidth = 1.6; ctx.stroke();
+  /* 鍔 */
+  ctx.fillStyle = '#0f0f16'; ctx.fillRect(-21, -48, 42, 9);
+  ctx.strokeStyle = '#e8b34b'; ctx.lineWidth = 1.4; ctx.strokeRect(-21, -48, 42, 9);
+  /* 柄と宝石 */
+  ctx.fillStyle = '#191922'; ctx.fillRect(-4.5, -66, 9, 18);
+  ctx.fillStyle = '#ff2d20'; ctx.beginPath(); ctx.arc(0, -52, 4.6, 0, 7); ctx.fill();
+  ctx.fillStyle = '#ffd9d0'; ctx.fillRect(-1.4, -53.4, 2.4, 2.4);
+  /* 切っ先の熱 */
+  if (G.curSeg && G.curSeg !== 'air'){ var hg = ctx.createRadialGradient(0, TIP, 1, 0, TIP, 26); hg.addColorStop(0, 'rgba(255,170,60,.8)'); hg.addColorStop(1, 'rgba(255,120,30,0)'); ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(0, TIP, 26, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+
+function drawRuler(){
+  ctx.fillStyle = 'rgba(10,4,18,.45)'; ctx.fillRect(W - 46, 0, 46, H);
+  ctx.strokeStyle = 'rgba(255,220,150,.5)'; ctx.fillStyle = 'rgba(255,233,168,.9)';
+  ctx.font = '11px sans-serif'; ctx.textAlign = 'left';
+  var startM = Math.floor((G.camY) / PX_PER_M / 10) * 10;
+  for (var m = startM; m < startM + 500; m += 10){
+    var wy = m * PX_PER_M - G.camY;
+    if (wy < -20 || wy > H + 20) continue;
+    ctx.fillRect(W - 46, wy, m % 50 === 0 ? 16 : 9, 1.6);
+    if (m % 50 === 0) ctx.fillText(m + 'm', W - 27, wy + 4);
+  }
+  /* 現在深度マーカー */
+  var my = SWORD_SY;
+  ctx.fillStyle = '#ff5040';
+  ctx.beginPath(); ctx.moveTo(W - 46, my); ctx.lineTo(W - 36, my - 6); ctx.lineTo(W - 36, my + 6); ctx.closePath(); ctx.fill();
+}
+
+/* ===== 入力 ===== */
+function pointX(ev){
+  var r = cv.getBoundingClientRect();
+  var cx = (ev.touches && ev.touches[0]) ? ev.touches[0].clientX : ev.clientX;
+  return (cx - r.left) * (W / r.width);
+}
+cv.addEventListener('pointerdown', function(ev){ if (G) { G.tx = pointX(ev); } });
+cv.addEventListener('pointermove', function(ev){ if (G && ev.buttons) G.tx = pointX(ev); });
+cv.addEventListener('touchmove', function(ev){ if (G) { G.tx = pointX(ev); } ev.preventDefault(); }, { passive: false });
+var keys = {};
+document.addEventListener('keydown', function(ev){ keys[ev.key] = true; });
+document.addEventListener('keyup', function(ev){ keys[ev.key] = false; });
+setInterval(function(){
+  if (!G || !G.running) return;
+  if (keys['ArrowLeft'] || keys['a'] || keys['A']) G.tx -= 26;
+  if (keys['ArrowRight'] || keys['d'] || keys['D']) G.tx += 26;
+  G.tx = Math.max(24, Math.min(W - 24, G.tx));
+}, 30);
+
+$('btnStart').addEventListener('click', function(){ startGame(); });
+$('btnRetry').addEventListener('click', function(){ startGame(); });
+$('btnSound').addEventListener('click', function(){
+  soundOn = !soundOn;
+  $('btnSound').textContent = soundOn ? '🔊 音オン' : '🔇 音オフ';
+  if (soundOn) audio();
+});
+
+/* 初期表示 */
+G = newGame();
+for (var i0 = 0; i0 < 26; i0++) genLayer();
+$('bestLine').textContent = G.best > 0 ? 'ベスト深度 ' + G.best + 'm' : '';
+$('hudBest').textContent = G.best;
+var last = 0;
+function loop(ts){
+  var dt = Math.min(0.05, last ? (ts - last) / 1000 : 0.016);
+  last = ts;
+  if (G && G.running) step(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+window.__SF = {
+  start: startGame,
+  step: step,
+  draw: draw,
+  state: function(){ return { depth: depthM(), momentum: G ? G.momentum : 0, layersCut: G ? G.layersCut : 0, over: G ? G.over : false, running: G ? G.running : false, seg: G ? G.curSeg : 'air', x: G ? G.x : 0, camY: G ? G.camY : 0, layers: G ? G.layers.length : 0 }; },
+  setX: function(x){ if (G) { G.tx = x; G.x = x; } },
+  game: function(){ return G; }
+};
+})();
+</script>
+
+<script>
+(function(){
+  var STATS_BASE = '';
+  if (!STATS_BASE) return;
+  try {
+    var today = new Date().toLocaleDateString('sv-SE');
+    var hits = JSON.parse(localStorage.getItem('maouHitV1') || '{}');
+    if (hits['swordfall'] === today) return;
+    hits['swordfall'] = today;
+    localStorage.setItem('maouHitV1', JSON.stringify(hits));
+    fetch(STATS_BASE + '/api/hit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ game: 'surechigai' }), keepalive: true }).catch(function(){});
+  } catch (e) {}
+})();
+</script>
+<script>
+/* 導線クリック記録: デプロイ時に STATS_BASE へ接続先を設定（それまでは何もしません） */
+(function(){
+  var STATS_BASE = '';
+  if (!STATS_BASE) return;
+  document.addEventListener('click', function(ev){
+    var a = (ev.target && ev.target.closest) ? ev.target.closest('a[href]') : null;
+    if (!a) return;
+    var href = a.getAttribute('href') || '';
+    var dest = '';
+    if (href.indexOf('store.line.me') >= 0) dest = 'line';
+    else if (href.indexOf('line.me/ti/g2') >= 0) dest = 'linechat';
+    else if (href.indexOf('YL26sVq0rjE') >= 0) dest = 'mv404';
+    else if (href.indexOf('6c3PI1Vy3Nc') >= 0) dest = 'healing';
+    else if (href.indexOf('youtube.com/@latemarined') >= 0) dest = 'youtube';
+    if (!dest) return;
+    fetch(STATS_BASE + '/api/click', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: dest }), keepalive: true }).catch(function(){});
+  }, true);
+})();
+</script>
+<script>
+/* ラテ報酬（全ゲーム共通）: プレイ報酬20（1日1回）+ 自己ベスト更新30（1日1回）= そのゲームは1日最大50ラテ */
+(function(){
+  var SLUG = 'swordfall', PLAY = 20, BEST = 30;
+  var SKEY = 'maouSharedSaveV1', RKEY = 'maouLateRewardV1';
+  function today(){ var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function loadShared(){
+    var o = null;
+    try { o = JSON.parse(localStorage.getItem(SKEY) || 'null'); } catch (e) {}
+    if (!o || o.version !== 1 || !o.wallet) o = { version:1, playerId:'p' + Math.random().toString(36).slice(2, 10), updatedAt:'', wallet:{ late:0 }, items:[], flags:{} };
+    if (typeof o.wallet.late !== 'number') o.wallet.late = 0;
+    return o;
+  }
+  function saveShared(o){ try { o.updatedAt = new Date().toISOString(); localStorage.setItem(SKEY, JSON.stringify(o)); } catch (e) {} }
+  function loadRw(){
+    var r = null;
+    try { r = JSON.parse(localStorage.getItem(RKEY) || 'null'); } catch (e) {}
+    if (!r || r.date !== today()) r = { date: today(), games:{} };
+    return r;
+  }
+  function saveRw(r){ try { localStorage.setItem(RKEY, JSON.stringify(r)); } catch (e) {} }
+  var BEST_RE = /^maou[A-Za-z0-9]*(Best|High)(V\d+)?$/;
+  var LOWER = { maouReflexBest:1, maouMazeBest:1, maouNumbersBest:1, maouNumbersBest50:1 };
+  function snap(){
+    var s = {};
+    try {
+      for (var i = 0; i < localStorage.length; i++){
+        var k = localStorage.key(i);
+        if (k && BEST_RE.test(k)){ var v = parseFloat(localStorage.getItem(k)); if (!isNaN(v)) s[k] = v; }
+      }
+    } catch (e) {}
+    return s;
+  }
+  var before = snap();
+  function bestImproved(){
+    var after = snap();
+    for (var k in after){
+      if (!(k in before)){ if (after[k] > 0) return true; }
+      else if (LOWER[k] ? after[k] < before[k] : after[k] > before[k]) return true;
+    }
+    return false;
+  }
+  function toast(text){
+    try {
+      var d = document.createElement('div');
+      d.textContent = text;
+      d.style.cssText = 'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#3d2a5e;border:2px solid #e8b34b;color:#ffe9a8;padding:10px 18px;border-radius:999px;font-size:.95rem;z-index:9999;box-shadow:0 4px 14px rgba(0,0,0,.4);text-align:center;max-width:92vw';
+      document.body.appendChild(d);
+      setTimeout(function(){ if (d.remove) d.remove(); }, 3600);
+    } catch (e) {}
+  }
+  var granted = false;
+  window.MaouLateReward = function(){
+    if (granted) return;
+    granted = true;
+    try {
+      var rw = loadRw();
+      var g = rw.games[SLUG] || { play:false, best:false };
+      var gain = 0, msgs = [];
+      if (!g.play){ g.play = true; gain += PLAY; msgs.push('本日のプレイ報酬 +' + PLAY + 'ラテ'); }
+      if (!g.best && bestImproved()){ g.best = true; gain += BEST; msgs.push('自己ベスト更新 +' + BEST + 'ラテ'); }
+      rw.games[SLUG] = g;
+      saveRw(rw);
+      if (gain > 0){
+        var sh = loadShared();
+        sh.wallet.late += gain;
+        saveShared(sh);
+        toast('🎁 ' + msgs.join('　') + '（所持 ' + sh.wallet.late + 'ラテ）');
+      }
+    } catch (e) {}
+  };
+  if (typeof window.showOverNav === 'function'){
+    var orig = window.showOverNav;
+    window.showOverNav = function(){
+      var r;
+      try { r = orig.apply(this, arguments); } finally { window.MaouLateReward(); }
+      return r;
+    };
+  }
+  try {
+    var nav = document.getElementById('overNav');
+    if (nav && typeof MutationObserver !== 'undefined'){
+      var ob = new MutationObserver(function(){
+        if (nav.style && nav.style.display === 'block') window.MaouLateReward();
+      });
+      ob.observe(nav, { attributes:true, attributeFilter:['style'] });
+    }
+  } catch (e) {}
+})();
+</script>
+<script>
+/* 全ゲーム共通基盤: まるごとセーブコード（圧縮つき）＋ 100ラテコンテニュー ＋ カジノ台帳ガード
+   - コードに含めない端末専用キー: maouHitV1（アクセス集計）/ maouLateRewardV1（その日の報酬台帳）/
+     maouCasinoLedgerV1（カジノ台帳の端末控え）/ maouTchiSeedV1（魔王っち孵化シード）/
+     maouStepSeedV1（万歩計RPG進化シード）
+   - 形式: MAOU2Z.<base64url>.<fnv8> = deflate圧縮 / MAOU2R.<base64url>.<fnv8> = 無圧縮フォールバック
+   - 旧形式（fish/casino共通コード {version:1,shared}、魔王っちコード {version:1,tchi,late}）も読み込み可 */
+(function(){
+  var SLUG = 'surechigai';
+  var SKEY = 'maouSharedSaveV1', TKEY = 'maouTchiV1', LEDGER_KEY = 'maouCasinoLedgerV1';
+  var COST = 100;
+  var EXCLUDE = { maouHitV1:1, maouLateRewardV1:1, maouCasinoLedgerV1:1, maouTchiSeedV1:1, maouStepSeedV1:1 };
+
+  /* ---------- 小物 ---------- */
+  function fnv(str){ var h = 0x811c9dc5; for (var i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return ('0000000' + h.toString(16)).slice(-8); }
+  function getRaw(k){ try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function setRaw(k, v){ try { localStorage.setItem(k, v); } catch (e) {} }
+  function bytesToB64url(bytes){
+    var bin = '', CH = 0x8000;
+    for (var i = 0; i < bytes.length; i += CH) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function b64urlToBytes(s){
+    var b = String(s).replace(/-/g, '+').replace(/_/g, '/');
+    while (b.length % 4) b += '=';
+    var bin = atob(b);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+  function deflateBytes(bytes){
+    if (typeof CompressionStream === 'undefined' || typeof Blob === 'undefined' || typeof Response === 'undefined') return Promise.resolve(null);
+    try {
+      var stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'));
+      return new Response(stream).arrayBuffer().then(function(buf){ return new Uint8Array(buf); }, function(){ return null; });
+    } catch (e) { return Promise.resolve(null); }
+  }
+  function inflateBytes(bytes){
+    if (typeof DecompressionStream === 'undefined' || typeof Blob === 'undefined' || typeof Response === 'undefined') return Promise.resolve(null);
+    try {
+      var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
+      return new Response(stream).arrayBuffer().then(function(buf){ return new Uint8Array(buf); }, function(){ return null; });
+    } catch (e) { return Promise.resolve(null); }
+  }
+
+  /* ---------- 共通セーブ ---------- */
+  function defaultShared(){
+    return { version:1, playerId:'p' + Math.random().toString(36).slice(2, 10), updatedAt:'', wallet:{ late:0 }, items:[], flags:{} };
+  }
+  function loadSharedObj(){
+    var o = null;
+    try { o = JSON.parse(getRaw(SKEY) || 'null'); } catch (e) {}
+    if (!o || o.version !== 1 || !o.wallet || typeof o.wallet.late !== 'number') o = defaultShared();
+    return o;
+  }
+  function saveSharedObj(o){ try { o.updatedAt = new Date().toISOString(); localStorage.setItem(SKEY, JSON.stringify(o)); } catch (e) {} }
+
+  /* ---------- カジノ台帳ガード ----------
+     規則: totalBet/totalWon は「輸入値・端末の現在値・端末控え」の最大値
+           dailyBet は日付が一番新しいものを採用し、同日なら金額の大きい方
+           reliefDate は一番新しい日付を採用（今日の救済を受け取り済みなら巻き戻らない） */
+  function czOf(c){
+    c = c || {};
+    var db = (c.dailyBet && typeof c.dailyBet.amount === 'number') ? { date: String(c.dailyBet.date || ''), amount: c.dailyBet.amount } : { date:'', amount:0 };
+    return { totalBet: +c.totalBet || 0, totalWon: +c.totalWon || 0, dailyBet: db, reliefDate: String(c.reliefDate || '') };
+  }
+  function mergeCasino(imported, current, mirror){
+    var srcs = [czOf(imported), czOf(current), czOf(mirror)];
+    var out = czOf(null);
+    out.totalBet = Math.max(srcs[0].totalBet, srcs[1].totalBet, srcs[2].totalBet);
+    out.totalWon = Math.max(srcs[0].totalWon, srcs[1].totalWon, srcs[2].totalWon);
+    var bd = srcs[0].dailyBet;
+    for (var i = 1; i < 3; i++){
+      var s = srcs[i].dailyBet;
+      if (s.date > bd.date || (s.date === bd.date && s.amount > bd.amount)) bd = s;
+    }
+    out.dailyBet = { date: bd.date, amount: bd.amount };
+    out.reliefDate = srcs[0].reliefDate;
+    for (var j = 1; j < 3; j++) if (srcs[j].reliefDate > out.reliefDate) out.reliefDate = srcs[j].reliefDate;
+    return out;
+  }
+  function writeMirror(casino){
+    var c = czOf(casino);
+    try { localStorage.setItem(LEDGER_KEY, JSON.stringify(c)); } catch (e) {}
+  }
+  function guardShared(sh){
+    if (!sh || typeof sh !== 'object') return sh;
+    var cur = null, mir = null;
+    try { var cs = JSON.parse(getRaw(SKEY) || 'null'); if (cs) cur = cs.casino; } catch (e) {}
+    try { mir = JSON.parse(getRaw(LEDGER_KEY) || 'null'); } catch (e) {}
+    if (sh.casino || cur || mir){
+      sh.casino = mergeCasino(sh.casino, cur, mir);
+      writeMirror(sh.casino);
+    }
+    return sh;
+  }
+
+  /* ---------- まるごとコード ---------- */
+  function collect(){
+    var data = {};
+    try {
+      for (var i = 0; i < localStorage.length; i++){
+        var k = localStorage.key(i);
+        if (k && k.indexOf('maou') === 0 && !EXCLUDE[k]){
+          var v = localStorage.getItem(k);
+          if (v !== null) data[k] = v;
+        }
+      }
+    } catch (e) {}
+    return data;
+  }
+  function encodeAll(){
+    var json = JSON.stringify({ v:2, kind:'maou-all', data: collect() });
+    var bytes = new TextEncoder().encode(json);
+    return deflateBytes(bytes).then(function(comp){
+      if (comp && comp.length < bytes.length) return 'MAOU2Z.' + bytesToB64url(comp) + '.' + fnv(json);
+      return 'MAOU2R.' + bytesToB64url(bytes) + '.' + fnv(json);
+    });
+  }
+  function decodeAny(code){
+    code = String(code || '').trim();
+    if (!code) return Promise.resolve(null);
+    if (code.indexOf('MAOU2') === 0){
+      var parts = code.split('.');
+      if (parts.length !== 3) return Promise.resolve(null);
+      var bytes;
+      try { bytes = b64urlToBytes(parts[1]); } catch (e) { return Promise.resolve(null); }
+      var step = (parts[0] === 'MAOU2Z') ? inflateBytes(bytes) : (parts[0] === 'MAOU2R' ? Promise.resolve(bytes) : Promise.resolve(null));
+      return step.then(function(raw){
+        if (!raw) return null;
+        try {
+          var json = new TextDecoder().decode(raw);
+          if (fnv(json) !== parts[2]) return null;
+          var obj = JSON.parse(json);
+          if (!obj || obj.v !== 2 || obj.kind !== 'maou-all' || !obj.data || typeof obj.data !== 'object') return null;
+          return { type:'all', data: obj.data };
+        } catch (e) { return null; }
+      }, function(){ return null; });
+    }
+    /* 旧形式: base64url(JSON) + '.' + fnv */
+    try {
+      var lp = code.split('.');
+      if (lp.length !== 2) return Promise.resolve(null);
+      var lb = lp[0].replace(/-/g, '+').replace(/_/g, '/');
+      while (lb.length % 4) lb += '=';
+      var ljson = decodeURIComponent(escape(atob(lb)));
+      if (fnv(ljson) !== lp[1]) return Promise.resolve(null);
+      var lo = JSON.parse(ljson);
+      if (!lo || lo.version !== 1) return Promise.resolve(null);
+      if (lo.shared && lo.shared.wallet) return Promise.resolve({ type:'shared', shared: lo.shared });
+      if (lo.tchi && typeof lo.late === 'number') return Promise.resolve({ type:'tchi', tchi: lo.tchi, late: lo.late });
+      return Promise.resolve(null);
+    } catch (e) { return Promise.resolve(null); }
+  }
+  function applyDecoded(dec){
+    if (!dec) return false;
+    try {
+      if (dec.type === 'all'){
+        for (var k in dec.data){
+          if (EXCLUDE[k]) continue;
+          if (k === SKEY){
+            var sh = null;
+            try { sh = JSON.parse(dec.data[k]); } catch (e) {}
+            if (sh && sh.version === 1 && sh.wallet){ guardShared(sh); setRaw(SKEY, JSON.stringify(sh)); }
+          } else setRaw(k, dec.data[k]);
+        }
+        return true;
+      }
+      if (dec.type === 'shared'){
+        var s2 = dec.shared;
+        if (!s2 || s2.version !== 1 || !s2.wallet) return false;
+        guardShared(s2);
+        setRaw(SKEY, JSON.stringify(s2));
+        return true;
+      }
+      if (dec.type === 'tchi'){
+        if (!dec.tchi || !dec.tchi.dex || !dec.tchi.certs) return false;
+        setRaw(TKEY, JSON.stringify({ save: dec.tchi, lastSeen: Date.now() }));
+        var sh3 = loadSharedObj();
+        if (typeof dec.late === 'number' && dec.late >= 0) sh3.wallet.late = dec.late;
+        guardShared(sh3);
+        saveSharedObj(sh3);
+        return true;
+      }
+    } catch (e) { return false; }
+    return false;
+  }
+
+  /* ---------- 100ラテコンテニュー ---------- */
+  var continueUsed = false;
+  function hideOverNav(){ try { var n = document.getElementById('overNav'); if (n) n.style.display = 'none'; } catch (e) {} }
+  function tryContinue(){
+    if (continueUsed) return false;
+    if (typeof window.__maouResume !== 'function') return false;
+    var sh = loadSharedObj();
+    if ((sh.wallet.late || 0) < COST) return false;
+    sh.wallet.late -= COST;
+    saveSharedObj(sh);
+    var r;
+    try { r = window.__maouResume(); } catch (e) { r = false; }
+    if (r === false){
+      var sh2 = loadSharedObj();
+      sh2.wallet.late += COST;
+      saveSharedObj(sh2);
+      return false;
+    }
+    continueUsed = true;
+    hideOverNav();
+    return true;
+  }
+
+  window.MaouCommon = {
+    encodeAll: encodeAll, decodeAny: decodeAny, applyDecoded: applyDecoded,
+    collect: collect, mergeCasino: mergeCasino, guardShared: guardShared,
+    tryContinue: tryContinue,
+    resetContinue: function(){ continueUsed = false; },
+    continueUsed: function(){ return continueUsed; },
+    COST: COST, EXCLUDE: EXCLUDE
+  };
+
+  /* ---------- UI ---------- */
+  function el(tag, cls, text){
+    var d = document.createElement(tag);
+    if (cls) d.className = cls;
+    if (text !== undefined) d.textContent = text;
+    return d;
+  }
+  function buildPanel(inOver){
+    var box = el('div', 'maou-common-panel');
+    if (inOver){
+      var cont = el('div', 'mc-cont');
+      var cbtn = el('button', 'mc-btn mc-continue', '100ラテでコンテニュー');
+      cbtn.type = 'button';
+      var bal = el('div', 'mc-bal');
+      cont.appendChild(cbtn); cont.appendChild(bal);
+      box.appendChild(cont);
+      box._cont = cont; box._cbtn = cbtn; box._bal = bal;
+      cbtn.addEventListener('click', function(){
+        if (tryContinue()){ refreshContinue(box); }
+        else refreshContinue(box);
+      });
+    }
+    box.appendChild(el('div', 'mc-title', 'セーブコード（全ゲーム共通）'));
+    box.appendChild(el('div', 'mc-text', '今の記録をコードにして控えておけます　別の端末で読み込むと記録を引き継げます'));
+    var row1 = el('div', 'mc-row');
+    var ebtn = el('button', 'mc-btn', 'コードを出す'); ebtn.type = 'button';
+    var cpbtn = el('button', 'mc-btn', 'コピーする'); cpbtn.type = 'button';
+    row1.appendChild(ebtn); row1.appendChild(cpbtn);
+    box.appendChild(row1);
+    var out = el('textarea', 'mc-out'); out.rows = 3; out.readOnly = true; out.setAttribute('placeholder', 'ここにコードが出ます');
+    box.appendChild(out);
+    box.appendChild(el('div', 'mc-text', 'コードを読み込む（今の記録は上書きされます）'));
+    var inp = el('textarea', 'mc-in'); inp.rows = 3; inp.setAttribute('placeholder', 'コードをここに貼る');
+    box.appendChild(inp);
+    var row2 = el('div', 'mc-row');
+    var pbtn = el('button', 'mc-btn', '貼り付け'); pbtn.type = 'button';
+    var ibtn = el('button', 'mc-btn', '読み込む'); ibtn.type = 'button';
+    row2.appendChild(pbtn); row2.appendChild(ibtn);
+    box.appendChild(row2);
+    var msg = el('div', 'mc-msg');
+    box.appendChild(msg);
+    if (!(typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.readText)) pbtn.style.display = 'none';
+    ebtn.addEventListener('click', function(){
+      msg.textContent = 'コードを作っています';
+      encodeAll().then(function(code){
+        out.value = code;
+        msg.textContent = 'コードを出しました　大事に控えておいてね';
+      }, function(){ msg.textContent = 'コードを作れませんでした'; });
+    });
+    cpbtn.addEventListener('click', function(){
+      if (!out.value){ msg.textContent = '先にコードを出してね'; return; }
+      function done(){ msg.textContent = 'コピーしました'; }
+      if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(out.value).then(done, function(){ fallback(); });
+      } else fallback();
+      function fallback(){
+        try { out.focus(); out.select(); if (document.execCommand('copy')) done(); else msg.textContent = 'コピーできませんでした　長押しで選んでね'; }
+        catch (e) { msg.textContent = 'コピーできませんでした　長押しで選んでね'; }
+      }
+    });
+    pbtn.addEventListener('click', function(){
+      if (!(typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.readText)) return;
+      navigator.clipboard.readText().then(function(t){
+        if (t) { inp.value = t; msg.textContent = '貼り付けました'; }
+        else msg.textContent = 'クリップボードが空でした';
+      }, function(){ msg.textContent = '貼り付けできませんでした　欄に直接貼ってね'; });
+    });
+    ibtn.addEventListener('click', function(){
+      var code = inp.value;
+      if (!code || !code.trim()){ msg.textContent = 'コードを貼ってから押してね'; return; }
+      msg.textContent = 'コードを確認しています';
+      decodeAny(code).then(function(dec){
+        if (!dec){ msg.textContent = 'コードが違うか 壊れています'; return; }
+        var okGo = true;
+        try { okGo = window.confirm('今の記録は上書きされます　読み込みますか？'); } catch (e) {}
+        if (!okGo){ msg.textContent = '読み込みをやめました'; return; }
+        if (!applyDecoded(dec)){ msg.textContent = 'コードが違うか 壊れています'; return; }
+        msg.textContent = '読み込みました　画面を読み直します';
+        setTimeout(function(){ try { location.reload(); } catch (e) {} }, 900);
+      }, function(){ msg.textContent = 'コードが違うか 壊れています'; });
+    });
+    return box;
+  }
+  function refreshContinue(box){
+    if (!box || !box._cont) return;
+    var has = typeof window.__maouResume === 'function';
+    box._cont.style.display = has ? '' : 'none';
+    if (!has) return;
+    var bal = loadSharedObj().wallet.late || 0;
+    box._bal.textContent = '所持ラテ ' + bal;
+    if (continueUsed){ box._cbtn.disabled = true; box._cbtn.textContent = 'コンテニュー済みです'; }
+    else if (bal < COST){ box._cbtn.disabled = true; box._cbtn.textContent = '100ラテでコンテニュー（ラテが足りません）'; }
+    else { box._cbtn.disabled = false; box._cbtn.textContent = '100ラテでコンテニュー'; }
+  }
+  function initUI(){
+    try {
+      var style = document.createElement('style');
+      style.textContent = '.maou-common-panel{max-width:560px;margin:16px auto;padding:14px;border:1px solid #a06cd5;border-radius:12px;background:rgba(61,42,94,.35);text-align:center}' +
+        '.maou-common-panel .mc-title{font-weight:bold;color:#ffe9a8;margin-bottom:6px}' +
+        '.maou-common-panel .mc-text{font-size:.9rem;line-height:1.7;margin:6px 0}' +
+        '.maou-common-panel textarea{width:100%;box-sizing:border-box;margin:6px 0;border-radius:8px;padding:8px}' +
+        '.maou-common-panel .mc-row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}' +
+        '.maou-common-panel .mc-btn{background:#3d2a5e;border:2px solid #e8b34b;color:#ffe9a8;border-radius:999px;padding:8px 18px;font-size:.95rem;cursor:pointer}' +
+        '.maou-common-panel .mc-btn:disabled{opacity:.45;cursor:default}' +
+        '.maou-common-panel .mc-msg{font-size:.9rem;color:#cfc4ee;min-height:1.2em;margin-top:6px}' +
+        '.maou-common-panel .mc-cont{margin-bottom:12px;padding-bottom:12px;border-bottom:1px dashed #a06cd5}' +
+        '.maou-common-panel .mc-continue{font-size:1.05rem;padding:10px 22px}' +
+        '.maou-common-panel .mc-bal{font-size:.9rem;color:#cfc4ee;margin-top:6px}';
+      (document.head || document.body).appendChild(style);
+      var main = buildPanel(false);
+      document.body.appendChild(main);
+      var nav = document.getElementById('overNav');
+      var overPanel = null;
+      if (nav){
+        overPanel = buildPanel(true);
+        nav.appendChild(overPanel);
+        refreshContinue(overPanel);
+        if (typeof MutationObserver !== 'undefined'){
+          var ob = new MutationObserver(function(){
+            if (nav.style && nav.style.display === 'block'){ continueUsed = false; refreshContinue(overPanel); }
+          });
+          ob.observe(nav, { attributes:true, attributeFilter:['style'] });
+        }
+      }
+      if (typeof window.showOverNav === 'function'){
+        var orig = window.showOverNav;
+        window.showOverNav = function(){
+          var r = orig.apply(this, arguments);
+          continueUsed = false;
+          refreshContinue(overPanel);
+          return r;
+        };
+      }
+    } catch (e) {}
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initUI);
+  else initUI();
+})();
+</script>
+</body>
+</html>
