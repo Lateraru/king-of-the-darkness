@@ -44,13 +44,14 @@
 <p>らてらるが魔剣を火口に落としてしまった<br>
 落ちていく魔剣を左右に導いて、地層を切りながらどこまでも深く潜ろう<br>
 溶岩だまりは勢いが回復します　硬い核は避けて進もう<br>
-勢いが尽きて地層に刺さったら終わりです<br>
+勢いが尽きて地層に刺さったら終わりです<br>画面を連打すると加速します　連打するほど速く進みます<br>
 スマホは画面をドラッグ、パソコンはマウスか←→キーで動きます</p>
 
 <div id="hud">
   <span>深度 <span id="hudDepth">0</span>m</span>
   <span>勢い <span class="gauge"><div id="hudMom"></div></span></span>
   <span>切った層 <span id="hudLayers">0</span></span>
+  <span>連打 <span id="hudTap">×1.0</span></span>
   <span>ベスト <span id="hudBest">0</span>m</span>
 </div>
 
@@ -62,7 +63,8 @@
     <p>落ちていく魔剣を左右に導いてください<br>
     地層を切ると勢いが少しずつ減ります<br>
     オレンジに光る溶岩だまりを切ると勢い回復<br>
-    黒くて硬い核は、刺さると勢いが大きく減ります</p>
+    黒くて硬い核は、刺さると勢いが大きく減ります<br>
+    画面を連打すると加速します　速く進むと勢いの減りも少なくて済みます</p>
     <p><button type="button" class="act" id="btnStart">▶ 落下スタート</button>
     <button type="button" class="act" id="btnSound">🔊 音オン</button></p>
     <p class="small" id="bestLine"></p>
@@ -121,7 +123,7 @@ function newGame(){
   return {
     running: false, over: false, t: 0,
     camY: -260, x: W / 2, tx: W / 2, tilt: 0,
-    momentum: 100, boost: 0, grace: 0,
+    momentum: 100, boost: 0, grace: 0, tap: 0, tapCount: 0,
     layers: [], nextY: 200, nextId: 1, layersCut: 0,
     parts: [], embers: [], shake: 0, curSeg: 'air', curLayer: null,
     best: loadBest(), newBest: false, started: false
@@ -234,9 +236,11 @@ function step(dt){
   /* 速度と勢い */
   var base = Math.min(430, 150 + depthM() * 0.32);
   var drag = T ? T.drag : 1;
-  var spd = base * drag * (G.boost > 0 ? 1.5 : 1);
+  var tapMul = 1 + G.tap;
+  var spd = base * drag * Math.min(2.6, (G.boost > 0 ? 1.5 : 1) * tapMul);
   G.camY += spd * dt;
   if (G.boost > 0) G.boost -= dt;
+  if (G.tap > 0) G.tap = Math.max(0, G.tap - 0.55 * dt);
   if (G.grace > 0) G.grace -= dt;
   else if (T && seg !== 'pool') G.momentum -= T.drain * dt;
   if (seg === 'core' && Math.random() < dt * 8) sndCore();
@@ -270,6 +274,7 @@ function updHud(){
   $('hudLayers').textContent = G.layersCut;
   $('hudBest').textContent = G.best;
   $('hudMom').style.width = Math.max(0, Math.round(G.momentum)) + '%';
+  var ht = $('hudTap'); if (ht) ht.textContent = '×' + (1 + G.tap).toFixed(1);
 }
 
 /* ===== 描画 ===== */
@@ -297,6 +302,14 @@ function draw(){
   for (var p = 0; p < G.parts.length; p++){ var q = G.parts[p]; ctx.globalAlpha = Math.max(0, q.life * 1.6); ctx.fillStyle = q.col; ctx.fillRect(q.x, q.y, q.s, q.s); }
   ctx.globalAlpha = 1;
   drawSword();
+  if (G.tap > 0.35){
+    ctx.strokeStyle = 'rgba(255,240,200,' + Math.min(0.5, (G.tap - 0.3) * 0.55) + ')';
+    ctx.lineWidth = 2;
+    for (var sl = 0; sl < 7; sl++){
+      var sx = ((sl * 83 + Math.floor(G.t * 900)) % W), sy = (sl * 131 + Math.floor(G.t * 1400)) % H;
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx, sy + 26 + G.tap * 30); ctx.stroke();
+    }
+  }
   ctx.restore();
   drawRuler();
   /* 勢いが少ない時の警告 */
@@ -391,12 +404,20 @@ function drawRuler(){
 }
 
 /* ===== 入力 ===== */
+function doTap(x){
+  if (!G || !G.running) return;
+  if (typeof x === 'number') G.tx = x;
+  G.tap = Math.min(1.2, G.tap + 0.16);
+  G.tapCount++;
+  burst(G.x, SWORD_SY + TIP, '#ffe9a8', 4);
+  beep(500 + G.tap * 500, 0.06, 'square', 0.08);
+}
 function pointX(ev){
   var r = cv.getBoundingClientRect();
   var cx = (ev.touches && ev.touches[0]) ? ev.touches[0].clientX : ev.clientX;
   return (cx - r.left) * (W / r.width);
 }
-cv.addEventListener('pointerdown', function(ev){ if (G) { G.tx = pointX(ev); } });
+cv.addEventListener('pointerdown', function(ev){ doTap(pointX(ev)); });
 cv.addEventListener('pointermove', function(ev){ if (G && ev.buttons) G.tx = pointX(ev); });
 cv.addEventListener('touchmove', function(ev){ if (G) { G.tx = pointX(ev); } ev.preventDefault(); }, { passive: false });
 var keys = {};
@@ -436,8 +457,9 @@ window.__SF = {
   start: startGame,
   step: step,
   draw: draw,
-  state: function(){ return { depth: depthM(), momentum: G ? G.momentum : 0, layersCut: G ? G.layersCut : 0, over: G ? G.over : false, running: G ? G.running : false, seg: G ? G.curSeg : 'air', x: G ? G.x : 0, camY: G ? G.camY : 0, layers: G ? G.layers.length : 0 }; },
+  state: function(){ return { depth: depthM(), momentum: G ? G.momentum : 0, layersCut: G ? G.layersCut : 0, over: G ? G.over : false, running: G ? G.running : false, seg: G ? G.curSeg : 'air', tap: G ? G.tap : 0, tapMul: G ? 1 + G.tap : 1, x: G ? G.x : 0, camY: G ? G.camY : 0, layers: G ? G.layers.length : 0 }; },
   setX: function(x){ if (G) { G.tx = x; G.x = x; } },
+  tap: function(){ doTap(); },
   game: function(){ return G; }
 };
 })();
