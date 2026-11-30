@@ -89,6 +89,34 @@
   <div class="egggrid" id="eggGrid"></div>
 </div>
 
+<div id="guestPanel">
+  <p style="font-weight:bold">✨ ゲストっち（特別な子）</p>
+  <p>あなたの画像から、魔王の魔力SIが世界に一匹だけの子を生みます<br>
+  1回 1,000ラテ</p>
+  <p>【注意書き】<br>
+  ・使えるのは自分の画像だけです　家族や友人を含め、他人の写真や絵は使えません<br>
+  ・実写の写真は、そのままではなく、ちびキャラのイラストに変換されます<br>
+  ・似るかどうかは元の画像次第で、保証はできません　別人みたいになることもあります<br>
+  ・何人も写っている画像だと、誰がキャラになるか分かりません　1人だけの画像がおすすめです<br>
+  ・暗い画像、ぶれた画像、小さすぎる画像は苦手です<br>
+  ・送った画像はサーバーに保存されません　変換のためだけに使われます<br>
+  ・生まれた子の画像は、あなたの端末の中にだけ保存されます<br>
+  ・ブラウザのデータを消したり、キャッシュクリアをすると、その子も消えてしまいます　元には戻せません<br>
+  ・生成には時間がかかります　魔王城で制作中の時は順番待ちになります<br>
+  ・今の子を育てている間は、新しい子は生めません<br>
+  ・生成に失敗した時は、ラテは全額戻ります<br>
+  ・「似ていない」など仕上がりの不満では、ラテは戻りません<br>
+  ・その点はご了承のうえでお使いください　文句はなしでお願いします</p>
+  <input type="file" id="guestFile" accept="image/jpeg,image/png,image/webp">
+  <button class="carebtn" id="guestRun" type="button">✨ 生んでもらう（1,000ラテ）</button>
+  <p id="guestMsg"></p>
+  <div id="guestArrive" style="display:none">
+    <p style="font-weight:bold">生まれました　どうやって魔王城へ来ますか</p>
+    <button class="carebtn" id="guestEgg" type="button">🥚 たまごから生まれる</button>
+    <button class="carebtn" id="guestStork" type="button">🕊️ コウノトリに運んでもらう</button>
+    <p>哺乳類や人の姿の子には、コウノトリがおすすめです</p>
+  </div>
+</div>
 <div id="namePanel" style="display:none">
   <p style="font-weight:bold">生まれました　名前をつけてあげよう</p>
   <input type="text" id="nameInput" maxlength="8" placeholder="名前（8文字まで）">
@@ -167,6 +195,7 @@
 var MT = (function(){
   'use strict';
   var GRAD_GP = 500, STAGE2_GP = 100, STAGE3_GP = 300;
+  var GUEST_LATE = 1000, GUEST_EGG_TAPS = 10, GUEST_STORK_TAPS = 3;
   var MILESTONE_TAPS = 100, MILESTONE_LATE = 100, GRAD_LATE = 500, DAILY_LATE_CAP = 300;
   var SPECIAL_COOLDOWN = 600000;
   var SPECIES = {
@@ -181,7 +210,9 @@ var MT = (function(){
     ghost: { label:'ゴースト', emoji:'👻', baby:'ゴーストの赤ちゃん', special:'夜のおさんぽ',
       adults:{ play:'ポルターガイスト', gentle:'守り霊', royal:'幽霊王' } },
     slime: { label:'スライム', emoji:'🟣', baby:'スライムの赤ちゃん', special:'ぷにぷにマッサージ',
-      adults:{ play:'大ぶよスライム', gentle:'まもりスライム', royal:'キングスライム' } }
+      adults:{ play:'大ぶよスライム', gentle:'まもりスライム', royal:'キングスライム' } },
+    guest: { label:'ゲストっち', emoji:'✨', baby:'ゲストっち', special:'おでかけ',
+      adults:{ play:'ゲストっち', gentle:'ゲストっち', royal:'ゲストっち' } }
   };
   var ALL_SPECIES = ['cerberus','kraken','zombie','dragon','ghost','slime'];
   var EGGS = {
@@ -195,7 +226,7 @@ var MT = (function(){
   };
   function clamp100(v){ return Math.max(0, Math.min(100, v)); }
   function todayStr(now){ var d = new Date(now); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
-  function newSave(){ return { version:1, pet:null, pendingEgg:null, eggTaps:0, dex:{}, certs:[], graduates:0, lateDaily:{ date:'', earned:0 } }; }
+  function newSave(){ return { version:1, pet:null, pendingEgg:null, eggTaps:0, pendingGuest:null, dex:{}, certs:[], graduates:0, lateDaily:{ date:'', earned:0 } }; }
   function chooseEgg(save, eggId){ if (!EGGS[eggId]) return false; save.pendingEgg = eggId; save.eggTaps = 0; return true; }
   function eggTap(save){ if (!save.pendingEgg) return { ok:false }; save.eggTaps++; return { ok:true, hatches: save.eggTaps >= 10 }; }
   function hatch(save, rng, now){
@@ -210,6 +241,27 @@ var MT = (function(){
       stageTaps:0, milestonePaid:false, hunger:80, mood:85, clean:80, colorIdx:0,
       care:{ food:0, play:0, clean:0, stroke:0, special:0 }, lastSpecial:0, bornAt:now, away:false };
     save.pet = pet; save.pendingEgg = null; save.eggTaps = 0;
+    return pet;
+  }
+  function startGuest(save, arrival){
+    if (save.pet || save.pendingEgg || save.pendingGuest) return false;
+    if (arrival !== 'egg' && arrival !== 'stork') return false;
+    save.pendingGuest = { arrival: arrival, taps: 0 };
+    return true;
+  }
+  function guestTap(save){
+    if (!save.pendingGuest) return { ok:false };
+    save.pendingGuest.taps++;
+    var need = save.pendingGuest.arrival === 'egg' ? GUEST_EGG_TAPS : GUEST_STORK_TAPS;
+    return { ok:true, arrives: save.pendingGuest.taps >= need };
+  }
+  function arriveGuest(save, now){
+    if (!save.pendingGuest) return null;
+    var pet = { species:'guest', variant:'normal', rare:false, name:'', stage:1, gp:0, bond:0, taps:0,
+      stageTaps:0, milestonePaid:false, hunger:80, mood:85, clean:80, colorIdx:0,
+      care:{ food:0, play:0, clean:0, stroke:0, special:0 }, lastSpecial:0, bornAt:now, away:false,
+      origin: save.pendingGuest.arrival };
+    save.pet = pet; save.pendingGuest = null;
     return pet;
   }
   function checkGrowth(save){
@@ -345,7 +397,8 @@ var MT = (function(){
   }
   return { SPECIES:SPECIES, EGGS:EGGS, ALL_SPECIES:ALL_SPECIES, GRAD_GP:GRAD_GP, STAGE2_GP:STAGE2_GP, STAGE3_GP:STAGE3_GP,
     MILESTONE_TAPS:MILESTONE_TAPS, SPECIAL_COOLDOWN:SPECIAL_COOLDOWN,
-    newSave:newSave, chooseEgg:chooseEgg, eggTap:eggTap, hatch:hatch, care:care, tap:tap, tick:tick, callBack:callBack,
+    newSave:newSave, chooseEgg:chooseEgg, eggTap:eggTap, hatch:hatch,
+    startGuest:startGuest, guestTap:guestTap, arriveGuest:arriveGuest, GUEST_LATE:GUEST_LATE, care:care, tap:tap, tick:tick, callBack:callBack,
     adultForm:adultForm, stageName:stageName, dexKey:dexKey, allDexKeys:allDexKeys, canGraduate:canGraduate, graduate:graduate,
     encodeSave:encodeSave, decodeSave:decodeSave, todayStr:todayStr };
 })();
@@ -454,6 +507,20 @@ var MT = (function(){
   }
   function doTap(){
     var now = Date.now();
+    if (save.pendingGuest){
+      var gr = MT.guestTap(save);
+      if (gr.ok){
+        setAnim('eggshake', 300);
+        if (gr.arrives){
+          var gpet = MT.arriveGuest(save, now);
+          setAnim('happy', 900);
+          setMsg(gpet.origin === 'egg' ? '🎉 ゲストっち が生まれました' : '🎉 コウノトリが ゲストっち を運んできました');
+        } else if (save.pendingGuest.arrival === 'egg') setMsg('たまごが ゆらゆら揺れた　あと ' + (10 - save.pendingGuest.taps) + ' 回でふ化しそう');
+        else setMsg('包みが ゆらゆら揺れた　あと ' + (3 - save.pendingGuest.taps) + ' 回でほどけそう');
+        persist(); render();
+      }
+      return;
+    }
     if (save.pendingEgg){
       var er = MT.eggTap(save);
       if (er.ok){
@@ -1020,6 +1087,27 @@ var MT = (function(){
     }
   }
 
+  function drawGuestPending(t){
+    var x = 270, y = 320, wob = (anim.type === 'eggshake' && Date.now() < anim.until) ? Math.sin(t / 30) * 5 : Math.sin(t / 900) * 1.5;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(wob * Math.PI / 180);
+    if (save.pendingGuest.arrival === 'egg'){
+      ell(0, 0, 74, 92, '#e9c767');
+      ell(-22, -26, 15, 10, 'rgba(255,255,255,0.5)');
+      ctx.fillStyle = '#fff3b0'; ctx.font = '26px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('✦', 20, 28); ctx.fillText('✦', -30, 54);
+    } else {
+      ctx.rotate(-wob * Math.PI / 180);
+      ctx.font = '62px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('🕊️', 0, -72);
+      ctx.strokeStyle = '#bdb6d9'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(8, -48); ctx.lineTo(0, -6); ctx.stroke();
+      ell(0, 28, 52, 44, '#f4f1ff');
+      ell(-14, 10, 14, 9, 'rgba(255,255,255,0.6)');
+      ctx.fillStyle = '#8a7fc9'; ctx.font = 'bold 19px sans-serif';
+      ctx.fillText('つつみ', 0, 36);
+    }
+    ctx.restore();
+  }
   function drawEgg(t){
     var eggId = save.pendingEgg, egg = MT.EGGS[eggId];
     var cols = { beast:'#c9a06a', sea:'#6fb7d9', undead:'#9db98a', dragon:'#d97a5f', spirit:'#cfd4f5', slime:'#9fe870', mystery:'#b48ae0' };
@@ -1088,7 +1176,7 @@ var MT = (function(){
     ctx.clearRect(0, 0, 540, 540);
     var pet = save.pet;
     drawRoom(pet);
-    if (save.pendingEgg){ drawEgg(t); }
+    if (save.pendingEgg){ drawEgg(t); } else if (save.pendingGuest){ drawGuestPending(t); }
     else if (!pet){
       ctx.fillStyle = '#bdb6d9'; ctx.font = '19px sans-serif'; ctx.textAlign = 'center';
       ctx.fillText('たまごを選んでね', 270, 280);
@@ -1257,6 +1345,102 @@ var MT = (function(){
   load(); render();
   if (save.pet && save.pet.away) setMsg('留守の間に家出してしまったみたいです');
   else if (save.pet) setMsg('おかえりなさい　' + (save.pet.name || 'この子') + ' が待っていました');
+    /* ===== ゲストっち（petgen連携） ===== */
+  var PETGEN_API = 'https://tools.trailer-project.com';
+  var GUEST_IMG_KEY = 'guestTchiImgV1';
+  var guestBusy = false;
+  function guestSetMsg(t){ var el = $('guestMsg'); if (el) el.textContent = t; }
+  function guestInject(){
+    var gi = null;
+    try { gi = localStorage.getItem(GUEST_IMG_KEY); } catch (e) {}
+    if (gi){ ART['guest-1'] = gi; ART['guest-2'] = gi; ART['guest-3'] = gi; }
+    return gi;
+  }
+  guestInject();
+  if (save.pet && save.pet.species === 'guest' && !guestInject())
+    guestSetMsg('ゲストっちの画像が この端末に見つかりませんでした　消えてしまったようです');
+  function guestStateBlock(){
+    if (save.pet) return '今の子を育てている間は 生めません';
+    if (save.pendingEgg) return 'たまごを温めている間は 生めません';
+    if (save.pendingGuest) return 'ゲストっちの到着を待っています';
+    return '';
+  }
+  function guestFail(msg){
+    guestBusy = false; $('guestRun').disabled = false;
+    addLate(MT.GUEST_LATE);
+    guestSetMsg(msg + '　ラテは戻りました');
+  }
+  function guestPollJob(jid, t0){
+    fetch(PETGEN_API + '/api/job/' + jid).then(function(r){ return r.json(); }).then(function(j){
+      var sec = Math.floor((Date.now() - t0) / 1000);
+      if (j.status === 'done'){
+        fetch(PETGEN_API + '/api/result/' + jid + '.png').then(function(r){ if (!r.ok) throw new Error('dl'); return r.blob(); }).then(function(blob){
+          var url = URL.createObjectURL(blob);
+          var im = new Image();
+          im.onload = function(){
+            try {
+              var cv2 = document.createElement('canvas');
+              var sc = Math.min(1, 512 / Math.max(im.naturalWidth, im.naturalHeight));
+              cv2.width = Math.max(1, Math.round(im.naturalWidth * sc));
+              cv2.height = Math.max(1, Math.round(im.naturalHeight * sc));
+              cv2.getContext('2d').drawImage(im, 0, 0, cv2.width, cv2.height);
+              var durl = cv2.toDataURL('image/webp', 0.92);
+              if (durl.indexOf('data:image/webp') !== 0) durl = cv2.toDataURL('image/png');
+              localStorage.setItem(GUEST_IMG_KEY, durl);
+            } catch (e) { guestFail('画像の保存に失敗しました'); return; }
+            URL.revokeObjectURL(url);
+            guestBusy = false; $('guestRun').disabled = false;
+            guestInject();
+            guestSetMsg('生まれました　到着方法を選んでください');
+            $('guestArrive').style.display = '';
+          };
+          im.onerror = function(){ guestFail('画像の受け取りに失敗しました'); };
+          im.src = url;
+        }).catch(function(){ guestFail('画像の受け取りに失敗しました'); });
+      } else if (j.status === 'error'){
+        guestFail('生成に失敗しました');
+      } else if (Date.now() - t0 > 20 * 60 * 1000){
+        guestFail('時間がかかりすぎたため 中止しました');
+      } else {
+        guestSetMsg(j.status === 'waiting' ? '魔王城で制作中です　空き次第はじめます（' + sec + '秒）'
+          : j.status === 'processing' ? '魔王の魔力SIで生成中です（' + sec + '秒）'
+          : '順番待ちです（' + sec + '秒）');
+        setTimeout(function(){ guestPollJob(jid, t0); }, 3000);
+      }
+    }).catch(function(){
+      if (Date.now() - t0 > 20 * 60 * 1000){ guestFail('時間がかかりすぎたため 中止しました'); return; }
+      setTimeout(function(){ guestPollJob(jid, t0); }, 5000);
+    });
+  }
+  $('guestRun').addEventListener('click', function(){
+    if (guestBusy) return;
+    var blk = guestStateBlock();
+    if (blk){ guestSetMsg(blk); return; }
+    var f = $('guestFile').files && $('guestFile').files[0];
+    if (!f){ guestSetMsg('先に画像を選んでください'); return; }
+    loadShared();
+    if ((shared.wallet.late || 0) < MT.GUEST_LATE){ guestSetMsg('ラテが足りません（あと ' + (MT.GUEST_LATE - (shared.wallet.late || 0)) + ' ラテ）'); return; }
+    shared.wallet.late -= MT.GUEST_LATE; persistShared();
+    guestBusy = true; $('guestRun').disabled = true;
+    guestSetMsg('送信中');
+    fetch(PETGEN_API + '/api/petgen', { method: 'POST', body: f }).then(function(r){
+      return r.json().then(function(j){ if (!r.ok) throw new Error(j.error || 'エラー'); return j; });
+    }).then(function(j){
+      guestSetMsg('受け付けました　生成をはじめます');
+      guestPollJob(j.job_id, Date.now());
+    }).catch(function(){ guestFail('送信に失敗しました'); });
+  });
+  function guestArrive(arrival){
+    if (!MT.startGuest(save, arrival)){ guestSetMsg('今は受け付けられません'); return; }
+    $('guestArrive').style.display = 'none';
+    guestSetMsg(arrival === 'egg' ? '金のたまごが届きました　タップで温めよう' : 'コウノトリが包みを運んできました　タップで包みをほどこう');
+    persist(); render();
+  }
+  $('guestEgg').addEventListener('click', function(){ guestArrive('egg'); });
+  $('guestStork').addEventListener('click', function(){ guestArrive('stork'); });
+  fetch(PETGEN_API + '/api/status').then(function(r){ return r.json(); }).then(function(j){
+    if (!j.petgen || !j.petgen.ready){ guestSetMsg('ゲストっち生成は準備中です'); $('guestRun').disabled = true; }
+  }).catch(function(){ guestSetMsg('ゲストっち生成は準備中です'); $('guestRun').disabled = true; });
   requestAnimationFrame(draw);
 })();
 </script>
