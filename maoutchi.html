@@ -89,34 +89,6 @@
   <div class="egggrid" id="eggGrid"></div>
 </div>
 
-<div id="guestPanel">
-  <p style="font-weight:bold">✨ ゲストっち（特別な子）</p>
-  <p>あなたの画像から、魔王の魔力SIが世界に一匹だけの子を生みます<br>
-  1回 1,000ラテ</p>
-  <p>【注意書き】<br>
-  ・使えるのは自分の画像だけです　家族や友人を含め、他人の写真や絵は使えません<br>
-  ・実写の写真は、そのままではなく、ちびキャラのイラストに変換されます<br>
-  ・似るかどうかは元の画像次第で、保証はできません　別人みたいになることもあります<br>
-  ・何人も写っている画像だと、誰がキャラになるか分かりません　1人だけの画像がおすすめです<br>
-  ・暗い画像、ぶれた画像、小さすぎる画像は苦手です<br>
-  ・送った画像はサーバーに保存されません　変換のためだけに使われます<br>
-  ・生まれた子の画像は、あなたの端末の中にだけ保存されます<br>
-  ・ブラウザのデータを消したり、キャッシュクリアをすると、その子も消えてしまいます　元には戻せません<br>
-  ・生成には時間がかかります　魔王城で制作中の時は順番待ちになります<br>
-  ・今の子を育てている間は、新しい子は生めません<br>
-  ・生成に失敗した時は、ラテは全額戻ります<br>
-  ・「似ていない」など仕上がりの不満では、ラテは戻りません<br>
-  ・その点はご了承のうえでお使いください　文句はなしでお願いします</p>
-  <input type="file" id="guestFile" accept="image/jpeg,image/png,image/webp">
-  <button class="carebtn" id="guestRun" type="button">✨ 生んでもらう（1,000ラテ）</button>
-  <p id="guestMsg"></p>
-  <div id="guestArrive" style="display:none">
-    <p style="font-weight:bold">生まれました　どうやって魔王城へ来ますか</p>
-    <button class="carebtn" id="guestEgg" type="button">🥚 たまごから生まれる</button>
-    <button class="carebtn" id="guestStork" type="button">🕊️ コウノトリに運んでもらう</button>
-    <p>哺乳類や人の姿の子には、コウノトリがおすすめです</p>
-  </div>
-</div>
 <div id="namePanel" style="display:none">
   <p style="font-weight:bold">生まれました　名前をつけてあげよう</p>
   <input type="text" id="nameInput" maxlength="8" placeholder="名前（8文字まで）">
@@ -156,6 +128,34 @@
   <div id="certList"></div>
 </div>
 
+<div id="guestPanel">
+  <p style="font-weight:bold">✨ ゲストっち（特別な子）</p>
+  <p>あなたの画像から、魔王の魔力SIが世界に一匹だけの子を生みます<br>
+  1回 1,000ラテ</p>
+  <p>【注意書き】<br>
+  ・使えるのは自分の画像だけです　家族や友人を含め、他人の写真や絵は使えません<br>
+  ・実写の写真は、そのままではなく、ちびキャラのイラストに変換されます<br>
+  ・似るかどうかは元の画像次第で、保証はできません　別人みたいになることもあります<br>
+  ・何人も写っている画像だと、誰がキャラになるか分かりません　1人だけの画像がおすすめです<br>
+  ・暗い画像、ぶれた画像、小さすぎる画像は苦手です<br>
+  ・送った画像はサーバーに保存されません　変換のためだけに使われます<br>
+  ・生まれた子の画像は、あなたの端末の中にだけ保存されます<br>
+  ・ブラウザのデータを消したり、キャッシュクリアをすると、その子も消えてしまいます　元には戻せません<br>
+  ・生成には時間がかかります　魔王城で制作中の時は順番待ちになります<br>
+  ・今の子を育てている間は、新しい子は生めません<br>
+  ・生成に失敗した時は、ラテは全額戻ります<br>
+  ・「似ていない」など仕上がりの不満では、ラテは戻りません<br>
+  ・その点はご了承のうえでお使いください　文句はなしでお願いします</p>
+  <input type="file" id="guestFile" accept="image/jpeg,image/png,image/webp">
+  <button class="carebtn" id="guestRun" type="button">✨ 生んでもらう（1,000ラテ）</button>
+  <p id="guestMsg"></p>
+  <div id="guestArrive" style="display:none">
+    <p style="font-weight:bold">生まれました　どうやって魔王城へ来ますか</p>
+    <button class="carebtn" id="guestEgg" type="button">🥚 たまごから生まれる</button>
+    <button class="carebtn" id="guestStork" type="button">🕊️ コウノトリに運んでもらう</button>
+    <p>哺乳類や人の姿の子には、コウノトリがおすすめです</p>
+  </div>
+</div>
 <div class="panel" id="savePanel" style="display:none">
   <h3>💾 きろく</h3>
   <p style="font-size:.92rem;line-height:1.8">記録はブラウザの中に保存されます<br>消えてしまったときのために、セーブコードを控えておけます<br>コードを出すと、今の子の状態とラテが全部入ります</p>
