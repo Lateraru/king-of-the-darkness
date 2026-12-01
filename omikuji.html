@@ -224,9 +224,9 @@ function shareSite(){
 })();
 </script>
 <script>
-/* ラテ報酬（全ゲーム共通）: プレイ報酬20（1日1回）+ 自己ベスト更新30（1日1回）= そのゲームは1日最大50ラテ */
+/* ラテ報酬: 魔王みくじだけは特別（2026-12-01 魔王様指定）プレイ報酬300（1日1回）のみ・自己ベスト更新ボーナスなし */
 (function(){
-  var SLUG = 'omikuji', PLAY = 20, BEST = 30;
+  var SLUG = 'omikuji', PLAY = 300, BEST = 0;
   var SKEY = 'maouSharedSaveV1', RKEY = 'maouLateRewardV1';
   function today(){ var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function loadShared(){
@@ -283,7 +283,7 @@ function shareSite(){
       var g = rw.games[SLUG] || { play:false, best:false };
       var gain = 0, msgs = [];
       if (!g.play){ g.play = true; gain += PLAY; msgs.push('本日のプレイ報酬 +' + PLAY + 'ラテ'); }
-      if (!g.best && bestImproved()){ g.best = true; gain += BEST; msgs.push('自己ベスト更新 +' + BEST + 'ラテ'); }
+      if (BEST > 0 && !g.best && bestImproved()){ g.best = true; gain += BEST; msgs.push('自己ベスト更新 +' + BEST + 'ラテ'); }
       rw.games[SLUG] = g;
       saveRw(rw);
       if (gain > 0){
