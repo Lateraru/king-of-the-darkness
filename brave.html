@@ -481,7 +481,11 @@ function canvasPos(ev){
 }
 var QV = 0.66, BOSS_OY = 150;
 function toWorld(p){
-  if(G && G.mode === 'boss') return {x:p.x, y:(p.y - BOSS_OY)/QV};
+  if(G && G.mode === 'boss'){
+    var adx = p.x - A_OX, ady = p.y - A_OY;
+    var aaa = adx/A_C, abb = ady/A_S;
+    return {x:(aaa + abb)/2, y:(abb - aaa)/2};
+  }
   if(G && isoOn()){
     var dx = p.x - G.cam.ox, dy = p.y - G.cam.oy, lift = 0, wx = 0, wy = 0;
     for(var ii=0; ii<3; ii++){
@@ -494,16 +498,19 @@ function toWorld(p){
 }
 var ISO_C = 0.5, ISO_S = 0.25;
 function isoOn(){ return !!(G && G.mode === 'field' && imgOk(IMG.map)); }
+var A_C = 0.5, A_S = 0.25, A_OX = 325, A_OY = 170;
+function bossIso(){ return !!(G && G.mode === 'boss'); }
 function vx(x, y){
-  if(G.mode === 'boss') return x;
+  if(G.mode === 'boss') return A_OX + (x - (y === undefined ? x : y)) * A_C;
   if(isoOn()) return G.cam.ox + (x - y) * ISO_C;
   return x - G.cam.x;
 }
 function vy(x, y){
-  if(G.mode === 'boss') return (y === undefined ? x : y) * QV + BOSS_OY;
+  if(G.mode === 'boss'){ var yy = (y === undefined ? x : y); return A_OY + (x + yy) * A_S; }
   if(isoOn()) return G.cam.oy + (x + y) * ISO_S - liftAt(x, y);
   return (y - G.cam.y) * QV - liftAt(x, y);
 }
+function skeyBoss(x, y){ return x + y; }
 function skey(x, y){ return isoOn() ? x + y : y; }
 function groundTransform(){
   if(G.mode === 'boss') ctx.transform(1, 0, 0, QV, 0, BOSS_OY);
@@ -1678,11 +1685,11 @@ function drawField(){
 }
 function drawBossBody(){
   var b = G.boss;
-  var bx = vx(b.x), by = vy(b.y);
+  var bx = vx(b.x, b.y), by = vy(b.x, b.y);
   var bob = Math.sin(b.walk)*2;
   by += bob;
   ctx.fillStyle = 'rgba(0,0,0,0.3)';
-  ctx.beginPath(); ctx.ellipse(bx, vy(b.y)+62, 92, 13, 0, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(bx, vy(b.x, b.y)+62, 92, 13, 0, 0, Math.PI*2); ctx.fill();
   if(imgOk(IMG.boss_body) && imgOk(IMG.boss_arm_r) && imgOk(IMG.boss_arm_l)){
     var BW = 184, ix = bx - BW/2, iy = by + 70 - BW;
     ctx.drawImage(IMG.boss_body, ix, iy, BW, BW);
@@ -1730,53 +1737,74 @@ function drawBossBody(){
   if(b.bubbleT > 0) drawBubble(bx, by - 100, b.bubble, b.bubbleT);
 }
 function drawBoss(){
-  ctx.fillStyle = '#373040'; ctx.fillRect(0, 0, W, H);
-  /* 奥の壁と床の前縁：斜め視点の奥行きを出す（床の奥端は world y=100 の画面位置） */
-  var wallB = Math.round(100*QV + BOSS_OY);
-  ctx.fillStyle = '#2e2837'; ctx.fillRect(0, 0, W, wallB);
-  ctx.fillStyle = '#3d3549';
-  for(var wx2=0; wx2<6; wx2++) ctx.fillRect(wx2*92+8, 24, 76, Math.max(10, wallB-64));
-  ctx.fillStyle = '#574b68'; ctx.fillRect(0, wallB-8, W, 8);
-  ctx.fillStyle = '#17131d'; ctx.fillRect(0, wallB, W, 5);
-  var floorF = Math.round((100 + (H-60))*QV + BOSS_OY);
-  ctx.fillStyle = '#241f2c'; ctx.fillRect(0, floorF, W, 26);
-  ctx.fillStyle = '#17131d'; ctx.fillRect(0, floorF+26, W, 4);
+  ctx.fillStyle = '#241f2e'; ctx.fillRect(0, 0, W, H);
   var b = G.boss;
-  ctx.save(); groundTransform();
+  /* アイソメの壁：床の奥の2辺（y=100 の辺と x=0 の辺）から壁を立ち上げる */
+  var Bc = [vx(0, 100), vy(0, 100)], Rc = [vx(W, 100), vy(W, 100)], Lc = [vx(0, H-60), vy(0, H-60)], Fc = [vx(W, H-60), vy(W, H-60)];
+  var WH2 = 96, wi;
+  ctx.fillStyle = '#2e2837';
+  ctx.beginPath(); ctx.moveTo(Bc[0], Bc[1]-WH2); ctx.lineTo(Rc[0], Rc[1]-WH2); ctx.lineTo(Rc[0], Rc[1]); ctx.lineTo(Bc[0], Bc[1]); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(Lc[0], Lc[1]-WH2); ctx.lineTo(Bc[0], Bc[1]-WH2); ctx.lineTo(Bc[0], Bc[1]); ctx.lineTo(Lc[0], Lc[1]); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#3d3549';
+  for(wi=0; wi<6; wi++){
+    var t0 = wi/6, t1 = (wi+0.82)/6;
+    ctx.beginPath();
+    ctx.moveTo(Bc[0]+(Rc[0]-Bc[0])*t0, Bc[1]+(Rc[1]-Bc[1])*t0-WH2+14);
+    ctx.lineTo(Bc[0]+(Rc[0]-Bc[0])*t1, Bc[1]+(Rc[1]-Bc[1])*t1-WH2+14);
+    ctx.lineTo(Bc[0]+(Rc[0]-Bc[0])*t1, Bc[1]+(Rc[1]-Bc[1])*t1-10);
+    ctx.lineTo(Bc[0]+(Rc[0]-Bc[0])*t0, Bc[1]+(Rc[1]-Bc[1])*t0-10);
+    ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(Lc[0]+(Bc[0]-Lc[0])*t0, Lc[1]+(Bc[1]-Lc[1])*t0-WH2+14);
+    ctx.lineTo(Lc[0]+(Bc[0]-Lc[0])*t1, Lc[1]+(Bc[1]-Lc[1])*t1-WH2+14);
+    ctx.lineTo(Lc[0]+(Bc[0]-Lc[0])*t1, Lc[1]+(Bc[1]-Lc[1])*t1-10);
+    ctx.lineTo(Lc[0]+(Bc[0]-Lc[0])*t0, Lc[1]+(Bc[1]-Lc[1])*t0-10);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.strokeStyle = '#574b68'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(Lc[0], Lc[1]); ctx.lineTo(Bc[0], Bc[1]); ctx.lineTo(Rc[0], Rc[1]); ctx.stroke();
+  ctx.save();
+  ctx.transform(A_C, A_S, -A_C, A_S, A_OX, A_OY);
   ctx.fillStyle = '#4c4453'; ctx.fillRect(0, 100, W, H-60);
   ctx.fillStyle = '#554c60';
   for(var ty=0; ty<9; ty++) for(var tx=0; tx<7; tx++)
     if((tx+ty)%2===0) ctx.fillRect(tx*80+4, 110+ty*76, 72, 68);
-  ctx.strokeStyle = 'rgba(255,217,77,0.25)'; ctx.lineWidth = 2/QV;
+  ctx.strokeStyle = 'rgba(255,217,77,0.25)'; ctx.lineWidth = 3;
   ctx.strokeRect(14, 118, W-28, H-140);
   if(b){
     b.teles.forEach(function(tg){
       var p = 1 - tg.t/tg.lead;
       ctx.fillStyle = 'rgba(255,60,40,' + (0.13 + 0.13*p) + ')';
       ctx.beginPath(); ctx.arc(tg.x, tg.y, tg.r, 0, Math.PI*2); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,80,60,0.9)'; ctx.lineWidth = 2/QV;
+      ctx.strokeStyle = 'rgba(255,80,60,0.9)'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(tg.x, tg.y, tg.r*(1-p*0.55), 0, Math.PI*2); ctx.stroke();
     });
     b.rings.forEach(function(rg){
-      ctx.strokeStyle = 'rgba(255,150,90,0.85)'; ctx.lineWidth = 7/QV;
+      ctx.strokeStyle = 'rgba(255,150,90,0.85)'; ctx.lineWidth = 10;
       ctx.beginPath(); ctx.arc(b.x, b.y, rg.r, 0, Math.PI*2); ctx.stroke();
     });
   }
   drawCircleZoneGround();
   ctx.restore();
+  /* 床の前縁（手前の2辺の落差） */
+  ctx.fillStyle = '#241f2c';
+  ctx.beginPath(); ctx.moveTo(Lc[0], Lc[1]); ctx.lineTo(Fc[0], Fc[1]); ctx.lineTo(Fc[0], Fc[1]+24); ctx.lineTo(Lc[0], Lc[1]+24); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(Fc[0], Fc[1]); ctx.lineTo(Rc[0], Rc[1]); ctx.lineTo(Rc[0], Rc[1]+24); ctx.lineTo(Fc[0], Fc[1]+24); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#17131d';
+  ctx.fillRect(Lc[0]-30, Lc[1]+24, (Fc[0]-Lc[0])+60, 3);
   if(b && !b.dead){
     var fp = currentFocusPoint();
     ctx.strokeStyle = '#ffd94d'; ctx.lineWidth = 2.2;
-    ctx.beginPath(); ctx.ellipse(vx(fp.x), vy(fp.y)+4, fp.r+7, (fp.r+7)*QV, 0, 0, Math.PI*2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(vx(fp.x, fp.y), vy(fp.x, fp.y)+4, (fp.r+7)*0.72, (fp.r+7)*0.36, 0, 0, Math.PI*2); ctx.stroke();
     if(G.reading > 0){
       var next = !b.armR.broken ? {x:b.x-86, y:b.y+16} : (!b.armL.broken ? {x:b.x+86, y:b.y+16} : null);
       if(next){ ctx.fillStyle = '#7ee787'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText('▼ 順番', vx(next.x), vy(next.y)-52); }
+        ctx.fillText('▼ 順番', vx(next.x, next.y), vy(next.x, next.y)-52); }
     }
   }
   var draws = [];
-  if(b && !b.dead) draws.push({y:b.y+56, f:drawBossBody});
-  party().forEach(function(mb){ draws.push({y:mb.y, f:function(){ drawChibi(mb); }}); });
+  if(b && !b.dead) draws.push({y:skeyBoss(b.x, b.y+56), f:drawBossBody});
+  party().forEach(function(mb){ draws.push({y:skeyBoss(mb.x, mb.y), f:function(){ drawChibi(mb); }}); });
   draws.sort(function(a, bb){ return a.y - bb.y; });
   draws.forEach(function(d){ d.f(); });
   drawCircleLabel();
