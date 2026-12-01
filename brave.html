@@ -248,7 +248,7 @@ var G = null;
 function newMember(kind, name, x, y, hp, atk, range, interval, speed){
   return {kind:kind, name:name, x:x, y:y, hp:hp, maxhp:hp, mp:30, maxmp:30,
     atk:atk, range:range, interval:interval, speed:speed, cd:0, down:false,
-    tx:x, ty:y, face:1, walk:0, invuln:0, focus:null, stance:1};
+    tx:x, ty:y, face:1, walk:0, invuln:0, focus:null, stance:1, animT:9, animX:0, animY:0};
 }
 function freshGame(){
   G = {
@@ -257,7 +257,7 @@ function freshGame(){
     player: newMember('player','ゲスト', WORLD_W/2, WORLD_H-180, 130, 11, 48, 0.55, 158),
     sero:   newMember('sero','星狼', WORLD_W/2-70, WORLD_H-140, 95, 8, 138, 0.9, 150),
     gyutan: newMember('gyutan','ぎゅーたん', WORLD_W/2+70, WORLD_H-140, 150, 13, 54, 0.7, 150),
-    mobs:[], parts:[], floats:[],
+    mobs:[], parts:[], floats:[], fx:[], hitstop:0, slashSeq:null,
     potions:3, gauge:0,
     slashCd:0, reading:0, readingCd:0, circle:null, circleCd:0, sweepCd:0,
     rewindCharge:1, rewind:null,
@@ -400,6 +400,26 @@ function moveToward(m, tx, ty, dt, speedMul){
 function addFloat(x, y, text, col){ G.floats.push({x:x, y:y, text:text, col:col||'#fff', t:0}); }
 function addPart(x, y, col, n){ for(var i=0;i<(n||6);i++){ var a=Math.random()*Math.PI*2, s=30+Math.random()*70;
   G.parts.push({x:x, y:y, vx:Math.cos(a)*s, vy:Math.sin(a)*s-30, t:0, col:col, r:2+Math.random()*3}); } }
+/* ---------- アクション演出（ピグブレイブ式：斬撃の三日月・着弾の閃光・詠唱の雷） ---------- */
+function addFx(kind, x, y, opt){
+  var f = {kind:kind, x:x, y:y, t:0, dur:0.3, col:'#fff', r:30, dir:1};
+  if(opt) for(var k in opt) f[k] = opt[k];
+  G.fx.push(f); if(G.fx.length > 60) G.fx.splice(0, G.fx.length - 60);
+  return f;
+}
+function addSlashFx(x, y, dir, col, r, dur){
+  return addFx('slash', x, y, {dir:(dir||1), col:col||'#eaf6ff', r:r||34, dur:dur||0.22});
+}
+function addBurstFx(x, y, col, r){ return addFx('burst', x, y, {col:col||'#fff3b0', r:r||26, dur:0.18}); }
+function attackFx(m, tx, ty){
+  m.animT = 0; m.animX = tx; m.animY = ty;
+  if(m.kind === 'sero'){
+    addFx('bolt', tx, ty, {x2:m.x, y2:m.y - 6, col:'#8affd1', dur:0.16});
+    addBurstFx(tx, ty, '#b8ffe9', 18);
+  } else {
+    addSlashFx(tx, ty - 6, m.face, m.kind === 'gyutan' ? '#d9b8ff' : '#eaf6ff', m.kind === 'gyutan' ? 40 : 32);
+  }
+}
 function gainGauge(v){ G.gauge = Math.min(100, G.gauge+v); }
 
 /* ---------- ダメージ ---------- */
@@ -435,6 +455,8 @@ function maybeStartRewind(){
 }
 function stepRewind(dt){
   if(!G.rewind) return;
+  G.rewind.fxT = (G.rewind.fxT || 0) - dt;
+  if(G.rewind.fxT <= 0){ G.rewind.fxT = 0.28; addFx('swirl', G.sero.x, G.sero.y, {col:'#ffe98a', r:30, dur:0.4}); }
   if(G.sero.down){ G.rewind = null; setMsg('星狼が倒れた　時戻しは失敗した'); checkPartyDown(); return; }
   G.rewind.t += dt;
   if(G.rewind.t >= G.rewind.need){
@@ -443,6 +465,8 @@ function stepRewind(dt){
     p.down = false; p.hp = p.maxhp; p.mp = p.maxmp; p.x = G.sero.x-44; p.y = G.sero.y+18; p.tx = p.x; p.ty = p.y; p.invuln = 2;
     g.down = false; g.hp = g.maxhp; g.mp = g.maxmp; g.x = G.sero.x+44; g.y = G.sero.y+18; g.tx = g.x; g.ty = g.y; g.invuln = 2;
     addPart(p.x, p.y, '#ffe98a', 16); addPart(g.x, g.y, '#ffe98a', 16);
+    addFx('ring', p.x, p.y, {col:'#ffe98a', r:52, dur:0.4}); addFx('ring', g.x, g.y, {col:'#ffe98a', r:52, dur:0.4});
+    addFx('sparkle', p.x, p.y - 10, {col:'#ffe98a', r:40, dur:0.5}); addFx('sparkle', g.x, g.y - 10, {col:'#ffe98a', r:40, dur:0.5});
     setMsg('時が戻った　ゲストとぎゅーたんが完全復活した');
   }
 }
@@ -465,6 +489,7 @@ function memberAttack(m, target, dt){
     var crit = Math.random() < (G.reading > 0 ? 0.25 : 0.10);
     var dmg = Math.round(m.atk * (0.9+Math.random()*0.25) * (crit?1.8:1));
     hitEnemy(target, dmg, m);
+    attackFx(m, target.x, target.y);
     if(crit) addFloat(target.x, target.y-34, '会心', '#ffd94d');
     if(m.kind==='gyutan') gyutanSweepCheck(target);
   }
@@ -489,6 +514,9 @@ function gyutanSweepCheck(mainTarget){
   if(near >= 2){
     G.sweepCd = 12;
     setMsg('ぎゅーたん「魂刈り」　大鎌が周囲を薙ぎ払った');
+    G.gyutan.animT = 0; G.gyutan.animX = G.gyutan.x + G.gyutan.face*44; G.gyutan.animY = G.gyutan.y;
+    addSlashFx(G.gyutan.x + G.gyutan.face*20, G.gyutan.y - 8, G.gyutan.face, '#c9a7ff', 88, 0.3);
+    addFx('ring', G.gyutan.x, G.gyutan.y, {col:'#c9a7ff', r:86, dur:0.3});
     addPart(G.gyutan.x, G.gyutan.y, '#c9a7ff', 14);
     for(i=0;i<list.length;i++){ e = list[i];
       if(dist(G.gyutan, e) < 82){ hitEnemy(e, 30, G.gyutan);
@@ -505,6 +533,8 @@ function stepSkills(dt){
   if(!G.sero.down && G.reading <= 0 && G.readingCd <= 0 && inCombat){
     G.reading = 20; G.readingCd = 28;
     setMsg('星狼「星読みの導き」　敵の動きと危険な場所が見えるようになった');
+    G.sero.animT = 0; G.sero.animX = G.sero.x; G.sero.animY = G.sero.y - 34;
+    addFx('sparkle', G.sero.x, G.sero.y - 12, {col:'#ffe98a', r:46, dur:0.5});
   }
   /* 戦乙女の守護陣：星狼か主人公の危機で、ぎゅーたんが張る */
   if(G.circle){ G.circle.t -= dt;
@@ -521,6 +551,8 @@ function stepSkills(dt){
         G.circle = {x:G.gyutan.x, y:G.gyutan.y, r:96, t:9};
         G.circleCd = 25;
         setMsg('ぎゅーたん「戦乙女の守護陣」　陣の中は安全です　近くへ避難を');
+        addFx('ring', G.gyutan.x, G.gyutan.y, {col:'#be8aff', r:96, dur:0.4});
+        addFx('sparkle', G.gyutan.x, G.gyutan.y - 8, {col:'#e6d4ff', r:60, dur:0.5});
       }
     }
   }
@@ -588,6 +620,7 @@ function stepPlayerField(dt){
     if(p.cd <= 0){ p.cd = p.interval;
       var crit = Math.random() < (G.reading > 0 ? 0.25 : 0.10);
       hitEnemy(target, Math.round(p.atk*(0.9+Math.random()*0.25)*(crit?1.8:1)), p);
+      attackFx(p, target.x, target.y);
       if(crit) addFloat(target.x, target.y-34, '会心', '#ffd94d');
     }
     return;
@@ -657,6 +690,7 @@ function breakArm(id){
   var arm = id === 'armR' ? b.armR : b.armL;
   arm.broken = true; arm.hp = 0;
   addPart(id === 'armR' ? b.x-86 : b.x+86, b.y+16, '#ffb35c', 18);
+  addBurstFx(id === 'armR' ? b.x-86 : b.x+86, b.y+10, '#ffd0a8', 38);
   G.shake = 0.35;
   if(!b.firstBroken){
     b.firstBroken = id;
@@ -701,6 +735,8 @@ function stepBossEntity(dt){
     if(tg.t <= 0){ b.teles.splice(i,1); G.shake = 0.25;
       aliveParty().forEach(function(m){ if(dist(m, tg) < tg.r) hurtMember(m, tg.dmg, '鉄の巨人'); });
       addPart(tg.x, tg.y, '#c9b8a6', 10);
+      addFx('ring', tg.x, tg.y, {col:'#d8c9b8', r:tg.r, dur:0.3});
+      addBurstFx(tg.x, tg.y - 6, '#e8dcc8', 30);
     }
   }
   for(i=b.rings.length-1;i>=0;i--){ var rg = b.rings[i]; rg.r += 215*dt;
@@ -734,6 +770,7 @@ function stepPlayerBoss(dt){
     if(p.cd <= 0){ p.cd = p.interval;
       var crit = Math.random() < (G.reading > 0 ? 0.25 : 0.10);
       bossHit(t, Math.round(p.atk*(0.9+Math.random()*0.25)*(crit?1.8:1)), p);
+      attackFx(p, t.x, t.y);
       if(crit) addFloat(t.x, t.y-40, '会心', '#ffd94d');
     }
   } else moveToward(p, t.x, t.y, dt);
@@ -748,6 +785,7 @@ function bossCompanion(m, dt, off){
   if(m.cd <= 0){ m.cd = m.interval;
     var crit = Math.random() < (G.reading > 0 ? 0.25 : 0.10);
     bossHit(t, Math.round(m.atk*(0.9+Math.random()*0.25)*(crit?1.8:1)), m);
+    attackFx(m, t.x, t.y);
     if(crit) addFloat(t.x, t.y-40, '会心', '#ffd94d');
     if(m.kind === 'gyutan') gyutanSweepCheck(null);
   }
@@ -756,17 +794,42 @@ function bossCompanion(m, dt, off){
 /* ---------- プレイヤーの技ボタン ---------- */
 document.getElementById('btnSlash').addEventListener('click', function(){
   if(!G || !G.started || G.over || G.clear || G.player.down || G.slashCd > 0) return;
-  G.slashCd = 8;
-  var p = G.player, i;
-  addPart(p.x, p.y, '#a8d8ff', 8);
-  if(G.mode === 'boss'){ var t = currentFocusPoint();
-    for(i=0;i<3;i++) bossHit(t, p.atk, p);
-    setMsg('ゲスト「魔剣連斬」');
-  } else {
-    var tgt = (p.focus && G.mobs.indexOf(p.focus) >= 0) ? p.focus : nearestMob(p.x, p.y, 210);
-    if(tgt){ for(i=0;i<3;i++) hitEnemy(tgt, p.atk, p); setMsg('ゲスト「魔剣連斬」'); }
+  var p = G.player;
+  var tgt = null;
+  if(G.mode !== 'boss'){
+    tgt = (p.focus && G.mobs.indexOf(p.focus) >= 0) ? p.focus : nearestMob(p.x, p.y, 230);
+    if(!tgt) return;
   }
+  G.slashCd = 8;
+  addPart(p.x, p.y, '#a8d8ff', 8);
+  G.slashSeq = {left:3, t:0, mode:G.mode, target:tgt};
+  setMsg('ゲスト「魔剣連斬」');
 });
+function stepSlashSeq(dt){
+  var sq = G.slashSeq; if(!sq) return;
+  sq.t -= dt;
+  if(sq.t > 0) return;
+  var p = G.player;
+  if(p.down || G.over || G.clear){ G.slashSeq = null; return; }
+  sq.left--; sq.t = 0.13;
+  p.animT = 0;
+  if(sq.mode === 'boss'){
+    var t = currentFocusPoint(); if(!t){ G.slashSeq = null; return; }
+    p.animX = t.x; p.animY = t.y; p.face = t.x >= p.x ? 1 : -1;
+    addSlashFx(t.x, t.y - 10, p.face, '#ff5a4a', 48, 0.24);
+    addBurstFx(t.x, t.y - 10, '#ffd0c8', 20);
+    bossHit(t, p.atk, p);
+  } else {
+    var tgt = (sq.target && G.mobs.indexOf(sq.target) >= 0) ? sq.target : nearestMob(p.x, p.y, 240);
+    if(!tgt){ G.slashSeq = null; return; }
+    sq.target = tgt;
+    p.animX = tgt.x; p.animY = tgt.y; p.face = tgt.x >= p.x ? 1 : -1;
+    addSlashFx(tgt.x, tgt.y - 8, p.face, '#ff5a4a', 46, 0.24);
+    addBurstFx(tgt.x, tgt.y - 8, '#ffd0c8', 20);
+    hitEnemy(tgt, p.atk, p);
+  }
+  if(sq.left <= 0) G.slashSeq = null;
+}
 document.getElementById('btnPotion').addEventListener('click', function(){
   if(!G || !G.started || G.over || G.player.down || G.potions <= 0) return;
   G.potions--; healMember(G.player, 55);
@@ -774,10 +837,19 @@ document.getElementById('btnPotion').addEventListener('click', function(){
 });
 document.getElementById('btnGauge').addEventListener('click', function(){
   if(!G || !G.started || G.over || G.clear || G.gauge < 100) return;
-  G.gauge = 0; G.shake = 0.4;
-  if(G.mode === 'boss'){ bossHit(bossBodyTarget(), 320, G.player);
+  G.gauge = 0; G.shake = 0.4; G.hitstop = 0.12;
+  addFx('cutin', 0, 0, {text:'魔王の裁き', dur:0.75});
+  var p = G.player; p.animT = 0;
+  if(G.mode === 'boss'){ var bt = bossBodyTarget();
+    p.animX = bt.x; p.animY = bt.y; p.face = bt.x >= p.x ? 1 : -1;
+    addSlashFx(bt.x, bt.y - 16, p.face, '#ff5a4a', 96, 0.34);
+    addBurstFx(bt.x, bt.y - 10, '#fff3b0', 46);
+    bossHit(bt, 320, p);
     setMsg('パーティの大技「魔王の裁き」　鉄の巨人に大ダメージ');
   } else {
+    p.animX = p.x + p.face*60; p.animY = p.y;
+    addSlashFx(p.x + p.face*60, p.y - 10, p.face, '#ff5a4a', 86, 0.34);
+    addFx('ring', p.x, p.y, {col:'#ffd94d', r:170, dur:0.35});
     for(var i=G.mobs.length-1;i>=0;i--){ var m = G.mobs[i];
       if(dist(G.player, m) < 170) hitEnemy(m, 120, G.player); }
     addPart(G.player.x, G.player.y, '#ffd94d', 20);
@@ -812,10 +884,13 @@ function step(dt){
   if(G.shake > 0) G.shake -= dt;
   if(G.slashCd > 0) G.slashCd -= dt;
   if(G.msgTimer > 0) G.msgTimer -= dt;
-  party().forEach(function(m){ if(m.invuln > 0) m.invuln -= dt; });
+  party().forEach(function(m){ if(m.invuln > 0) m.invuln -= dt; if(m.animT < 9) m.animT += dt; });
   for(var i=G.floats.length-1;i>=0;i--){ var f = G.floats[i]; f.t += dt; f.y -= 26*dt; if(f.t > 1.1) G.floats.splice(i,1); }
   for(var j=G.parts.length-1;j>=0;j--){ var q = G.parts[j]; q.t += dt; q.x += q.vx*dt; q.y += q.vy*dt; q.vy += 130*dt; if(q.t > 0.7) G.parts.splice(j,1); }
+  for(var q3=G.fx.length-1;q3>=0;q3--){ var fx = G.fx[q3]; fx.t += dt; if(fx.t > fx.dur) G.fx.splice(q3,1); }
+  if(G.hitstop > 0){ G.hitstop -= dt; return; }
   if(G.over || G.clear) return;
+  stepSlashSeq(dt);
   stepSkills(dt);
   stepRewind(dt);
   if(G.mode === 'field') stepField(dt);
@@ -823,10 +898,22 @@ function step(dt){
 }
 /* ---------- 描画（クォータービュー：地面は縦0.78に潰し、キャラは立てて描く） ---------- */
 function circle(x, y, r, col){ ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2); ctx.fill(); }
+function swordPoint(hx, hy, m, len, restA){
+  var pr = Math.min(1, (m.animT || 9) / 0.25);
+  var a = (restA - 1.7) + pr * 1.7;
+  if(m.face < 0) a = Math.PI - a;
+  return [hx + Math.cos(a)*len, hy + Math.sin(a)*len];
+}
 function drawChibi(m){
   var x = vx(m.x), y = vy(m.y);
   var bob = m.walk ? Math.sin(m.walk)*2.2 : 0;
   y += bob;
+  if(m.animT < 0.25 && !m.down){
+    var lu = Math.sin(Math.min(1, m.animT/0.25) * Math.PI);
+    var dxw = m.animX - m.x, dyw = m.animY - m.y, dw = Math.hypot(dxw, dyw) || 1;
+    var amp = Math.min(16, dw * 0.35) * lu;
+    x += dxw/dw * amp; y += dyw/dw * amp * QV;
+  }
   groundShadow(x, vy(m.y)+15, 18, 6);
   if(m.down){
     ctx.save(); ctx.translate(x, y+8); ctx.rotate(Math.PI/2.3); ctx.translate(-x, -y-8);
@@ -839,6 +926,9 @@ function drawChibi(m){
     ctx.strokeStyle = '#c9962e'; ctx.lineWidth = 1.4;
     ctx.beginPath(); ctx.arc(x+4.5, y-12, 4.6, 0, Math.PI*2); ctx.stroke();
     ctx.fillStyle = '#c9962e'; ctx.fillRect(x-3, y+14, 6, 5);
+    if(m.animT < 0.3){ var cp = 1 - m.animT/0.3;
+      ctx.strokeStyle = 'rgba(138,255,209,' + (0.75*cp).toFixed(3) + ')'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x, y+12, 10 + (1-cp)*9, 0, Math.PI*2); ctx.stroke(); }
   } else if(m.kind === 'gyutan'){
     ctx.fillStyle = '#5b2a6e'; ctx.fillRect(x-11, y-2, 22, 19);
     ctx.fillStyle = '#f2d7c4'; ctx.beginPath(); ctx.arc(x, y-11, 11.5, 0, Math.PI*2); ctx.fill();
@@ -847,17 +937,19 @@ function drawChibi(m){
     ctx.beginPath(); ctx.moveTo(x+2, y-18); ctx.lineTo(x+6, y-27); ctx.lineTo(x+11, y-18); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#191420'; ctx.fillRect(x-12, y-20, 24, 8);
     circle(x-4, y-11, 1.8, '#7a3fd0'); circle(x+4, y-11, 1.8, '#7a3fd0');
+    var gp = swordPoint(x+13*m.face, y+14, m, 43, -0.98);
     ctx.strokeStyle = '#8a6d4f'; ctx.lineWidth = 2.4;
-    ctx.beginPath(); ctx.moveTo(x+13*m.face, y+14); ctx.lineTo(x+24*m.face, y-22); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x+13*m.face, y+14); ctx.lineTo(gp[0], gp[1]); ctx.stroke();
     ctx.strokeStyle = '#cfd6e4'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(x+24*m.face, y-22, 11, m.face>0? -0.4 : Math.PI-2.2, m.face>0? 1.9 : Math.PI+0.4, m.face<0); ctx.stroke();
+    ctx.beginPath(); ctx.arc(gp[0], gp[1], 11, m.face>0? -0.4 : Math.PI-2.2, m.face>0? 1.9 : Math.PI+0.4, m.face<0); ctx.stroke();
   } else {
     ctx.fillStyle = '#31579e'; ctx.fillRect(x-10, y-1, 20, 18);
     ctx.fillStyle = '#f2d7c4'; ctx.beginPath(); ctx.arc(x, y-11, 11, 0, Math.PI*2); ctx.fill();
     ctx.fillStyle = '#6b4a2b'; ctx.beginPath(); ctx.arc(x, y-15, 11, Math.PI, Math.PI*2); ctx.fill();
     circle(x-4, y-11, 1.7, '#222'); circle(x+4, y-11, 1.7, '#222');
+    var swp = swordPoint(x+11*m.face, y+8, m, 19, -0.4);
     ctx.strokeStyle = '#cfd6e4'; ctx.lineWidth = 2.6;
-    ctx.beginPath(); ctx.moveTo(x+11*m.face, y+8); ctx.lineTo(x+19*m.face, y-8); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x+11*m.face, y+8); ctx.lineTo(swp[0], swp[1]); ctx.stroke();
   }
   if(m.down) ctx.restore();
   if(m.invuln > 0 && Math.floor(G.t*10) % 2 === 0){
@@ -909,6 +1001,63 @@ function drawCircleLabel(){
   if(!G.circle) return;
   ctx.fillStyle = '#e6d4ff'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
   ctx.fillText('守護陣', vx(G.circle.x), vy(G.circle.y) - G.circle.r*QV - 8);
+}
+function drawFx(){
+  for(var i=0;i<G.fx.length;i++){ var f = G.fx[i]; if(f.kind === 'cutin') continue;
+    var pr = f.t/f.dur, X = vx(f.x), Y = vy(f.y);
+    if(f.kind === 'slash'){
+      var a0 = -2.3 + pr*2.1, span = 1.85;
+      var lo = f.dir > 0 ? a0 : Math.PI - (a0 + span), hi = f.dir > 0 ? a0 + span : Math.PI - a0;
+      ctx.save(); ctx.globalAlpha = (1-pr)*0.95; ctx.strokeStyle = f.col;
+      ctx.lineWidth = Math.max(1.5, 7*(1-pr*0.5)); ctx.lineCap = 'round';
+      ctx.shadowColor = f.col; ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.arc(X, Y, f.r*(0.7+0.45*pr), lo, hi); ctx.stroke(); ctx.restore();
+    } else if(f.kind === 'burst'){
+      ctx.save(); ctx.globalAlpha = 1-pr; ctx.strokeStyle = f.col; ctx.lineWidth = 2.6;
+      ctx.shadowColor = f.col; ctx.shadowBlur = 8;
+      for(var s2=0;s2<8;s2++){ var a2 = s2/8*Math.PI*2 + f.x*0.7;
+        var r1 = f.r*(0.35+0.75*pr), r2 = f.r*(0.75+0.85*pr);
+        ctx.beginPath(); ctx.moveTo(X+Math.cos(a2)*r1, Y+Math.sin(a2)*r1*QV);
+        ctx.lineTo(X+Math.cos(a2)*r2, Y+Math.sin(a2)*r2*QV); ctx.stroke(); }
+      ctx.restore();
+    } else if(f.kind === 'bolt'){
+      var X2 = vx(f.x2), Y2 = vy(f.y2);
+      ctx.save(); ctx.globalAlpha = (1-pr)*0.95; ctx.strokeStyle = f.col; ctx.lineWidth = 2.2;
+      ctx.shadowColor = f.col; ctx.shadowBlur = 9;
+      ctx.beginPath(); ctx.moveTo(X2, Y2);
+      for(var sg=1; sg<5; sg++){ var tt = sg/5;
+        ctx.lineTo(X2+(X-X2)*tt + (Math.random()*14-7), Y2+(Y-Y2)*tt + (Math.random()*12-6)); }
+      ctx.lineTo(X, Y); ctx.stroke(); ctx.restore();
+    } else if(f.kind === 'ring'){
+      ctx.save(); ctx.globalAlpha = (1-pr)*0.8; ctx.strokeStyle = f.col; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(X, Y, Math.max(0.1, f.r*pr), Math.max(0.1, f.r*pr*QV), 0, 0, Math.PI*2); ctx.stroke(); ctx.restore();
+    } else if(f.kind === 'sparkle'){
+      ctx.save(); ctx.fillStyle = f.col;
+      for(var s3=0;s3<7;s3++){ var a3 = s3/7*Math.PI*2 + f.t*2.4;
+        var rr = f.r*(0.35+0.5*Math.sin(pr*Math.PI));
+        ctx.globalAlpha = (1-pr)*0.9;
+        circle(X+Math.cos(a3)*rr, Y-6-pr*22+Math.sin(a3)*rr*QV*0.5, 2.4, f.col); }
+      ctx.restore();
+    } else if(f.kind === 'swirl'){
+      ctx.save(); ctx.globalAlpha = (1-pr)*0.9; ctx.strokeStyle = f.col; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.arc(X, Y-4, f.r*(0.6+0.5*pr), f.t*7, f.t*7+Math.PI*1.4); ctx.stroke();
+      ctx.beginPath(); ctx.arc(X, Y-4, f.r*0.62*(0.6+0.5*pr), -f.t*9, -f.t*9+Math.PI*1.2); ctx.stroke(); ctx.restore();
+    }
+  }
+}
+function drawCutin(){
+  for(var i=0;i<G.fx.length;i++){ var f = G.fx[i]; if(f.kind !== 'cutin') continue;
+    var pr = f.t/f.dur;
+    var a = pr < 0.15 ? pr/0.15 : (pr > 0.75 ? Math.max(0, (1-pr)/0.25) : 1);
+    ctx.save(); ctx.globalAlpha = a;
+    ctx.fillStyle = 'rgba(12,4,24,0.45)'; ctx.fillRect(0, 0, W, H);
+    ctx.translate(W/2, H/2); ctx.rotate(-0.06);
+    ctx.fillStyle = '#ff5a4a'; ctx.fillRect(-W, -36, W*2, 72);
+    ctx.fillStyle = '#2a0e2e'; ctx.fillRect(-W, -29, W*2, 58);
+    ctx.fillStyle = '#ffe9a8'; ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(f.text, 0, 12);
+    ctx.restore();
+  }
 }
 function drawFloatsParts(){
   var i, q;
@@ -1057,6 +1206,7 @@ function drawField(){
     ctx.strokeStyle = '#ffe98a'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(vx(G.sero.x), vy(G.sero.y)-2, 26, -Math.PI/2, -Math.PI/2 + Math.PI*2*(G.rewind.t/G.rewind.need)); ctx.stroke();
   }
+  drawFx();
   drawFloatsParts();
 }
 function drawBossBody(){
@@ -1139,6 +1289,7 @@ function drawBoss(){
     ctx.strokeStyle = '#ffe98a'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(vx(G.sero.x), vy(G.sero.y)-2, 26, -Math.PI/2, -Math.PI/2 + Math.PI*2*(G.rewind.t/G.rewind.need)); ctx.stroke();
   }
+  drawFx();
   drawFloatsParts();
   if(G.clear){
     ctx.fillStyle = 'rgba(10,6,20,0.55)'; ctx.fillRect(0, 0, W, H);
@@ -1161,6 +1312,7 @@ function draw(){
   if(G.shake > 0) ctx.translate((Math.random()*2-1)*5*G.shake*3, (Math.random()*2-1)*5*G.shake*3);
   if(G.mode === 'field') drawField(); else drawBoss();
   ctx.restore();
+  drawCutin();
   if(G.mode === 'field' && (G.over || G.clear)){
     ctx.fillStyle = 'rgba(10,6,20,0.55)'; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = '#ff9a8a'; ctx.font = 'bold 28px sans-serif'; ctx.textAlign = 'center';
