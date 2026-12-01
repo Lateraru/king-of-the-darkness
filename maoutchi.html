@@ -139,8 +139,9 @@
   ・何人も写っている画像だと、誰がキャラになるか分かりません　1人だけの画像がおすすめです<br>
   ・暗い画像、ぶれた画像、小さすぎる画像は苦手です<br>
   ・送った画像はサーバーに保存されません　変換のためだけに使われます<br>
-  ・生まれた子の画像は、あなたの端末の中にだけ保存されます<br>
-  ・ブラウザのデータを消したり、キャッシュクリアをすると、その子も消えてしまいます　元には戻せません<br>
+  ・生まれた子の画像（イラスト）は、あなたの端末の中に保存されます　魔王城のサーバーにも控えを預けます<br>
+  ・ブラウザのデータを消したり、キャッシュクリアをすると、端末の中の画像は消えてしまいます<br>
+  ・消えてしまった時は、サーバーの控えか、自分で保存した画像ファイルから戻せます　名前や育ち具合の記録を戻すには「まるごとコード」が必要です<br>
   ・生成には時間がかかります　魔王城で制作中の時は順番待ちになります<br>
   ・今の子を育てている間は、新しい子は生めません<br>
   ・生成に失敗した時は、ラテは全額戻ります<br>
@@ -154,6 +155,17 @@
     <button class="carebtn" id="guestEgg" type="button">🥚 たまごから生まれる</button>
     <button class="carebtn" id="guestStork" type="button">🕊️ コウノトリに運んでもらう</button>
     <p>哺乳類や人の姿の子には、コウノトリがおすすめです</p>
+  </div>
+  <div id="guestKeep">
+    <p>【この子の画像の控え】<br>
+    生まれた子の画像は、端末の中に保存されます<br>
+    魔王城のサーバーにも控えを預けるので、消えてしまっても戻せます<br>
+    自分でも画像を保存しておくと安心です</p>
+    <button class="carebtn" id="guestSaveImg" type="button">🖼️ この子の画像を保存</button>
+    <p>画像ファイルから戻す<br>
+    <input type="file" id="guestRestoreFile" accept="image/*"><br>
+    <button class="carebtn" id="guestRestoreBtn" type="button">画像から戻す</button></p>
+    <p id="guestKeepMsg"></p>
   </div>
 </div>
 <div class="panel" id="savePanel" style="display:none">
@@ -1356,9 +1368,55 @@ var MT = (function(){
     if (gi){ ART['guest-1'] = gi; ART['guest-2'] = gi; ART['guest-3'] = gi; }
     return gi;
   }
+  function storeGuestImage(blob, done){
+    var url = URL.createObjectURL(blob);
+    var im = new Image();
+    im.onload = function(){
+      var ok = false;
+      try {
+        var cv2 = document.createElement('canvas');
+        var sc = Math.min(1, 512 / Math.max(im.naturalWidth, im.naturalHeight));
+        cv2.width = Math.max(1, Math.round(im.naturalWidth * sc));
+        cv2.height = Math.max(1, Math.round(im.naturalHeight * sc));
+        cv2.getContext('2d').drawImage(im, 0, 0, cv2.width, cv2.height);
+        var durl = cv2.toDataURL('image/webp', 0.92);
+        if (durl.indexOf('data:image/webp') !== 0) durl = cv2.toDataURL('image/png');
+        localStorage.setItem(GUEST_IMG_KEY, durl);
+        ok = true;
+      } catch (e) {}
+      URL.revokeObjectURL(url);
+      if (ok){ guestInject(); refreshGuestKeep(); }
+      done(ok);
+    };
+    im.onerror = function(){ URL.revokeObjectURL(url); done(false); };
+    im.src = url;
+  }
+  function keepGuestOnServer(jid){
+    try {
+      loadShared();
+      var pid = shared && shared.playerId;
+      if (!pid || !jid) return;
+      fetch(PETGEN_API + '/api/petgen/keep', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ player_id: pid, job_id: jid }) }).catch(function(){});
+    } catch (e) {}
+  }
+  function refreshGuestKeep(){
+    var has = false;
+    try { has = !!localStorage.getItem(GUEST_IMG_KEY); } catch (e) {}
+    var b = $('guestSaveImg');
+    if (b) b.style.display = has ? '' : 'none';
+  }
   guestInject();
-  if (save.pet && save.pet.species === 'guest' && !guestInject())
+  if (save.pet && save.pet.species === 'guest' && !guestInject()){
     guestSetMsg('ゲストっちの画像が この端末に見つかりませんでした　消えてしまったようです');
+    try {
+      loadShared();
+      if (shared && shared.playerId){
+        fetch(PETGEN_API + '/api/petgen/image/' + shared.playerId).then(function(r){ if (!r.ok) throw new Error('nf'); return r.blob(); }).then(function(blob){
+          storeGuestImage(blob, function(ok){ if (ok) guestSetMsg('サーバーに預けてあった画像を戻しました'); });
+        }).catch(function(){});
+      }
+    } catch (e) {}
+  }
   function guestStateBlock(){
     if (save.pet) return '今の子を育てている間は 生めません';
     if (save.pendingEgg) return 'たまごを温めている間は 生めません';
@@ -1375,27 +1433,13 @@ var MT = (function(){
       var sec = Math.floor((Date.now() - t0) / 1000);
       if (j.status === 'done'){
         fetch(PETGEN_API + '/api/result/' + jid + '.png').then(function(r){ if (!r.ok) throw new Error('dl'); return r.blob(); }).then(function(blob){
-          var url = URL.createObjectURL(blob);
-          var im = new Image();
-          im.onload = function(){
-            try {
-              var cv2 = document.createElement('canvas');
-              var sc = Math.min(1, 512 / Math.max(im.naturalWidth, im.naturalHeight));
-              cv2.width = Math.max(1, Math.round(im.naturalWidth * sc));
-              cv2.height = Math.max(1, Math.round(im.naturalHeight * sc));
-              cv2.getContext('2d').drawImage(im, 0, 0, cv2.width, cv2.height);
-              var durl = cv2.toDataURL('image/webp', 0.92);
-              if (durl.indexOf('data:image/webp') !== 0) durl = cv2.toDataURL('image/png');
-              localStorage.setItem(GUEST_IMG_KEY, durl);
-            } catch (e) { guestFail('画像の保存に失敗しました'); return; }
-            URL.revokeObjectURL(url);
+          storeGuestImage(blob, function(ok){
+            if (!ok){ guestFail('画像の保存に失敗しました'); return; }
+            keepGuestOnServer(jid);
             guestBusy = false; $('guestRun').disabled = false;
-            guestInject();
             guestSetMsg('生まれました　到着方法を選んでください');
             $('guestArrive').style.display = '';
-          };
-          im.onerror = function(){ guestFail('画像の受け取りに失敗しました'); };
-          im.src = url;
+          });
         }).catch(function(){ guestFail('画像の受け取りに失敗しました'); });
       } else if (j.status === 'error'){
         guestFail('生成に失敗しました');
@@ -1441,6 +1485,25 @@ var MT = (function(){
   fetch(PETGEN_API + '/api/status').then(function(r){ return r.json(); }).then(function(j){
     if (!j.petgen || !j.petgen.ready){ guestSetMsg('ゲストっち生成は準備中です'); $('guestRun').disabled = true; }
   }).catch(function(){ guestSetMsg('ゲストっち生成は準備中です'); $('guestRun').disabled = true; });
+  var gSaveBtn = $('guestSaveImg');
+  if (gSaveBtn) gSaveBtn.addEventListener('click', function(){
+    var durl = null;
+    try { durl = localStorage.getItem(GUEST_IMG_KEY); } catch (e) {}
+    if (!durl){ $('guestKeepMsg').textContent = '保存できる画像がまだありません'; return; }
+    var a = document.createElement('a');
+    a.href = durl; a.download = 'guest-tchi.png';
+    document.body.appendChild(a); a.click(); a.remove();
+    $('guestKeepMsg').textContent = '画像を保存しました　なくさないようにしてください';
+  });
+  var gResBtn = $('guestRestoreBtn');
+  if (gResBtn) gResBtn.addEventListener('click', function(){
+    var f2 = $('guestRestoreFile').files && $('guestRestoreFile').files[0];
+    if (!f2){ $('guestKeepMsg').textContent = '先に画像ファイルを選んでください'; return; }
+    storeGuestImage(f2, function(ok){
+      $('guestKeepMsg').textContent = ok ? '画像を戻しました' : 'その画像は読み込めませんでした';
+    });
+  });
+  refreshGuestKeep();
   requestAnimationFrame(draw);
 })();
 </script>
