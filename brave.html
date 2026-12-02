@@ -274,7 +274,7 @@ var CLIFF_H = 360;
 var GATE = {x: WORLD_W/2, y: 66, r: 52};
 var G = null;
 function newMember(kind, name, x, y, hp, atk, range, interval, speed){
-  return {kind:kind, name:name, x:x, y:y, hp:hp, maxhp:hp, mp:30, maxmp:30,
+  return {kind:kind, name:name, x:x, y:y, hp:hp, maxhp:hp, gauge:0, mp:30, maxmp:30,
     atk:atk, range:range, interval:interval, speed:speed, cd:0, down:false,
     tx:x, ty:y, face:1, walk:0, invuln:0, focus:null, stance:1, animT:9, animX:0, animY:0, bubble:'', bubbleT:0};
 }
@@ -286,7 +286,7 @@ function freshGame(){
     sero:   newMember('sero','星狼', WORLD_W/2-70, WORLD_H-140, 95, 8, 138, 0.9, 150),
     gyutan: newMember('gyutan','ぎゅーたん', WORLD_W/2+70, WORLD_H-140, 150, 13, 54, 0.7, 150),
     mobs:[], parts:[], floats:[], fx:[], hitstop:0, slashSeq:null, starSeq:null,
-    potions:3, gauge:0,
+    potions:3,
     slashCd:0, reading:0, readingCd:0, circle:null, circleCd:0, sweepCd:0,
     rewindCharge:1, rewind:null,
     boss:null, focusTarget:null, steer:null, camLock:false,
@@ -633,13 +633,13 @@ function attackFx(m, tx, ty){
     addFlashFx(tx, ty - 6, (m.face > 0 ? -0.55 : Math.PI + 0.55) + (Math.random()*0.5 - 0.25), '#dff2ff', 46);
   }
 }
-function gainGauge(v){ G.gauge = Math.min(100, G.gauge+v); }
+function gainGauge(m, v){ if(m) m.gauge = Math.min(100, (m.gauge || 0) + v); }
 
 /* ---------- ダメージ ---------- */
 function hurtMember(m, dmg, srcName){
   if(m.down || m.invuln > 0 || G.over) return;
   if(G.circle && dist(m, G.circle) < G.circle.r){ dmg = Math.round(dmg*0.45); }
-  m.hp -= dmg; gainGauge(0.8);
+  m.hp -= dmg; gainGauge(m, 0.8);
   addFloat(m.x, m.y-30, '-'+dmg, '#ff9a8a'); addPart(m.x, m.y, '#e0584f', 4);
   if(m.hp <= 0){ m.hp = 0; m.down = true;
     setMsg(m.name+'が倒れた');
@@ -708,7 +708,7 @@ function memberAttack(m, target, dt){
   }
 }
 function hitEnemy(e, dmg, from){
-  e.hp -= dmg; e.flash = 0.12; gainGauge(0.35);
+  e.hp -= dmg; e.flash = 0.12; gainGauge(from, 0.35);
   addFloat(e.x+(Math.random()*16-8), e.y-e.r-8, ''+dmg, '#fff');
   if(e.hp <= 0 && G.mode==='field') killMob(e);
 }
@@ -914,18 +914,18 @@ function bossHit(t, dmg, from){
   if(t.id === 'armR' || t.id === 'armL'){
     var arm = t.id === 'armR' ? b.armR : b.armL;
     if(arm.broken){ bossHit(bossBodyTarget(), dmg, from); return; }
-    arm.hp -= dmg; gainGauge(0.35);
+    arm.hp -= dmg; gainGauge(from, 0.35);
     addFloat(t.x+(Math.random()*14-7), t.y-30, ''+dmg, '#fff');
-    if(arm.hp <= 0) breakArm(t.id);
+    if(arm.hp <= 0) breakArm(t.id, from);
   } else {
     var red = (b.armR.broken && b.armL.broken) ? 1 : 0.55;
     var d2 = Math.max(1, Math.round(dmg*red));
-    b.hp -= d2; gainGauge(0.35);
+    b.hp -= d2; gainGauge(from, 0.35);
     addFloat(b.x+(Math.random()*36-18), b.y-88, ''+d2, '#fff');
     if(b.hp <= 0) bossDie();
   }
 }
-function breakArm(id){
+function breakArm(id, from){
   var b = G.boss;
   var arm = id === 'armR' ? b.armR : b.armL;
   arm.broken = true; arm.hp = 0;
@@ -934,7 +934,7 @@ function breakArm(id){
   G.shake = 0.35;
   if(!b.firstBroken){
     b.firstBroken = id;
-    if(id === 'armR'){ b.stun = 3; gainGauge(30);
+    if(id === 'armR'){ b.stun = 3; gainGauge(from, 30);
       setMsg('右腕が壊れた　順番どおりで鉄の巨人がひるんだ');
     } else { b.rage = 6;
       setMsg('左腕が先に壊れた　順番が違う　鉄の巨人が怒った');
@@ -1092,12 +1092,12 @@ document.getElementById('btnPotion').addEventListener('click', function(){
   this.textContent = 'やくそう ×' + G.potions;
 });
 /* ---------- 必殺技（必殺ゲージ100%で、3人のうち1人の奥義を発動） ---------- */
-function finReady(m){ return G && G.started && !G.over && !G.clear && G.gauge >= 100 && !m.down; }
+function finReady(m){ return G && G.started && !G.over && !G.clear && (m.gauge || 0) >= 100 && !m.down; }
 document.getElementById('btnFin0').addEventListener('click', function(){
   if(!finReady(G.player)) return;
   var p = G.player, t = null;
   if(G.mode === 'boss'){ t = currentFocusPoint(); if(!t) return; }
-  G.gauge = 0; G.shake = 0.4; G.hitstop = 0.12;
+  p.gauge = 0; G.shake = 0.4; G.hitstop = 0.12;
   addFx('cutin', 0, 0, {text:'断空落とし', dur:0.75});
   p.animT = 0; p.bubble = '断空落とし'; p.bubbleT = 1.5;
   if(G.mode === 'boss'){
@@ -1119,7 +1119,7 @@ document.getElementById('btnFin0').addEventListener('click', function(){
 });
 document.getElementById('btnFin1').addEventListener('click', function(){
   if(!finReady(G.sero)) return;
-  G.gauge = 0;
+  G.sero.gauge = 0;
   addFx('cutin', 0, 0, {text:'星辰落とし', dur:0.75});
   G.sero.animT = 0; G.sero.bubble = '星辰落とし'; G.sero.bubbleT = 1.5; G.sero.animX = G.sero.x; G.sero.animY = G.sero.y - 34;
   G.starSeq = {left:5, t:0, mode:G.mode};
@@ -1147,7 +1147,7 @@ function stepStarSeq(dt){
 }
 document.getElementById('btnFin2').addEventListener('click', function(){
   if(!finReady(G.gyutan)) return;
-  G.gauge = 0; G.shake = 0.45; G.hitstop = 0.1;
+  G.gyutan.gauge = 0; G.shake = 0.45; G.hitstop = 0.1;
   addFx('cutin', 0, 0, {text:'断頭の円舞', dur:0.75});
   var g = G.gyutan; g.animT = 0; g.bubble = '断頭の円舞'; g.bubbleT = 1.5; g.animX = g.x + g.face*50; g.animY = g.y;
   addFx('slash', g.x + g.face*16, g.y - 8, {dir:g.face, col:'#c9a7ff', r:132, dur:0.36, dbl:1});
@@ -1983,11 +1983,6 @@ function chipStatus(m){
   }
   return '討伐 ' + G.kills + '体／ラテ ' + G.late;
 }
-function skillFrac(m){
-  if(m.kind === 'player') return {f: G.slashCd > 0 ? 1 - G.slashCd/8 : 1, c:'#7ec8ff'};
-  if(m.kind === 'sero') return {f: G.reading > 0 ? 1 - G.reading/20 : (G.readingCd > 0 ? 1 - G.readingCd/28 : 1), c:'#c9a0ff'};
-  return {f: G.circle ? Math.max(0, G.circle.t)/9 : (G.circleCd > 0 ? 1 - G.circleCd/25 : 1), c:'#ffb0d0'};
-}
 function drawScreenHud(){
   if(!G || !G.started) return;
   ctx.save();
@@ -2004,9 +1999,10 @@ function drawScreenHud(){
     ctx.fillText(Math.max(0, Math.ceil(m.hp)) + '/' + m.maxhp, cx0+119, 21);
     ctx.textAlign = 'left';
     hudBar(cx0+7, 25, 112, 6, pct, m.down ? '#8a7f9e' : (pct < 0.3 ? '#e05656' : '#7ed957'));
-    var sf = skillFrac(m);
-    hudBar(cx0+7, 34, 112, 4, sf.f, sf.c);
-    if(sf.f >= 1){ ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 1; rrPath(cx0+7, 34, 112, 4, 2); ctx.stroke(); }
+    var gpct = Math.floor(m.gauge || 0);
+    ctx.fillStyle = gpct >= 100 ? '#ffd94d' : 'rgba(230,220,250,0.85)';
+    ctx.font = (gpct >= 100 ? 'bold ' : '') + '9px sans-serif';
+    ctx.fillText('必殺 ' + gpct + '%', cx0+7, 40);
     ctx.fillStyle = 'rgba(230,220,250,0.85)'; ctx.font = '8.5px sans-serif';
     ctx.fillText(chipStatus(m), cx0+7, 50);
     if(m === G.ctrl){
@@ -2022,28 +2018,21 @@ function drawScreenHud(){
   ctx.fillStyle = '#fff'; ctx.font = 'bold 12.5px sans-serif'; ctx.textAlign = 'center';
   ctx.fillText('画面固定：' + (G.camLock ? '入' : '切'), CAMTAB.x + CAMTAB.w/2, CAMTAB.y + 30);
   ctx.textAlign = 'left';
-  /* 必殺ゲージ（HP表示の下） */
-  var gFull = G.gauge >= 100;
-  ctx.fillStyle = gFull ? '#ffd94d' : 'rgba(230,220,250,0.9)';
-  ctx.font = 'bold 10px sans-serif';
-  ctx.fillText('必殺ゲージ', 6, 74);
-  hudBar(64, 66, 240, 8, Math.max(0, Math.min(1, G.gauge/100)), gFull ? '#ffd94d' : '#b48ce0');
-  ctx.fillText(Math.floor(G.gauge) + '%', 310, 74);
   /* ボスHP（ボス戦のみ、チップの下） */
   if(G.mode === 'boss' && G.boss && !G.boss.dead){
     var b = G.boss;
-    hudBox(80, 84, 380, 42);
+    hudBox(80, 62, 380, 42);
     ctx.fillStyle = '#fff'; ctx.font = 'bold 11px sans-serif';
-    ctx.fillText('鉄の巨人', 88, 99);
+    ctx.fillText('鉄の巨人', 88, 77);
     ctx.font = '10px sans-serif'; ctx.textAlign = 'right';
-    ctx.fillText(Math.max(0, Math.ceil(b.hp)) + '/' + b.maxhp, 452, 99);
+    ctx.fillText(Math.max(0, Math.ceil(b.hp)) + '/' + b.maxhp, 452, 77);
     ctx.textAlign = 'left';
-    hudBar(88, 103, 364, 6, Math.max(0, b.hp/b.maxhp), '#e07a5f');
+    hudBar(88, 81, 364, 6, Math.max(0, b.hp/b.maxhp), '#e07a5f');
     ctx.font = '8.5px sans-serif'; ctx.fillStyle = 'rgba(230,220,250,0.85)';
-    ctx.fillText('右腕', 88, 121);
-    hudBar(112, 114, 130, 5, b.armR.broken ? 0 : Math.max(0, b.armR.hp/b.armR.maxhp), '#a89372');
-    ctx.fillText('左腕', 262, 121);
-    hudBar(286, 114, 130, 5, b.armL.broken ? 0 : Math.max(0, b.armL.hp/b.armL.maxhp), '#a89372');
+    ctx.fillText('右腕', 88, 99);
+    hudBar(112, 92, 130, 5, b.armR.broken ? 0 : Math.max(0, b.armR.hp/b.armR.maxhp), '#a89372');
+    ctx.fillText('左腕', 262, 99);
+    hudBar(286, 92, 130, 5, b.armL.broken ? 0 : Math.max(0, b.armL.hp/b.armL.maxhp), '#a89372');
   }
   ctx.restore();
 }
@@ -2051,12 +2040,12 @@ function drawScreenHud(){
 /* ---------- HUD ---------- */
 function updateHud(){
   if(!G) return;
-  var finFull = G.gauge >= 100;
   ['btnFin0','btnFin1','btnFin2'].forEach(function(id, ix){
     var fb = document.getElementById(id);
     var mem = party()[ix];
-    fb.disabled = !finFull || mem.down;
-    fb.className = 'fin' + (finFull && !mem.down ? ' full' : '');
+    var full = (mem.gauge || 0) >= 100;
+    fb.disabled = !full || mem.down;
+    fb.className = 'fin' + (full && !mem.down ? ' full' : '');
   });
   var slB = document.getElementById('btnSlash');
   if(G.ctrl && G.ctrl.kind === 'sero'){
