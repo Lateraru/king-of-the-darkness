@@ -546,9 +546,9 @@ cv.addEventListener('pointerdown', function(ev){
   }
   if(G && G.started && sp.y >= 6 && sp.y <= 54){
     var P9 = party();
-    for(var ci=0; ci<3; ci++){
-      var cx9 = 6 + ci*133;
-      if(sp.x >= cx9 && sp.x <= cx9 + 126){ setCtrl(P9[ci]); pointer.down = false; return; }
+    for(var ci=0; ci<P9.length; ci++){
+      var R9 = chipRect(ci, P9.length);
+      if(sp.x >= R9.x && sp.x <= R9.x + R9.w){ setCtrl(P9[ci]); pointer.down = false; return; }
     }
   }
   pointer.down = true;
@@ -827,8 +827,8 @@ function stepCompanion(m, dt, anchorOff){
       }
     } else if(G.boss){
       var bd3 = Math.hypot(m.x-G.boss.x, m.y-G.boss.y);
-      if(bd3 < 250){ var dd5 = Math.max(1, bd3);
-        moveToward(m, m.x + (m.x-G.boss.x)/dd5*150, m.y + (m.y-G.boss.y)/dd5*150, dt, 1.15);
+      if(bd3 < 320){ var dd5 = Math.max(1, bd3);
+        moveToward(m, m.x + (m.x-G.boss.x)/dd5*150, m.y + (m.y-G.boss.y)/dd5*150, dt, 1.25);
       } else m.walk = 0;
     }
     return;
@@ -1989,7 +1989,11 @@ function draw(){
   }
   drawScreenHud();
 }
-var CAMTAB = {x:440, y:6, w:94, h:34};
+var CAMTAB = {x:492, y:6, w:42, h:30};
+function chipRect(ix, n){
+  var w = n >= 4 ? 116 : 126, gap = n >= 4 ? 6 : 7;
+  return {x: 6 + ix*(w+gap), y: 6, w: w, h: 48};
+}
 function rrPath(x, y, w, h, r){
   ctx.beginPath();
   ctx.moveTo(x+r, y);
@@ -2020,17 +2024,17 @@ function drawScreenHud(){
   ctx.save();
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   var P = party();
-  for(var i=0;i<3;i++){
-    var m = P[i], cx0 = 6 + i*133;
-    hudBox(cx0, 6, 126, 48);
+  for(var i=0;i<P.length;i++){
+    var m = P[i], CR = chipRect(i, P.length), cx0 = CR.x;
+    hudBox(cx0, 6, CR.w, 48);
     var pct = Math.max(0, m.hp/m.maxhp);
     ctx.fillStyle = m.down ? '#b8a8c8' : '#fff';
     ctx.font = 'bold 11px sans-serif';
     ctx.fillText(m.name, cx0+7, 21);
     ctx.font = '10px sans-serif'; ctx.textAlign = 'right';
-    ctx.fillText(Math.max(0, Math.ceil(m.hp)) + '/' + m.maxhp, cx0+119, 21);
+    ctx.fillText(Math.max(0, Math.ceil(m.hp)) + '/' + m.maxhp, cx0+CR.w-7, 21);
     ctx.textAlign = 'left';
-    hudBar(cx0+7, 25, 112, 6, pct, m.down ? '#8a7f9e' : (pct < 0.3 ? '#e05656' : '#7ed957'));
+    hudBar(cx0+7, 25, CR.w-14, 6, pct, m.down ? '#8a7f9e' : (pct < 0.3 ? '#e05656' : '#7ed957'));
     var gpct = Math.floor(m.gauge || 0);
     ctx.fillStyle = gpct >= 100 ? '#ffd94d' : 'rgba(255,255,255,0.95)';
     ctx.font = 'bold 11.5px sans-serif';
@@ -2038,17 +2042,19 @@ function drawScreenHud(){
     ctx.fillStyle = 'rgba(230,220,250,0.85)'; ctx.font = '8.5px sans-serif';
     ctx.fillText(chipStatus(m), cx0+7, 50);
     if(m === G.ctrl){
-      rrPath(cx0, 6, 126, 48, 8); ctx.strokeStyle = '#ffd94d'; ctx.lineWidth = 2; ctx.stroke();
+      rrPath(cx0, 6, CR.w, 48, 8); ctx.strokeStyle = '#ffd94d'; ctx.lineWidth = 2; ctx.stroke();
       ctx.fillStyle = '#ffd94d'; ctx.font = 'bold 8.5px sans-serif'; ctx.textAlign = 'right';
-      ctx.fillText('操作中', cx0+119, 50); ctx.textAlign = 'left';
+      ctx.fillText('操作中', cx0+CR.w-7, 50); ctx.textAlign = 'left';
     }
   }
   /* 画面固定タブ（キャンバス内） */
   rrPath(CAMTAB.x, CAMTAB.y, CAMTAB.w, CAMTAB.h, 8);
   ctx.fillStyle = G.camLock ? '#5b3ea8' : 'rgba(16,10,30,0.68)'; ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1; ctx.stroke();
-  ctx.fillStyle = '#fff'; ctx.font = 'bold 10.5px sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText('画面固定：' + (G.camLock ? '入' : '切'), CAMTAB.x + CAMTAB.w/2, CAMTAB.y + 22);
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('固定', CAMTAB.x + CAMTAB.w/2, CAMTAB.y + 12);
+  ctx.font = 'bold 10px sans-serif';
+  ctx.fillText(G.camLock ? '入' : '切', CAMTAB.x + CAMTAB.w/2, CAMTAB.y + 25);
   ctx.textAlign = 'left';
   /* ボスHP（ボス戦のみ、チップの下） */
   if(G.mode === 'boss' && G.boss && !G.boss.dead){
@@ -2106,7 +2112,7 @@ requestAnimationFrame(loop);
 /* テスト用ハンドル */
 var TEX_STATS = {rock:0, earth:0, steps:0};
 window.__BR = { get G(){ return G; }, freshGame:freshGame, step:step, enterBoss:enterBoss,
-  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud };
+  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB };
 </script>
 </body>
 </html>
