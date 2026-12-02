@@ -951,6 +951,8 @@ function npcAutoSlash(m){
 }
 function stepCompanion(m, dt, anchorOff){
   if(m.down) return;
+  /* 守護陣を張っている間、ぎゅーたんはその場を動かない */
+  if(m.kind === 'gyutan' && G.circle){ m.walk = 0; return; }
   npcAutoSlash(m);
   if(G.mode === 'field'){
     if(Math.hypot(m.x-G.ctrl.x, m.y-G.ctrl.y) > 380) m.stuckT = (m.stuckT || 0) + dt; else m.stuckT = 0;
@@ -969,14 +971,20 @@ function stepCompanion(m, dt, anchorOff){
       }
     }
   }
-  /* ボス戦：広がる衝撃波リングからは外側へ逃げ続ける */
+  /* ボス戦：広がる衝撃波リングへの対応。守護陣がある時は陣の中が無効エリアなので、
+     外へ逃げずに陣へ集まる（陣の中にいる者は動かない）。陣が無い時だけ外側へ逃げる */
   if(G.mode==='boss' && G.boss){
     for(var ri=0; ri<G.boss.rings.length; ri++){ var rg2 = G.boss.rings[ri];
       if(rg2.hit[m.kind]) continue;
       var bd2 = dist(m, G.boss);
       if(rg2.r < bd2 + 24 && bd2 - rg2.r < 170){
-        var dd3 = Math.max(1, bd2);
-        moveToward(m, m.x + (m.x-G.boss.x)/dd3*80, m.y + (m.y-G.boss.y)/dd3*80, dt, 1.6);
+        if(G.circle){
+          if(dist(m, G.circle) < G.circle.r){ m.walk = 0; }
+          else moveToward(m, G.circle.x, G.circle.y, dt, 1.6);
+        } else {
+          var dd3 = Math.max(1, bd2);
+          moveToward(m, m.x + (m.x-G.boss.x)/dd3*80, m.y + (m.y-G.boss.y)/dd3*80, dt, 1.6);
+        }
         return;
       }
     }
@@ -1108,12 +1116,12 @@ function enterBoss(kind){
   sfx('gate'); bgmSet('boss');
   if(kind === 'stone'){
     startDialog([
-      {kind:'boss', name:'石の巨人', text:'…マズハ　ミギウデ　ツイデ　ヒダリウデ　順ニ　ヘシ折ッテ　ミセヨ'},
+      {kind:'boss', name:'石の巨人', text:'…ココハ　通サナイ　全員　粉々ニ　シテヤル'},
       {kind:'sero', name:'星狼', text:'腕を順番に壊すのが弱点のようだ\n腕をタップすると、狙う相手を変えられる'}
     ]);
   } else {
     startDialog([
-      {kind:'boss', name:'鉄の巨人', text:'…マズハ　ミギウデ　ツイデ　ヒダリウデ　順ニ　ヘシ折ッテ　ミセヨ'},
+      {kind:'boss', name:'鉄の巨人', text:'…マダ　終ワラナイ　全員　ココデ　潰レテユケ'},
       {kind:'gyutan', name:'ぎゅーたん', text:'両腕を壊すと衝撃波が来るよ\n波が来たら外側へ逃げてね'}
     ]);
   }
@@ -1231,7 +1239,8 @@ function stepBossEntity(dt){
   }
   for(i=b.rings.length-1;i>=0;i--){ var rg = b.rings[i]; rg.r += 215*dt;
     aliveParty().forEach(function(m){ var key = m.kind;
-      if(!rg.hit[key] && Math.abs(dist(m, b) - rg.r) < 24){ rg.hit[key] = 1; hurtMember(m, 16, b.name); } });
+      if(!rg.hit[key] && Math.abs(dist(m, b) - rg.r) < 24){ rg.hit[key] = 1;
+        if(!(G.circle && dist(m, G.circle) < G.circle.r)) hurtMember(m, 16, b.name); } });
     if(rg.r > 620) b.rings.splice(i,1);
   }
   if(b.stun > 0){ b.stun -= dt; return; }
@@ -2279,15 +2288,17 @@ function wrapText(str, maxW){
   }
   return lines;
 }
+function dialogPortraitRect(line){
+  var img = line.kind === 'sero' ? IMG.seroChibi : line.kind === 'gyutan' ? IMG.gyutanChibi : null;
+  if(!img || !imgOk(img)) return null;
+  var PH = 340, PW = PH * img.naturalWidth / img.naturalHeight;
+  return {img:img, x: line.kind === 'gyutan' ? W - PW : 0, y: 558 - PH, w: PW, h: PH};
+}
 function drawDialog(){
   var d = G.dialog, line = d.lines[d.i];
   if(!line) return;
-  var img = line.kind === 'sero' ? IMG.seroChibi : line.kind === 'gyutan' ? IMG.gyutanChibi : null;
-  if(img && imgOk(img)){
-    var PH = 300, PW = PH * img.naturalWidth / img.naturalHeight;
-    var px0 = line.kind === 'gyutan' ? W - PW : 0;
-    ctx.drawImage(img, px0, 716 - PH, PW, PH);
-  }
+  var pr = dialogPortraitRect(line);
+  if(pr) ctx.drawImage(pr.img, pr.x, pr.y, pr.w, pr.h);
   rrPath(10, 528, 520, 182, 14);
   ctx.fillStyle = 'rgba(18,12,32,0.92)'; ctx.fill();
   ctx.strokeStyle = 'rgba(200,170,255,0.5)'; ctx.lineWidth = 1.5; ctx.stroke();
@@ -2435,7 +2446,7 @@ requestAnimationFrame(loop);
 /* テスト用ハンドル */
 var TEX_STATS = {rock:0, earth:0, steps:0};
 window.__BR = { get G(){ return G; }, freshGame:freshGame, step:step, enterBoss:enterBoss,
-  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick };
+  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect };
 </script>
 </body>
 </html>
