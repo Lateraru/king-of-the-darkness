@@ -108,9 +108,10 @@ button.stance{flex:0 1 auto;min-width:86px;font-size:11px;padding:8px 6px}
   <button class="stance" id="btnStance1">星狼：バランス</button>
   <button class="stance" id="btnStance2">ぎゅーたん：バランス</button>
   <button class="stance" id="btnRetry">はじめから</button>
+  <button class="stance" id="btnCamLock">画面固定：切</button>
 </div>
 <div class="msg" id="msg"></div>
-<p class="note">あそび方：画面をタップすると、主人公がそこへ歩きます　近くの敵とは自動で戦います　星狼さんとぎゅーたんさんは仲間のNPCで、自動で助けてくれます　北の門の先にボス「鉄の巨人」がいます　必殺ゲージが100%たまると、3人の必殺技が使えます</p>
+<p class="note">あそび方：画面を押したまま、進みたい方向へ指を滑らせると主人公がその方向へ歩きます　「画面固定」を入れると、画面がスクロールしなくなります　近くの敵とは自動で戦います　星狼さんとぎゅーたんさんは仲間のNPCで、自動で助けてくれます　北の門の先にボス「鉄の巨人」がいます　必殺ゲージが100%たまると、3人の必殺技が使えます</p>
 </div>
 <script>
 "use strict";
@@ -293,7 +294,7 @@ function freshGame(){
     potions:3, gauge:0,
     slashCd:0, reading:0, readingCd:0, circle:null, circleCd:0, sweepCd:0,
     rewindCharge:1, rewind:null,
-    boss:null, focusTarget:null, steer:null,
+    boss:null, focusTarget:null, steer:null, camLock:false,
     msgTimer:0, introStep:0, shake:0
   };
   G.sero.stance = 1; G.gyutan.stance = 1;
@@ -831,6 +832,7 @@ function stepField(dt){
   stepCompanion(G.gyutan, dt, {x:66, y:34});
   stepMobs(dt);
   if(!G.over && dist(G.player, GATE) < 48) enterBoss();
+  if(G.camLock) return;
   var VH = H/QV;
   if(isoOn()){
     var pp2 = G.player;
@@ -999,6 +1001,18 @@ function bossCompanion(m, dt, off){
 }
 
 /* ---------- プレイヤーの技ボタン ---------- */
+function syncCamLockBtn(){
+  var cl = document.getElementById('btnCamLock');
+  cl.textContent = '画面固定：' + (G && G.camLock ? '入' : '切');
+  cl.style.background = (G && G.camLock) ? '#5b3ea8' : '';
+  cl.style.color = (G && G.camLock) ? '#fff' : '';
+}
+document.getElementById('btnCamLock').addEventListener('click', function(){
+  if(!G) return;
+  G.camLock = !G.camLock;
+  syncCamLockBtn();
+  setMsg(G.camLock ? '画面を固定しました' : '画面固定を解除しました');
+});
 document.getElementById('btnSlash').addEventListener('click', function(){
   if(!G || !G.started || G.over || G.clear || G.player.down || G.slashCd > 0) return;
   var p = G.player;
@@ -1911,6 +1925,7 @@ function updateHud(){
       '<div>' + memberStatus(m) + '</div>';
   });
   document.getElementById('gaugeMeter').textContent = '必殺ゲージ ' + Math.floor(G.gauge) + '%';
+  syncCamLockBtn();
   var finFull = G.gauge >= 100;
   ['btnFin0','btnFin1','btnFin2'].forEach(function(id, ix){
     var fb = document.getElementById(id);
