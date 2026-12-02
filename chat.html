@@ -14,6 +14,7 @@
 .status-badge[data-level="大渋滞"]{color:#ff9b9e;border-color:#a33a3d}
 .status-badge[data-level="停止中"]{color:#c9c2d4;border-color:#6f6580}
 .status-message{color:var(--muted);font-size:.92rem;white-space:pre-line}
+.status-hours{flex-basis:100%;color:var(--muted);font-size:.85rem;line-height:1.7;white-space:pre-line}
 .stage{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:#09060d;aspect-ratio:16/9;margin-bottom:12px}
 .stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .7s ease}
 .stage img.on{opacity:1}
@@ -56,6 +57,9 @@ input[type="file"]{color:var(--text);max-width:100%}
   <div class="panel status-panel" aria-live="polite">
     <span class="status-badge" id="apiStatus">混雑状況を確認中</span>
     <span class="status-message" id="apiStatusMessage"></span>
+    <span class="status-hours">あそべる時間のお知らせ
+平日は6時30分〜9時と16時〜24時、土日祝日は6時30分〜24時が目安だよ
+平日の9時〜16時と、毎日0時〜6時30分は、魔王の動画生成のため AIチャットとボケてが お休みすることがあります</span>
   </div>
 
   <section style="margin-top:24px">
