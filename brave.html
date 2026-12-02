@@ -278,6 +278,58 @@ var CLIFF_H = 360;
 var GATE = {x: WORLD_W/2, y: 66, r: 52};
 var SERO_SPOT = {x: WORLD_W/2 + 40, y: WORLD_H - 340};
 var GYUTAN_SPOT = {x: WORLD_W/2 + 150, y: 215};
+var MON_SPOT = {x: WORLD_W/2 - 250, y: WORLD_H - 150};
+var MON_SPECIES = {
+  cerberus:{label:'ケルベロス', hp:150, atk:12, range:52, interval:0.6, speed:168},
+  kraken:{label:'クラーケン', hp:140, atk:10, range:64, interval:0.8, speed:138},
+  zombie:{label:'ゾンビ', hp:180, atk:10, range:50, interval:0.95, speed:112},
+  dragon:{label:'ドラゴン', hp:165, atk:13, range:70, interval:0.75, speed:150},
+  ghost:{label:'ゴースト', hp:105, atk:9, range:110, interval:0.85, speed:146},
+  slime:{label:'スライム', hp:170, atk:8, range:48, interval:0.8, speed:126},
+  guest:{label:'ゲストっち', hp:120, atk:9, range:54, interval:0.8, speed:144}
+};
+var MON_TEMPERS = {aggro:'攻撃的', balance:'ふつう', guard:'保守的'};
+function monTemper(species, variant){
+  if(species === 'dragon') return variant === 'ice' ? 'balance' : 'aggro';
+  if(variant === 'gentle') return (species === 'cerberus') ? 'balance' : 'guard';
+  if(variant === 'play') return (species === 'ghost' || species === 'slime' || species === 'zombie') ? 'balance' : 'aggro';
+  if(species === 'cerberus') return 'aggro';
+  if(species === 'ghost' || species === 'slime') return 'guard';
+  return 'balance';
+}
+function loadGraduate(){
+  try{
+    var rec = JSON.parse(localStorage.getItem('maouTchiV1') || 'null');
+    var save = rec && rec.save; if(!save || !save.dex) return null;
+    var keys = Object.keys(save.dex); if(!keys.length) return null;
+    var certs = save.certs || [], pick = null;
+    for(var i=certs.length-1; i>=0 && !pick; i--){
+      for(var j=0; j<keys.length; j++){ var d0 = save.dex[keys[j]];
+        if(d0 && d0.form === certs[i].form){ pick = {d:d0, name:certs[i].name}; break; } }
+    }
+    if(!pick){ var d1 = save.dex[keys[keys.length-1]]; pick = {d:d1, name:''}; }
+    var sp = MON_SPECIES[pick.d.species] ? pick.d.species : 'slime';
+    var base = MON_SPECIES[sp];
+    return { species:sp, form:pick.d.form || base.label, variant:pick.d.variant || 'normal',
+      rare:!!pick.d.rare, name:(pick.name || base.label), temper:monTemper(sp, pick.d.variant) };
+  }catch(e){ return null; }
+}
+function joinMonster(){
+  var m = G.monster; if(!m || G.monsterJoined) return;
+  G.monsterJoined = true;
+  m.x = G.ctrl.x + 56; m.y = G.ctrl.y + 26; m.tx = m.x; m.ty = m.y; m.hp = m.maxhp; m.down = false;
+  addPart(m.x, m.y, '#ffe98a', 12); sfx('join');
+  setMsg(m.name + 'が なかまになった！\nこの子は命令を聞かず、性格のままに自由に行動する');
+  m.bubble = m.temper === 'aggro' ? 'たたかう！' : (m.temper === 'guard' ? 'まもるね' : 'よろしく！'); m.bubbleT = 1.8;
+}
+function fleeMonster(m){
+  G.monsterJoined = false;
+  addPart(m.x, m.y, '#cbb8ff', 14); sfx('warp');
+  addFloat(m.x, m.y - 34, '魔王城へ逃げ帰った…', '#cbb8ff');
+  setMsg(m.name + 'は 魔王城の小屋へ 逃げ帰ってしまった\n小屋へ迎えに行けば、また一緒に冒険できる');
+  m.hp = m.maxhp; m.down = false; m.focus = null;
+  m.x = MON_SPOT.x; m.y = MON_SPOT.y; m.tx = m.x; m.ty = m.y;
+}
 var G = null;
 function newMember(kind, name, x, y, hp, atk, range, interval, speed){
   return {kind:kind, name:name, x:x, y:y, hp:hp, maxhp:hp, gauge:0, mp:30, maxmp:30,
@@ -300,6 +352,14 @@ function freshGame(){
   };
   G.sero.stance = 1; G.gyutan.stance = 1;
   G.ctrl = G.player;
+  G.healCd = 0; G.hutHintT = -9; G.monsterJoined = false; G.monster = null;
+  var grad = loadGraduate();
+  if(grad){
+    var mb = MON_SPECIES[grad.species];
+    G.monster = newMember('monster', grad.name, MON_SPOT.x, MON_SPOT.y, mb.hp, mb.atk, mb.range, mb.interval, mb.speed);
+    G.monster.isMonster = true; G.monster.species = grad.species; G.monster.form = grad.form;
+    G.monster.temper = grad.temper; G.monster.rare = grad.rare; G.monster.variant = grad.variant;
+  }
   spawnFieldMobs();
   setMsg('魔王らてらる「よく来たな、ゲスト\n北の森に巨人が出た\nまずは森で待つ星狼と合流してほしい」');
 }
@@ -307,6 +367,7 @@ function party(){
   var out = [G.player];
   if(G.joined.sero) out.push(G.sero);
   if(G.joined.gyutan) out.push(G.gyutan);
+  if(G.monsterJoined && G.monster) out.push(G.monster);
   return out;
 }
 function startDialog(lines, onDone){
@@ -610,6 +671,7 @@ window.addEventListener('pointerup', endPointer);
 window.addEventListener('pointercancel', endPointer);
 function setCtrl(m){
   if(!G || m === G.ctrl) return;
+  if(m.isMonster){ addFloat(m.x, m.y - 34, 'この子は自由に行動する', '#ffd94d'); return; }
   if(m.down){ setMsg(m.name + 'は倒れています'); return; }
   G.ctrl = m;
   G.steer = null;
@@ -749,6 +811,8 @@ function sfx(name){
     case 'down': tone(420, 60, 0.5, 'sawtooth', 0.12); break;
     case 'coin': tone(1320, 1320, 0.07, 'sine', 0.12); tone(1980, 1980, 0.16, 'sine', 0.12, 0.06); break;
     case 'potion': tone(520, 1040, 0.18, 'sine', 0.12); break;
+    case 'heal': tone(784, 784, 0.16, 'sine', 0.12); tone(1175, 1175, 0.26, 'sine', 0.10, 0.10); break;
+    case 'warp': tone(880, 220, 0.3, 'sine', 0.10); break;
     case 'blip': tone(880, 880, 0.045, 'square', 0.05); break;
     case 'join': [523,659,784,1047].forEach(function(fr, i){ tone(fr, fr, 0.14, 'square', 0.09, i*0.09); }); break;
     case 'gate': noiseHit(0.35, 500, 0.16); tone(98, 49, 0.4, 'sine', 0.20); break;
@@ -807,7 +871,9 @@ function hurtMember(m, dmg, srcName){
   if(m === G.ctrl && G.guard){ dmg = Math.max(1, Math.floor(dmg/10)); }
   m.hp -= dmg; gainGauge(m, 0.8); sfx('hurt');
   addFloat(m.x, m.y-30, '-'+dmg, '#ff9a8a'); addPart(m.x, m.y, '#e0584f', 4);
-  if(m.hp <= 0){ m.hp = 0; m.down = true; sfx('down');
+  if(m.hp <= 0){ m.hp = 0;
+    if(m.isMonster){ fleeMonster(m); return; }
+    m.down = true; sfx('down');
     setMsg(m.name+'が倒れた');
     checkPartyDown();
   }
@@ -954,7 +1020,65 @@ function npcAutoSlash(m){
   addPart(m.x, m.y, '#a8d8ff', 8);
   G.slashSeq = {left:3, t:0, mode:G.mode, target:(G.mode === 'boss' ? null : tgt)};
 }
+function monsterFollow(m, dt, fd){
+  var ax = G.ctrl.x - G.ctrl.face*10, ay = G.ctrl.y + 44;
+  var d = Math.hypot(m.x-ax, m.y-ay);
+  if(d > 420){ m.x = G.ctrl.x + 40; m.y = G.ctrl.y + 30; m.tx = m.x; m.ty = m.y; return; }
+  if(d > fd) moveToward(m, ax, ay, dt, d > 320 ? 1.5 : 1); else m.walk = 0;
+}
+function stepMonster(m, dt){
+  if(m.down || !G.monsterJoined) return;
+  /* 衝撃波よけ：守護陣があれば中へ、なければ外へ */
+  if(G.mode === 'boss' && G.boss && !G.boss.dead){
+    var b = G.boss;
+    for(var ri=0; ri<b.rings.length; ri++){ var rg = b.rings[ri]; var bd = dist(m, b);
+      if(bd < rg.r + 95 && bd > rg.r - 12){
+        if(G.circle && dist(m, G.circle) <= G.circle.r + 4){ m.walk = 0; return; }
+        if(G.circle){ moveToward(m, G.circle.x, G.circle.y, dt, 1.6); return; }
+        var dd = Math.max(1, bd);
+        moveToward(m, m.x + (m.x-b.x)/dd*80, m.y + (m.y-b.y)/dd*80, dt, 1.35); return;
+      }
+    }
+    /* 予告エリアからも退避する */
+    for(var ti=0; ti<b.teles.length; ti++){ var tg = b.teles[ti];
+      if(Math.hypot(m.x-tg.x, m.y-tg.y) < tg.r + 6){
+        var dd2 = Math.max(1, Math.hypot(m.x-tg.x, m.y-tg.y));
+        moveToward(m, tg.x + (m.x-tg.x)/dd2*(tg.r+36), tg.y + (m.y-tg.y)/dd2*(tg.r+36), dt, 1.25);
+        return;
+      }
+    }
+  }
+  var followD = m.temper === 'aggro' ? 84 : (m.temper === 'guard' ? 64 : 74);
+  if(G.mode === 'field'){
+    var scan = m.temper === 'aggro' ? 430 : (m.temper === 'guard' ? 175 : 300);
+    var tgt = nearestMob(m.x, m.y, scan);
+    if(m.temper === 'guard' && m.hp < m.maxhp*0.35) tgt = null;
+    if(!tgt){ monsterFollow(m, dt, followD); return; }
+    if(dist(m, tgt) <= m.range + tgt.r*0.4){
+      m.walk = 0; m.face = tgt.x >= m.x ? 1 : -1;
+      if(m.cd <= 0){ m.cd = m.interval; var crit = Math.random() < 0.1;
+        hitEnemy(tgt, Math.round(m.atk*(0.9+Math.random()*0.25)*(crit?1.8:1)), m); attackFx(m, tgt.x, tgt.y); }
+    } else moveToward(m, tgt.x, tgt.y, dt);
+    return;
+  }
+  var b2 = G.boss; if(!b2 || b2.dead){ monsterFollow(m, dt, followD); return; }
+  var tp = null;
+  if(m.temper === 'aggro'){
+    var ts = bossTargets(), best = 1e9;
+    ts.forEach(function(t){ var d = Math.hypot(m.x-t.x, m.y-t.y); if(d < best){ best = d; tp = t; } });
+  } else if(m.temper === 'guard'){
+    var cf = currentFocusPoint();
+    if(cf && Math.hypot(m.x-cf.x, m.y-cf.y) < 300) tp = cf;
+  } else tp = currentFocusPoint();
+  if(!tp){ monsterFollow(m, dt, followD); return; }
+  if(Math.hypot(m.x-tp.x, m.y-tp.y) <= m.range + tp.r*0.45){
+    m.walk = 0; m.face = tp.x >= m.x ? 1 : -1;
+    if(m.cd <= 0){ m.cd = m.interval; var crit2 = Math.random() < 0.1;
+      bossHit(tp, Math.round(m.atk*(0.9+Math.random()*0.25)*(crit2?1.8:1)), m); attackFx(m, tp.x, tp.y); }
+  } else moveToward(m, tp.x, tp.y, dt);
+}
 function stepCompanion(m, dt, anchorOff){
+  if(m.isMonster){ stepMonster(m, dt); return; }
   if(m.down) return;
   /* 守護陣を張っている間、ぎゅーたんはその場を動かない */
   if(m.kind === 'gyutan' && G.circle){ m.walk = 0; return; }
@@ -1077,6 +1201,8 @@ function stepField(dt){
   stepPlayerField(dt);
   party().forEach(function(m){ if(m !== G.ctrl) stepCompanion(m, dt, ANCHORS[m.kind]); });
   stepMobs(dt);
+  if(G.monster && !G.monsterJoined && dist(G.ctrl, G.monster) < 64) joinMonster();
+  else if(!G.monster && G.t - G.hutHintT > 6 && dist(G.ctrl, MON_SPOT) < 76){ G.hutHintT = G.t; setMsg('魔王城の小屋\n魔王っちで卒業させた子が、ここで仲間になる'); }
   if(!G.joined.sero && dist(G.ctrl, G.sero) < 64) joinMember('sero');
   else if(G.stage >= 3 && !G.joined.gyutan && dist(G.ctrl, G.gyutan) < 64) joinMember('gyutan');
   if(!G.over && dist(G.ctrl, GATE) < 48){
@@ -1115,6 +1241,7 @@ function enterBoss(kind){
   P[0].x = 270; P[0].y = 606; P[0].tx = 270; P[0].ty = 606;
   if(P[1]){ P[1].x = 176; P[1].y = 636; P[1].tx = 176; P[1].ty = 636; }
   if(P[2]){ P[2].x = 364; P[2].y = 636; P[2].tx = 364; P[2].ty = 636; }
+  if(P[3]){ P[3].x = 270; P[3].y = 672; P[3].tx = 270; P[3].ty = 672; }
   G.boss = { kind:kind, def:def, name:def.name, x:270, y:238, hp:def.hp, maxhp:def.hp, dead:false,
     armR:{hp:def.armHp, maxhp:def.armHp, broken:false}, armL:{hp:def.armHp, maxhp:def.armHp, broken:false},
     atkT:2.2, stun:0, rage:0, firstBroken:null, teles:[], rings:[], walk:0, bubble:'', bubbleT:0 };
@@ -1196,6 +1323,8 @@ function bossDie(){
     var P = party();
     P[0].x = GATE.x; P[0].y = 210; P[0].tx = P[0].x; P[0].ty = P[0].y;
     if(P[1]){ P[1].x = GATE.x - 62; P[1].y = 244; P[1].tx = P[1].x; P[1].ty = P[1].y; }
+    if(P[2]){ P[2].x = GATE.x + 62; P[2].y = 244; P[2].tx = P[2].x; P[2].ty = P[2].y; }
+    if(P[3]){ P[3].x = GATE.x; P[3].y = 282; P[3].tx = P[3].x; P[3].ty = P[3].y; }
     G.gyutan.x = GYUTAN_SPOT.x; G.gyutan.y = GYUTAN_SPOT.y; G.gyutan.tx = G.gyutan.x; G.gyutan.ty = G.gyutan.y;
     P.forEach(function(m){ m.hp = m.maxhp; m.down = false; });
     G.potions = 3;
@@ -1529,6 +1658,19 @@ function step(dt){
   stepRewind(dt);
   if(G.mode === 'field') stepField(dt);
   else { stepPlayerBoss(dt); party().forEach(function(m){ if(m !== G.ctrl) stepCompanion(m, dt, ANCHORS[m.kind]); }); stepBossEntity(dt); }
+  if(G.healCd > 0) G.healCd -= dt;
+  seroHealTick();
+}
+function seroHealTick(){
+  var s = G.sero;
+  if(!s || !G.joined.sero || s.down || G.healCd > 0 || G.over || G.clear) return;
+  var tgt = null, worst = 0.55;
+  party().forEach(function(m){ if(!m.down && m.hp/m.maxhp < worst){ worst = m.hp/m.maxhp; tgt = m; } });
+  if(!tgt) return;
+  G.healCd = 16;
+  healMember(tgt, Math.round(tgt.maxhp * 0.4));
+  s.bubble = '回復魔法'; s.bubbleT = 1.5;
+  sfx('heal');
 }
 /* ---------- 描画（クォータービュー：地面は縦0.78に潰し、キャラは立てて描く） ---------- */
 function circle(x, y, r, col){ ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2); ctx.fill(); }
@@ -1557,6 +1699,91 @@ function drawBubble(x, topY, text, t){
   ctx.restore();
 }
 var CHIBI_STATS = {};
+function drawHut(){
+  var sx = vx(MON_SPOT.x - 92, MON_SPOT.y - 6), sy = vy(MON_SPOT.x - 92, MON_SPOT.y - 6);
+  ctx.save(); ctx.translate(sx, sy);
+  ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.ellipse(0, 4, 46, 10, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#8a6a4a'; ctx.fillRect(-34, -34, 68, 38);
+  ctx.fillStyle = '#6e5138'; ctx.fillRect(-34, -34, 68, 6);
+  ctx.fillStyle = '#5d3a5e'; ctx.beginPath(); ctx.moveTo(-44, -34); ctx.lineTo(0, -62); ctx.lineTo(44, -34); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#3a2a20'; ctx.fillRect(-9, -18, 18, 22);
+  ctx.fillStyle = '#ffd94d'; ctx.fillRect(22, -26, 10, 12);
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('魔王城の小屋', 0, -68);
+  ctx.restore();
+}
+function drawMonsterShape(m, x, y){
+  var sp = m.species, t = G ? G.t : 0;
+  var bounce = m.walk ? Math.abs(Math.sin(m.walk)) * 2 : Math.sin(t * 2 + m.x) * 0.8;
+  var cy = y + 6 - bounce;
+  function eye(ex, ey){ circle(x + ex, cy + ey, 1.7, '#26222e'); }
+  if(sp === 'slime'){
+    var col = m.variant === 'metal' ? '#c9ced9' : '#a678f0';
+    ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(x, cy + 2, 17, 13 + bounce, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.ellipse(x - 6, cy - 4, 5, 3.4, -0.5, 0, 7); ctx.fill();
+    eye(-5.5, 0); eye(5.5, 0);
+    ctx.strokeStyle = '#26222e'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x, cy + 3, 3.4, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+  } else if(sp === 'cerberus'){
+    ctx.fillStyle = '#9a6a44'; ctx.beginPath(); ctx.ellipse(x, cy + 4, 15, 10, 0, 0, 7); ctx.fill();
+    [-13, 0, 13].forEach(function(ox){
+      circle(x + ox, cy - 8, 8.5, '#a9784e');
+      ctx.fillStyle = '#8a5c38';
+      ctx.beginPath(); ctx.moveTo(x + ox - 7, cy - 13); ctx.lineTo(x + ox - 3.4, cy - 19); ctx.lineTo(x + ox - 1, cy - 12); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(x + ox + 7, cy - 13); ctx.lineTo(x + ox + 3.4, cy - 19); ctx.lineTo(x + ox + 1, cy - 12); ctx.closePath(); ctx.fill();
+      circle(x + ox - 3, cy - 8.5, 1.6, '#26222e'); circle(x + ox + 3, cy - 8.5, 1.6, '#26222e');
+      circle(x + ox, cy - 5.4, 1.5, '#5d3428');
+    });
+    ctx.strokeStyle = '#8a5c38'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - 14, cy + 2); ctx.quadraticCurveTo(x - 22, cy - 4, x - 19, cy - 10); ctx.stroke();
+  } else if(sp === 'ghost'){
+    ctx.fillStyle = 'rgba(240,244,255,0.92)';
+    ctx.beginPath(); ctx.moveTo(x - 13, cy + 12);
+    ctx.quadraticCurveTo(x - 14, cy - 12, x, cy - 13);
+    ctx.quadraticCurveTo(x + 14, cy - 12, x + 13, cy + 12);
+    for(var gi = 0; gi < 4; gi++) ctx.quadraticCurveTo(x + 9.8 - gi * 6.5, cy + 7.5, x + 6.5 - gi * 6.5, cy + 12);
+    ctx.closePath(); ctx.fill();
+    eye(-4.5, -4); eye(4.5, -4);
+    ctx.strokeStyle = '#7a86a8'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x, cy + 1.5, 2.6, 0, 7); ctx.stroke();
+  } else if(sp === 'zombie'){
+    ctx.fillStyle = '#7fae6d'; ctx.fillRect(x - 10, cy - 2, 20, 15);
+    circle(x, cy - 11, 10, '#93bd81');
+    ctx.fillStyle = '#6d9a5c'; ctx.fillRect(x - 10, cy - 17, 20, 5);
+    eye(-3.6, -11); eye(3.6, -11);
+    ctx.strokeStyle = '#4c6b40'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(x - 15, cy + 2); ctx.lineTo(x - 10, cy + 3); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + 15, cy + 2); ctx.lineTo(x + 10, cy + 3); ctx.stroke();
+    ctx.strokeStyle = '#5d8152'; ctx.beginPath(); ctx.moveTo(x - 3, cy - 5.5); ctx.lineTo(x + 3, cy - 5.5); ctx.stroke();
+  } else if(sp === 'kraken'){
+    ctx.fillStyle = '#c77fb8'; ctx.beginPath(); ctx.ellipse(x, cy - 3, 14, 12, 0, Math.PI, 0); ctx.fill();
+    ctx.fillRect(x - 14, cy - 4, 28, 3);
+    for(var ki = -2; ki <= 2; ki++){
+      ctx.strokeStyle = '#b56ba6'; ctx.lineWidth = 3.4;
+      ctx.beginPath(); ctx.moveTo(x + ki * 6, cy); ctx.quadraticCurveTo(x + ki * 7.4, cy + 7, x + ki * 5.4, cy + 11 + Math.sin(t * 5 + ki) * 1.6); ctx.stroke();
+    }
+    eye(-5, -6); eye(5, -6);
+  } else if(sp === 'dragon'){
+    var dc = m.variant === 'ice' ? '#7ec8e8' : (m.variant === 'thunder' ? '#b18cff' : '#e0704f');
+    ctx.fillStyle = dc; ctx.globalAlpha = 0.85;
+    ctx.beginPath(); ctx.moveTo(x - 9, cy - 6); ctx.lineTo(x - 22, cy - 16 - bounce); ctx.lineTo(x - 12, cy + 1); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x + 9, cy - 6); ctx.lineTo(x + 22, cy - 16 - bounce); ctx.lineTo(x + 12, cy + 1); ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = dc; ctx.beginPath(); ctx.ellipse(x, cy + 3, 11.5, 10, 0, 0, 7); ctx.fill();
+    circle(x, cy - 10, 9.5, dc);
+    ctx.fillStyle = '#f5e9c9';
+    ctx.beginPath(); ctx.moveTo(x - 7, cy - 16); ctx.lineTo(x - 4.6, cy - 22); ctx.lineTo(x - 2.4, cy - 15.4); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x + 7, cy - 16); ctx.lineTo(x + 4.6, cy - 22); ctx.lineTo(x + 2.4, cy - 15.4); ctx.closePath(); ctx.fill();
+    eye(-3.4, -10.5); eye(3.4, -10.5);
+    circle(x, cy - 6.8, 1.4, '#7a3423');
+  } else {
+    circle(x, cy - 2, 13, '#ffd94d');
+    ctx.fillStyle = '#fff3b0';
+    [-9, 0, 9].forEach(function(ox){ ctx.beginPath(); ctx.moveTo(x + ox - 3, cy - 12); ctx.lineTo(x + ox, cy - 19 - bounce); ctx.lineTo(x + ox + 3, cy - 12); ctx.closePath(); ctx.fill(); });
+    eye(-4.4, -3); eye(4.4, -3);
+  }
+  if(m.rare){
+    ctx.fillStyle = '#ffd94d'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('★', x + 13, cy - 16);
+  }
+}
 function drawChibi(m){
   var x = vx(m.x, m.y), y = vy(m.x, m.y);
   var bob = m.walk ? Math.sin(m.walk)*2.2 : 0;
@@ -1586,7 +1813,9 @@ function drawChibi(m){
   if(m.down){
     ctx.save(); ctx.translate(x, y+8); ctx.rotate(Math.PI/2.3); ctx.translate(-x, -y-8);
   }
-  if(m.kind === 'sero'){
+  if(m.isMonster){
+    drawMonsterShape(m, x, y);
+  } else if(m.kind === 'sero'){
     ctx.fillStyle = '#2e2a3d'; ctx.fillRect(x-11, y-2, 22, 20);
     ctx.fillStyle = '#dfe3ee'; ctx.beginPath(); ctx.arc(x, y-12, 12, 0, Math.PI*2); ctx.fill();
     ctx.fillStyle = '#dfe3ee'; ctx.fillRect(x-13, y-12, 5, 24); ctx.fillRect(x+8, y-12, 5, 24);
@@ -2078,6 +2307,8 @@ function drawField(){
   draws.push({y:skey(GATE.x, GATE.y), f:drawGate});
   G.mobs.forEach(function(mo){ draws.push({y:skey(mo.x, mo.y), f:function(){ drawMob(mo); }}); });
   party().forEach(function(mb){ draws.push({y:skey(mb.x, mb.y), f:function(){ drawChibi(mb); }}); });
+  draws.push({y:skey(MON_SPOT.x - 92, MON_SPOT.y - 6), f:function(){ drawHut(); }});
+  if(G.monster && !G.monsterJoined) draws.push({y:skey(G.monster.x, G.monster.y), f:function(){ drawChibi(G.monster); }});
   if(!G.joined.sero) draws.push({y:skey(G.sero.x, G.sero.y), f:function(){ drawChibi(G.sero); }});
   if(G.stage >= 3 && !G.joined.gyutan) draws.push({y:skey(G.gyutan.x, G.gyutan.y), f:function(){ drawChibi(G.gyutan); }});
   buildTerrainDraws(draws);
@@ -2093,6 +2324,7 @@ function drawField(){
   draws.forEach(function(d){ d.f(); });
   drawVignette();
   drawCircleLabel();
+  if(G.monster && !G.monsterJoined) drawJoinMark(G.monster);
   if(!G.joined.sero) drawJoinMark(G.sero);
   if(G.stage >= 3 && !G.joined.gyutan) drawJoinMark(G.gyutan);
   if(G.rewind){
@@ -2369,7 +2601,8 @@ function hudBar(x, y, w, h, pct, color){
 }
 function chipStatus(m){
   if(m.down) return 'ダウン';
-  if(m.kind === 'sero') return G.reading > 0 ? '星読み あと' + Math.ceil(G.reading) + '秒' : '星読み 待機中';
+  if(m.isMonster) return m.form;
+  if(m.kind === 'sero') return (G.reading > 0 ? '星読み あと' + Math.ceil(G.reading) + '秒' : '星読み 待機中') + (G.healCd > 0 ? '／回復 あと' + Math.ceil(G.healCd) + '秒' : '／回復 準備OK');
   if(m.kind === 'gyutan'){
     if(G.circle) return '守護陣 展開中';
     return G.circleCd > 0 ? '守護陣 あと' + Math.ceil(G.circleCd) + '秒' : '守護陣 準備OK';
@@ -2386,16 +2619,21 @@ function drawScreenHud(){
     hudBox(cx0, 6, CR.w, 48);
     var pct = Math.max(0, m.hp/m.maxhp);
     ctx.fillStyle = m.down ? '#b8a8c8' : '#fff';
-    ctx.font = 'bold 11px sans-serif';
+    ctx.font = 'bold ' + (m.name.length > 7 ? 9.5 : 11) + 'px sans-serif';
     ctx.fillText(m.name, cx0+7, 21);
     ctx.font = '10px sans-serif'; ctx.textAlign = 'right';
     ctx.fillText(Math.max(0, Math.ceil(m.hp)) + '/' + m.maxhp, cx0+CR.w-7, 21);
     ctx.textAlign = 'left';
     hudBar(cx0+7, 25, CR.w-14, 6, pct, m.down ? '#8a7f9e' : (pct < 0.3 ? '#e05656' : '#7ed957'));
     var gpct = Math.floor(m.gauge || 0);
-    ctx.fillStyle = gpct >= 100 ? '#ffd94d' : 'rgba(255,255,255,0.95)';
-    ctx.font = 'bold 11.5px sans-serif';
-    ctx.fillText('必殺 ' + gpct + '%', cx0+7, 41);
+    if(m.isMonster){
+      ctx.fillStyle = '#ffd9ec'; ctx.font = 'bold 11.5px sans-serif';
+      ctx.fillText('性格 ' + MON_TEMPERS[m.temper], cx0+7, 41);
+    } else {
+      ctx.fillStyle = gpct >= 100 ? '#ffd94d' : 'rgba(255,255,255,0.95)';
+      ctx.font = 'bold 11.5px sans-serif';
+      ctx.fillText('必殺 ' + gpct + '%', cx0+7, 41);
+    }
     ctx.fillStyle = 'rgba(230,220,250,0.85)'; ctx.font = '8.5px sans-serif';
     ctx.fillText(chipStatus(m), cx0+7, 50);
     if(m === G.ctrl){
@@ -2473,7 +2711,7 @@ requestAnimationFrame(loop);
 /* テスト用ハンドル */
 var TEX_STATS = {rock:0, earth:0, steps:0};
 window.__BR = { get G(){ return G; }, freshGame:freshGame, step:step, enterBoss:enterBoss,
-  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect };
+  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect };
 </script>
 </body>
 </html>
