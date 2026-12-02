@@ -67,14 +67,14 @@ button.stance{flex:0 1 auto;min-width:86px;font-size:11px;padding:8px 6px}
   <div class="tTitle">魔王ブレイブ</div>
   <div class="tSub">試作版</div>
   <div class="tBox">
-    <p>魔王らてらる<br>「よく来たな、ゲスト<br>北の森に鉄の巨人が出た<br>星狼とぎゅーたんを連れて、様子を見てきてほしい」</p>
+    <p>魔王らてらる<br>「よく来たな、ゲスト<br>北の森に巨人が出た<br>まずは森で待つ星狼と合流してほしい」</p>
     <p>魔王らて子<br>「らて子はねぇ、みんななら勝てると思うよ」</p>
   </div>
   <div class="tBox">
     <p class="tHead">遊び方</p>
     <p>画面をタップ／ドラッグで移動<br>敵に近づくと自動で戦います<br>北の門からボス戦へ<br>ボスの腕は、言う順番に壊すのがコツ<br>仲間の作戦は下のボタンで切替<br>倒した敵のぶん、ラテが共通のお財布に入ります</p>
   </div>
-  <div class="tParty">ゲスト（あなた）＋ 星狼（賢者）＋ ぎゅーたん（戦乙女）</div>
+  <div class="tParty">ゲスト（あなた）　進むにつれて星狼・ぎゅーたんが合流します</div>
   <button id="btnStart" type="button">冒険に出る</button>
   <button id="btnOp" type="button" style="display:none">オープニングを見る</button>
   <p class="tNote">試作版です<br>遊んだ感想をいただけると助かります</p>
@@ -103,7 +103,7 @@ button.stance{flex:0 1 auto;min-width:86px;font-size:11px;padding:8px 6px}
   <button class="stance" id="btnRetry">はじめから</button>
 </div>
 <div class="msg" id="msg"></div>
-<p class="note">あそび方：画面を押したまま、進みたい方向へ指を滑らせると主人公がその方向へ歩きます　「画面固定」を入れると、画面がスクロールしなくなります　上の名前をタップすると、その仲間を操作できます　近くの敵とは自動で戦います　星狼さんとぎゅーたんさんは仲間のNPCで、自動で助けてくれます　北の門の先にボス「鉄の巨人」がいます　必殺ゲージが100%たまると、3人の必殺技が使えます</p>
+<p class="note">あそび方：画面を押したまま、進みたい方向へ指を滑らせると主人公がその方向へ歩きます　「画面固定」を入れると、画面がスクロールしなくなります　上の名前をタップすると、その仲間を操作できます　近くの敵とは自動で戦います　星狼さんとぎゅーたんさんは、進むにつれて合流する仲間のNPCで、自動で助けてくれます　北の門の先に巨人がいます　必殺ゲージが100%たまると、それぞれの必殺技が使えます</p>
 </div>
 <script>
 "use strict";
@@ -272,6 +272,8 @@ function getLate(){ var s = loadShared(); return s.wallet.late; }
 var WORLD_W = 1680, WORLD_H = 1320, TILE = 40;
 var CLIFF_H = 360;
 var GATE = {x: WORLD_W/2, y: 66, r: 52};
+var SERO_SPOT = {x: WORLD_W/2 - 280, y: WORLD_H - 460};
+var GYUTAN_SPOT = {x: WORLD_W/2 + 150, y: 215};
 var G = null;
 function newMember(kind, name, x, y, hp, atk, range, interval, speed){
   return {kind:kind, name:name, x:x, y:y, hp:hp, maxhp:hp, gauge:0, mp:30, maxmp:30,
@@ -283,21 +285,38 @@ function freshGame(){
     mode:'field', t:0, over:false, clear:false, started:false,
     cam:{x:0,y:0,ox:270,oy:60}, late: getLate(), coins:0, kills:0,
     player: newMember('player','ゲスト', WORLD_W/2, WORLD_H-180, 130, 11, 48, 0.55, 158),
-    sero:   newMember('sero','星狼', WORLD_W/2-70, WORLD_H-140, 95, 8, 138, 0.9, 150),
-    gyutan: newMember('gyutan','ぎゅーたん', WORLD_W/2+70, WORLD_H-140, 150, 13, 54, 0.7, 150),
+    sero:   newMember('sero','星狼', SERO_SPOT.x, SERO_SPOT.y, 95, 8, 138, 0.9, 150),
+    gyutan: newMember('gyutan','ぎゅーたん', GYUTAN_SPOT.x, GYUTAN_SPOT.y, 150, 13, 54, 0.7, 150),
     mobs:[], parts:[], floats:[], fx:[], hitstop:0, slashSeq:null, starSeq:null,
     potions:3,
     slashCd:0, reading:0, readingCd:0, circle:null, circleCd:0, sweepCd:0,
     rewindCharge:1, rewind:null,
-    boss:null, focusTarget:null, steer:null, camLock:false,
+    boss:null, focusTarget:null, steer:null, camLock:false, joined:{sero:false, gyutan:false}, stage:1, gateHintT:-9,
     msgTimer:0, introStep:0, shake:0
   };
   G.sero.stance = 1; G.gyutan.stance = 1;
   G.ctrl = G.player;
   spawnFieldMobs();
-  setMsg('魔王らてらる「よく来たな、ゲスト\n北の森に鉄の巨人が出た\n星狼とぎゅーたんを連れて、様子を見てきてほしい」');
+  setMsg('魔王らてらる「よく来たな、ゲスト\n北の森に巨人が出た\nまずは森で待つ星狼と合流してほしい」');
 }
-function party(){ return [G.player, G.sero, G.gyutan]; }
+function party(){
+  var out = [G.player];
+  if(G.joined.sero) out.push(G.sero);
+  if(G.joined.gyutan) out.push(G.gyutan);
+  return out;
+}
+function joinMember(kind){
+  var m = kind === 'sero' ? G.sero : G.gyutan;
+  if(G.joined[kind]) return;
+  G.joined[kind] = true;
+  m.x = G.ctrl.x + (kind === 'sero' ? -52 : 52); m.y = G.ctrl.y + 30; m.tx = m.x; m.ty = m.y;
+  addPart(m.x, m.y, '#ffe98a', 12);
+  if(kind === 'sero'){ G.stage = 2; G.rewindCharge = 1;
+    setMsg('星狼が仲間になった\n星狼「待たせたな　巨人退治、我も行こう」\n北の門へ進もう');
+  } else {
+    setMsg('ぎゅーたんが仲間になった\nぎゅーたん「遅れてごめんね　今度は3人で戦おう」\n北の門の先に鉄の巨人がいる');
+  }
+}
 function aliveParty(){ return party().filter(function(m){ return !m.down; }); }
 
 /* ---------- メッセージ ---------- */
@@ -647,8 +666,9 @@ function hurtMember(m, dmg, srcName){
   }
 }
 function checkPartyDown(){
-  if(G.player.down && G.gyutan.down && G.sero.down){ gameOver(); return; }
-  if(G.player.down && G.gyutan.down && !G.sero.down){ maybeStartRewind(); }
+  var P = party();
+  if(P.every(function(m){ return m.down; })){ gameOver(); return; }
+  if(G.joined.sero && !G.sero.down && P.every(function(m){ return m === G.sero || m.down; })) maybeStartRewind();
 }
 function gameOver(){
   if(G.over) return; G.over = true;
@@ -756,7 +776,7 @@ function stepSkills(dt){
   if(G.reading > 0) G.reading -= dt;
   if(G.readingCd > 0) G.readingCd -= dt;
   var inCombat = (G.mode==='boss' && G.boss && !G.boss.dead) || nearestMob(G.sero.x, G.sero.y, 260);
-  if(!G.sero.down && G.ctrl !== G.sero && G.reading <= 0 && G.readingCd <= 0 && inCombat) startReading();
+  if(G.joined.sero && !G.sero.down && G.ctrl !== G.sero && G.reading <= 0 && G.readingCd <= 0 && inCombat) startReading();
   /* 戦乙女の守護陣：星狼か主人公の危機で、ぎゅーたんが張る */
   if(G.circle){ G.circle.t -= dt;
     party().forEach(function(m){ if(!m.down && dist(m, G.circle) < G.circle.r) healMember(m, 4*dt); });
@@ -764,7 +784,7 @@ function stepSkills(dt){
   }
   if(G.circleCd > 0) G.circleCd -= dt;
   if(G.sweepCd > 0) G.sweepCd -= dt;
-  if(!G.gyutan.down && G.ctrl !== G.gyutan && !G.circle && G.circleCd <= 0){
+  if(G.joined.gyutan && !G.gyutan.down && G.ctrl !== G.gyutan && !G.circle && G.circleCd <= 0){
     var th = (G.gyutan.stance===2 || G.gyutan.stance===3) ? 0.55 : (G.gyutan.stance===0 ? 0.25 : 0.40);
     var thP = (G.gyutan.stance===2 || G.gyutan.stance===3) ? 0.45 : (G.gyutan.stance===0 ? 0.18 : 0.30);
     if((!G.sero.down && G.sero.hp < G.sero.maxhp*th) || G.player.hp < G.player.maxhp*thP){
@@ -898,7 +918,15 @@ function stepField(dt){
   stepPlayerField(dt);
   party().forEach(function(m){ if(m !== G.ctrl) stepCompanion(m, dt, ANCHORS[m.kind]); });
   stepMobs(dt);
-  if(!G.over && dist(G.ctrl, GATE) < 48) enterBoss();
+  if(!G.joined.sero && dist(G.ctrl, G.sero) < 64) joinMember('sero');
+  else if(G.stage >= 3 && !G.joined.gyutan && dist(G.ctrl, G.gyutan) < 64) joinMember('gyutan');
+  if(!G.over && dist(G.ctrl, GATE) < 48){
+    if(!G.joined.sero){
+      if(G.t - (G.gateHintT || -9) > 5){ G.gateHintT = G.t; setMsg('門の先は巨人の領域　まず星狼と合流しよう'); }
+    } else if(G.stage >= 3 && !G.joined.gyutan){
+      if(G.t - (G.gateHintT || -9) > 5){ G.gateHintT = G.t; setMsg('ぎゅーたんと合流してから門へ進もう'); }
+    } else enterBoss(G.stage >= 3 ? 'iron' : 'stone');
+  }
   if(G.camLock) return;
   var VH = H/QV;
   if(isoOn()){
@@ -915,17 +943,23 @@ function stepField(dt){
 }
 
 /* ---------- ボス戦（鉄の巨人） ---------- */
-function enterBoss(){
+var BOSS_DEFS = {
+  stone: {name:'石の巨人', hp:1500, armHp:260, atk:3.4, slam:12, sweep:10, rings:false, reward:100},
+  iron:  {name:'鉄の巨人', hp:1800, armHp:380, atk:2.6, slam:26, sweep:20, rings:true, reward:300}
+};
+function enterBoss(kind){
+  kind = kind || 'iron';
+  var def = BOSS_DEFS[kind];
   G.mode = 'boss'; G.mobs = []; G.cam.x = 0; G.cam.y = 0;
   G.rewindCharge = 1; G.focusTarget = 'armR'; G.playerMove = null; G.circle = null;
   var P = party();
   P[0].x = 270; P[0].y = 606; P[0].tx = 270; P[0].ty = 606;
-  P[1].x = 176; P[1].y = 636;
-  P[2].x = 364; P[2].y = 636;
-  G.boss = { x:270, y:238, hp:1800, maxhp:1800, dead:false,
-    armR:{hp:380, maxhp:380, broken:false}, armL:{hp:380, maxhp:380, broken:false},
+  if(P[1]){ P[1].x = 176; P[1].y = 636; P[1].tx = 176; P[1].ty = 636; }
+  if(P[2]){ P[2].x = 364; P[2].y = 636; P[2].tx = 364; P[2].ty = 636; }
+  G.boss = { kind:kind, def:def, name:def.name, x:270, y:238, hp:def.hp, maxhp:def.hp, dead:false,
+    armR:{hp:def.armHp, maxhp:def.armHp, broken:false}, armL:{hp:def.armHp, maxhp:def.armHp, broken:false},
     atkT:2.2, stun:0, rage:0, firstBroken:null, teles:[], rings:[], walk:0, bubble:'', bubbleT:0 };
-  setMsg('鉄の巨人「…マズハ　ミギウデ　ツイデ　ヒダリウデ\n順ニ　ヘシ折ッテ　ミセヨ」\n腕をタップすると集中攻撃先を変えられます');
+  setMsg(def.name + '「…マズハ　ミギウデ　ツイデ　ヒダリウデ\n順ニ　ヘシ折ッテ　ミセヨ」\n腕をタップすると集中攻撃先を変えられます');
 }
 function bossTargets(){
   var b = G.boss; if(!b) return [];
@@ -967,26 +1001,44 @@ function breakArm(id, from){
   if(!b.firstBroken){
     b.firstBroken = id;
     if(id === 'armR'){ b.stun = 3; gainGauge(from, 30);
-      setMsg('右腕が壊れた　順番どおりで鉄の巨人がひるんだ');
+      setMsg('右腕が壊れた　順番どおりで' + b.name + 'がひるんだ');
     } else { b.rage = 6;
-      setMsg('左腕が先に壊れた　順番が違う　鉄の巨人が怒った');
+      setMsg('左腕が先に壊れた　順番が違う　' + b.name + 'が怒った');
     }
   } else {
     setMsg('両腕が壊れた　胴体のコアがむき出しになった　今が攻め時');
   }
   if(G.focusTarget === id) G.focusTarget = 'body';
 }
+function spawnStage3Mobs(){
+  var spots = [['cerberus',700,700],['ghost',1000,760],['slime',480,480],['cerberus',1080,300],['ghost',760,180],['slime',1240,860]];
+  for(var i=0;i<spots.length;i++) spawnMob(spots[i][0], spots[i][1], spots[i][2]);
+}
 function bossDie(){
-  var b = G.boss; b.dead = true; G.clear = true;
+  var b = G.boss; b.dead = true;
   addPart(b.x, b.y, '#ffd94d', 30); addPart(b.x, b.y, '#ffb35c', 20);
-  var gBoss = addLate(300); G.coins += gBoss;
+  var gBoss = addLate(b.def.reward); G.coins += gBoss;
+  if(b.kind === 'stone'){
+    G.stage = 3; G.mode = 'field'; G.boss = null; G.focusTarget = null; G.circle = null;
+    G.steer = null; G.playerMove = null;
+    var P = party();
+    P[0].x = GATE.x; P[0].y = 210; P[0].tx = P[0].x; P[0].ty = P[0].y;
+    if(P[1]){ P[1].x = GATE.x - 62; P[1].y = 244; P[1].tx = P[1].x; P[1].ty = P[1].y; }
+    G.gyutan.x = GYUTAN_SPOT.x; G.gyutan.y = GYUTAN_SPOT.y; G.gyutan.tx = G.gyutan.x; G.gyutan.ty = G.gyutan.y;
+    P.forEach(function(m){ m.hp = m.maxhp; m.down = false; });
+    G.potions = 3;
+    spawnStage3Mobs();
+    setMsg('石の巨人を倒した\n門のそばでぎゅーたんが待っている　合流して鉄の巨人に挑もう');
+    return;
+  }
+  G.clear = true;
   setMsg('鉄の巨人を倒した　試作版クリアです\n' + (gBoss > 0 ? '倒したザコとボスのぶん、ラテが共通のお財布に入りました' : 'ラテは本日の上限です'));
 }
 function bossAttack(){
   var b = G.boss;
   var alive = aliveParty(); if(!alive.length) return;
   var lead = G.reading > 0 ? 1.9 : 1.1;
-  if(b.armR.broken && b.armL.broken){
+  if(b.armR.broken && b.armL.broken && b.def.rings){
     b.rings.push({r:20, hit:{}});
     b.bubble = '震撃'; b.bubbleT = 1.5;
     return;
@@ -994,11 +1046,11 @@ function bossAttack(){
   var near = 0;
   alive.forEach(function(m){ if(dist(m, b) < 138) near++; });
   if(near >= 2 && Math.random() < 0.55){
-    b.teles.push({kind:'sweep', x:b.x, y:b.y, r:140, t:lead*0.8, lead:lead*0.8, dmg:20});
+    b.teles.push({kind:'sweep', x:b.x, y:b.y, r:140, t:lead*0.8, lead:lead*0.8, dmg:b.def.sweep});
     b.bubble = 'なぎ払い'; b.bubbleT = 1.5;
   } else {
     var tgt = alive[Math.floor(Math.random()*alive.length)];
-    b.teles.push({kind:'slam', x:tgt.x, y:tgt.y, r:86, t:lead, lead:lead, dmg:26});
+    b.teles.push({kind:'slam', x:tgt.x, y:tgt.y, r:86, t:lead, lead:lead, dmg:b.def.slam});
     b.bubble = '叩きつけ'; b.bubbleT = 1.5;
   }
 }
@@ -1008,7 +1060,7 @@ function stepBossEntity(dt){
   var i, tg;
   for(i=b.teles.length-1;i>=0;i--){ tg = b.teles[i]; tg.t -= dt;
     if(tg.t <= 0){ b.teles.splice(i,1); G.shake = 0.25;
-      aliveParty().forEach(function(m){ if(dist(m, tg) < tg.r) hurtMember(m, tg.dmg, '鉄の巨人'); });
+      aliveParty().forEach(function(m){ if(dist(m, tg) < tg.r) hurtMember(m, tg.dmg, b.name); });
       addPart(tg.x, tg.y, '#c9b8a6', 10);
       addFx('ring', tg.x, tg.y, {col:'#d8c9b8', r:tg.r, dur:0.3});
       addBurstFx(tg.x, tg.y - 6, '#e8dcc8', 30);
@@ -1016,7 +1068,7 @@ function stepBossEntity(dt){
   }
   for(i=b.rings.length-1;i>=0;i--){ var rg = b.rings[i]; rg.r += 215*dt;
     aliveParty().forEach(function(m){ var key = m.kind;
-      if(!rg.hit[key] && Math.abs(dist(m, b) - rg.r) < 24){ rg.hit[key] = 1; hurtMember(m, 16, '鉄の巨人'); } });
+      if(!rg.hit[key] && Math.abs(dist(m, b) - rg.r) < 24){ rg.hit[key] = 1; hurtMember(m, 16, b.name); } });
     if(rg.r > 620) b.rings.splice(i,1);
   }
   if(b.stun > 0){ b.stun -= dt; return; }
@@ -1029,7 +1081,7 @@ function stepBossEntity(dt){
     b.x = Math.max(90, Math.min(W-90, b.x)); b.y = Math.max(150, Math.min(430, b.y));
   }
   b.atkT -= dt * (b.rage > 0 ? 1.45 : 1);
-  if(b.atkT <= 0){ b.atkT = (b.armR.broken && b.armL.broken) ? 3.1 : 2.6; bossAttack(); }
+  if(b.atkT <= 0){ b.atkT = b.def.atk + ((b.armR.broken && b.armL.broken) ? 0.5 : 0); bossAttack(); }
 }
 function stepPlayerBoss(dt){
   var p = G.ctrl; if(p.down) return;
@@ -1809,6 +1861,8 @@ function drawField(){
   draws.push({y:skey(GATE.x, GATE.y), f:drawGate});
   G.mobs.forEach(function(mo){ draws.push({y:skey(mo.x, mo.y), f:function(){ drawMob(mo); }}); });
   party().forEach(function(mb){ draws.push({y:skey(mb.x, mb.y), f:function(){ drawChibi(mb); }}); });
+  if(!G.joined.sero) draws.push({y:skey(G.sero.x, G.sero.y), f:function(){ drawChibi(G.sero); drawJoinMark(G.sero); }});
+  if(G.stage >= 3 && !G.joined.gyutan) draws.push({y:skey(G.gyutan.x, G.gyutan.y), f:function(){ drawChibi(G.gyutan); drawJoinMark(G.gyutan); }});
   buildTerrainDraws(draws);
   if(isoOn()){
     /* 崖・段差の面と石段は、キャラや木より先に描く（壁際で顔が面にめり込む問題の対策：
@@ -1829,6 +1883,28 @@ function drawField(){
   drawFx();
   drawFloatsParts();
 }
+function drawJoinMark(m){
+  var x = vx(m.x, m.y), y = vy(m.x, m.y) - 74 + Math.sin(G.t*3)*3;
+  ctx.fillStyle = '#ffd94d'; ctx.beginPath(); ctx.arc(x, y, 10, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#241a08'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('!', x, y + 4.5); ctx.textAlign = 'left';
+}
+var stoneCache = {};
+function tintedImg(img, key){
+  if(stoneCache[key]) return stoneCache[key];
+  if(!imgOk(img)) return img;
+  try {
+    var c = document.createElement('canvas');
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    var g2 = c.getContext('2d');
+    g2.drawImage(img, 0, 0);
+    g2.globalCompositeOperation = 'source-atop';
+    g2.fillStyle = 'rgba(150,132,106,0.55)';
+    g2.fillRect(0, 0, c.width, c.height);
+    stoneCache[key] = c;
+    return c;
+  } catch(e){ return img; }
+}
 function drawBossBody(){
   var b = G.boss;
   var bx = vx(b.x, b.y), by = vy(b.x, b.y);
@@ -1838,9 +1914,10 @@ function drawBossBody(){
   ctx.beginPath(); ctx.ellipse(bx, vy(b.x, b.y)+62, 92, 13, 0, 0, Math.PI*2); ctx.fill();
   if(imgOk(IMG.boss_body) && imgOk(IMG.boss_arm_r) && imgOk(IMG.boss_arm_l)){
     var BW = 184, ix = bx - BW/2, iy = by + 70 - BW;
-    ctx.drawImage(IMG.boss_body, ix, iy, BW, BW);
-    if(!b.armR.broken) ctx.drawImage(IMG.boss_arm_r, ix, iy, BW, BW);
-    if(!b.armL.broken) ctx.drawImage(IMG.boss_arm_l, ix, iy, BW, BW);
+    var st = b.kind === 'stone';
+    ctx.drawImage(st ? tintedImg(IMG.boss_body, 'sb') : IMG.boss_body, ix, iy, BW, BW);
+    if(!b.armR.broken) ctx.drawImage(st ? tintedImg(IMG.boss_arm_r, 'sr') : IMG.boss_arm_r, ix, iy, BW, BW);
+    if(!b.armL.broken) ctx.drawImage(st ? tintedImg(IMG.boss_arm_l, 'sl') : IMG.boss_arm_l, ix, iy, BW, BW);
     var armBarS = function(side, arm){ if(arm.broken) return; var fx = bx + side*68;
       ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(fx-24, by-32, 48, 6);
       ctx.fillStyle = '#ff9a5c'; ctx.fillRect(fx-24, by-32, 48*Math.max(0, arm.hp/arm.maxhp), 6); };
@@ -2061,7 +2138,7 @@ function drawScreenHud(){
     var b = G.boss;
     hudBox(80, 62, 380, 42);
     ctx.fillStyle = '#fff'; ctx.font = 'bold 11px sans-serif';
-    ctx.fillText('鉄の巨人', 88, 77);
+    ctx.fillText(b.name, 88, 77);
     ctx.font = '10px sans-serif'; ctx.textAlign = 'right';
     ctx.fillText(Math.max(0, Math.ceil(b.hp)) + '/' + b.maxhp, 452, 77);
     ctx.textAlign = 'left';
@@ -2078,9 +2155,13 @@ function drawScreenHud(){
 /* ---------- HUD ---------- */
 function updateHud(){
   if(!G) return;
+  document.getElementById('btnFin1').style.display = G.joined.sero ? '' : 'none';
+  document.getElementById('btnFin2').style.display = G.joined.gyutan ? '' : 'none';
+  document.getElementById('btnStance1').style.display = G.joined.sero ? '' : 'none';
+  document.getElementById('btnStance2').style.display = G.joined.gyutan ? '' : 'none';
   ['btnFin0','btnFin1','btnFin2'].forEach(function(id, ix){
     var fb = document.getElementById(id);
-    var mem = party()[ix];
+    var mem = [G.player, G.sero, G.gyutan][ix];
     var full = (mem.gauge || 0) >= 100;
     fb.disabled = !full || mem.down;
     fb.className = 'fin' + (full && !mem.down ? ' full' : '');
@@ -2112,7 +2193,7 @@ requestAnimationFrame(loop);
 /* テスト用ハンドル */
 var TEX_STATS = {rock:0, earth:0, steps:0};
 window.__BR = { get G(){ return G; }, freshGame:freshGame, step:step, enterBoss:enterBoss,
-  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB };
+  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS };
 </script>
 </body>
 </html>
