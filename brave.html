@@ -8,7 +8,7 @@
 <style>
 :root{--ink:#2b2135;--paper:#fdf8ee;--accent:#7a4fd0;--gold:#c9962e}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0;background:#171021;color:var(--ink);font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif}
+html,body{margin:0;padding:0;overflow-x:hidden;background:#171021;color:var(--ink);font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif}
 .wrap{max-width:560px;margin:0 auto;padding:10px 10px 26px}
 h1{font-size:19px;color:#f3e9ff;text-align:center;margin:8px 0 2px;letter-spacing:.06em}
 .sub{color:#cbb8ec;text-align:center;font-size:12px;margin:0 0 10px}
@@ -21,7 +21,7 @@ h1{font-size:19px;color:#f3e9ff;text-align:center;margin:8px 0 2px;letter-spacin
 #titleOv .tBox p:last-child{margin-bottom:0}
 #titleOv .tHead{font-weight:800;color:#ffd94d}
 #titleOv .tParty{font-size:13px;color:#fff;font-weight:700}
-#btnStart{flex:0 0 auto;min-width:190px;font-size:16px;padding:12px 18px;background:#ffd94d;box-shadow:0 3px 0 #d8ae4e;color:#3a2a00}
+#btnStart{flex:0 0 auto;min-width:0;font-size:16px;padding:12px 18px;background:#ffd94d;box-shadow:0 3px 0 #d8ae4e;color:#3a2a00}
 #btnOp{flex:0 0 auto;background:#4a3a6e;color:#e6d4ff;box-shadow:0 2px 0 #2c2145;font-size:13px}
 #opOv{position:absolute;inset:8px;background:rgba(10,6,20,.94);border-radius:10px;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:18px 16px;text-align:center;z-index:6}
 #opOv .opTitle{font-size:18px;font-weight:800;color:#ffd94d}
@@ -38,7 +38,7 @@ canvas{display:block;width:100%;height:auto;border-radius:10px;background:#3d6b3
 .mp i{background:linear-gradient(90deg,#4f7fd0,#7ab3e8)}
 .down{opacity:.45}
 .row{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
-button{font-family:inherit;border:none;border-radius:10px;padding:10px 8px;font-size:13px;font-weight:700;background:var(--paper);color:var(--ink);box-shadow:0 2px 0 #cbbfa5;cursor:pointer;flex:1;min-width:100px}
+button{font-family:inherit;border:none;border-radius:10px;padding:10px 8px;font-size:13px;font-weight:700;background:var(--paper);color:var(--ink);box-shadow:0 2px 0 #cbbfa5;cursor:pointer;flex:1;min-width:0}
 button:active{transform:translateY(2px);box-shadow:none}
 button:disabled{opacity:.45;cursor:default}
 button.skill{background:#efe6ff;box-shadow:0 2px 0 #b49ae0}
@@ -51,7 +51,7 @@ button.fin{background:#e6d4ff;box-shadow:0 2px 0 #9a7ac9}
 button.fin.full{background:#c9a7ff;animation:pulse 0.8s infinite alternate}
 button.fin:disabled{opacity:0.45}
 @keyframes pulse{from{filter:brightness(1)}to{filter:brightness(1.18)}}
-button.stance{flex:0 1 auto;min-width:86px;font-size:11px;padding:8px 6px}
+button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
 .msg{background:var(--paper);border-radius:10px;padding:9px 11px;margin-top:8px;font-size:13px;line-height:1.7;min-height:44px;white-space:pre-wrap}
 .note{color:#cbb8ec;font-size:11px;line-height:1.7;margin-top:10px}
 .bossbar{display:none;background:var(--paper);border-radius:10px;padding:6px 8px;margin-top:8px;font-size:11px}
@@ -141,7 +141,7 @@ function drawTileCell(im, tx, ty, salt){
 /* 森の床セルかどうか（従来の drawField 判定と同一） */
 function forestCellAt(tx, ty){
   var edgeBand = tx < 2 || ty < 2 || tx >= WORLD_W/TILE-2 || ty >= WORLD_H/TILE-2;
-  var ff = FF_CELLS[tx+','+ty] || (edgeBand && tileHash(tx, ty+999) % 2 === 0);
+  var ff = curFF()[tx+','+ty] || (edgeBand && tileHash(tx, ty+999) % 2 === 0);
   return !!ff && Math.abs(tx*TILE + TILE/2 - WORLD_W/2) > 76;
 }
 /* セル中心の有機的なブロブ形でクリップする（ふちのギザギザ用、決定的） */
@@ -297,6 +297,28 @@ function monTemper(species, variant){
   if(species === 'ghost' || species === 'slime') return 'guard';
   return 'balance';
 }
+var GATE2 = {x: WORLD_W/2, y: 66, r: 52};
+var GATE2_BACK = {x: WORLD_W/2, y: WORLD_H - 70, r: 52};
+var GYUTAN2_SPOT = {x: 1150, y: 620};
+var AREA_NAMES = {1:'北の森', 2:'門の向こうの荒野'};
+function northGate(){ return (G && G.area === 2) ? GATE2 : GATE; }
+function goArea(n){
+  if(G.mode === 'field' && G.areaMobs) G.areaMobs[G.area] = G.mobs;
+  G.areaMobs = G.areaMobs || {};
+  G.area = n;
+  if(!G.areaMobs[n]){ G.mobs = []; G.areaMobs[n] = G.mobs; if(n === 2) spawnStage3Mobs(); }
+  else G.mobs = G.areaMobs[n];
+  G.circle = null; G.steer = null; G.playerMove = null; G.travelCd = 1.0; G.areaBannerT = 2.4;
+  var P = party();
+  var ex = WORLD_W/2, ey = n === 2 ? WORLD_H - 140 : 210;
+  P[0].x = ex; P[0].y = ey; P[0].tx = ex; P[0].ty = ey;
+  if(P[1]){ P[1].x = ex - 62; P[1].y = ey + 34; P[1].tx = P[1].x; P[1].ty = P[1].y; }
+  if(P[2]){ P[2].x = ex + 62; P[2].y = ey + 34; P[2].tx = P[2].x; P[2].ty = P[2].y; }
+  if(P[3]){ P[3].x = ex; P[3].y = ey + 68; P[3].tx = P[3].x; P[3].ty = P[3].y; }
+  if(n === 2 && !G.joined.gyutan){ G.gyutan.x = GYUTAN2_SPOT.x; G.gyutan.y = GYUTAN2_SPOT.y; G.gyutan.tx = G.gyutan.x; G.gyutan.ty = G.gyutan.y; }
+  sfx('gate');
+  setMsg(AREA_NAMES[n] + 'に出た');
+}
 function loadGraduate(){
   try{
     var rec = JSON.parse(localStorage.getItem('maouTchiV1') || 'null');
@@ -353,6 +375,7 @@ function freshGame(){
   G.sero.stance = 1; G.gyutan.stance = 1;
   G.ctrl = G.player;
   G.healCd = 0; G.hutHintT = -9; G.monsterJoined = false; G.monster = null;
+  G.area = 1; G.areaMobs = {}; G.travelCd = 0; G.areaBannerT = 0;
   var grad = loadGraduate();
   if(grad){
     var mb = MON_SPECIES[grad.species];
@@ -361,6 +384,7 @@ function freshGame(){
     G.monster.temper = grad.temper; G.monster.rare = grad.rare; G.monster.variant = grad.variant;
   }
   spawnFieldMobs();
+  G.areaMobs[1] = G.mobs;
   setMsg('魔王らてらる「よく来たな、ゲスト\n北の森に巨人が出た\nまずは森で待つ星狼と合流してほしい」');
 }
 function party(){
@@ -455,6 +479,30 @@ var PROPS = [];
     PROPS.push({kind:kinds[i%3], x:x, y:y, s:0.85+rnd()*0.4});
   }
 })();
+/* 第2フィールド（門の向こうの荒野）の木・小物・森床 */
+var TREES2 = [];
+(function(){ var seed=19; function rnd(){ seed=(seed*16807)%2147483647; return seed/2147483647; }
+  for(var i=0;i<44;i++){ var x=60+rnd()*(WORLD_W-120), y=120+rnd()*(WORLD_H-260);
+    if(Math.abs(x-WORLD_W/2)<110 && y>180) continue;
+    if(Math.hypot(x-840,y-66)<130 || Math.hypot(x-840,y-1250)<130) continue;
+    if(Math.hypot(x-1150,y-620)<120) continue;
+    TREES2.push({x:x,y:y,r:20+rnd()*10}); }
+})();
+var FF_CELLS2 = {};
+(function(){ var cnt = {};
+  for(var i=0;i<TREES2.length;i++){ var t = TREES2[i];
+    var cx = Math.floor(t.x/TILE), cy = Math.floor(t.y/TILE);
+    for(var dy=-1; dy<=1; dy++) for(var dx=-1; dx<=1; dx++){
+      var k = (cx+dx)+','+(cy+dy); cnt[k] = (cnt[k]||0)+1; } }
+  for(var kk in cnt) if(cnt[kk] >= 3) FF_CELLS2[kk] = 1;
+})();
+var PROPS2 = [];
+(function(){ var seed=97; function rnd(){ seed=(seed*16807)%2147483647; return seed/2147483647; }
+  var kinds = ['rock','rock','stump','mushroom'];
+  for(var i=0;i<20;i++){ var x = 70+rnd()*(WORLD_W-140), y = 150+rnd()*(WORLD_H-300);
+    if(Math.abs(x-WORLD_W/2)<100 && y>180) continue;
+    PROPS2.push({kind:kinds[i%4], x:x, y:y, s:0.85+rnd()*0.4}); }
+})();
 /* ---------- 地形（高さマップ）：台地・段差・石段 ---------- */
 var TCELL = 40, TCOLS = 42, TROWS = 33;
 var HMAP = [], RAMPS = {};
@@ -473,20 +521,41 @@ var HMAP = [], RAMPS = {};
   terrace(11,25,18,28, 14,15);   /* T3 南の段差 */
 })();
 function liftPx(h){ return h <= 0 ? 0 : h <= 1 ? h*26 : 26 + (h-1)*38; }
+var HMAP2 = [], RAMPS2 = {};
+(function buildTerrain2(){
+  var x, y;
+  for(var i=0;i<TCOLS*TROWS;i++) HMAP2.push(0);
+  function set(cx, cy, v){ HMAP2[cy*TCOLS+cx] = v; }
+  for(y=0;y<=4;y++) for(x=0;x<TCOLS;x++) set(x, y, 2);            /* 北の台地（門の裏） */
+  for(x=19;x<=22;x++){ set(x,4,0); set(x,5,0); RAMPS2[x+',4'] = [1,2]; RAMPS2[x+',5'] = [0,1]; }  /* 道路の石段 */
+  function terrace(cx0, cy0, cx1, cy1, rx0, rx1){
+    for(y=cy0;y<=cy1;y++) for(x=cx0;x<=cx1;x++) set(x,y,1);
+    for(x=rx0;x<=rx1;x++){ set(x, cy1, 0); RAMPS2[x+','+cy1] = [0,1]; }
+  }
+  terrace(2,10,14,16, 8,9);       /* 西の高原 */
+  terrace(27,22,38,27, 32,33);    /* 東南の段丘 */
+  for(y=11;y<=13;y++) for(x=30;x<=36;x++) set(x,y,2);   /* 中央東の岩台 */
+  for(x=33;x<=34;x++){ set(x,13,0); RAMPS2[x+',13'] = [1,2]; set(x,14,0); RAMPS2[x+',14'] = [0,1]; }  /* 岩台への石段 */
+})();
+function curH(){ return (G && G.area === 2) ? HMAP2 : HMAP; }
+function curR(){ return (G && G.area === 2) ? RAMPS2 : RAMPS; }
+function curTrees(){ return (G && G.area === 2) ? TREES2 : TREES; }
+function curProps(){ return (G && G.area === 2) ? PROPS2 : PROPS; }
+function curFF(){ return (G && G.area === 2) ? FF_CELLS2 : FF_CELLS; }
 function cellAt(x, y){ var cx = Math.floor(x/TCELL), cy = Math.floor(y/TCELL);
   if(cx<0)cx=0; if(cy<0)cy=0; if(cx>=TCOLS)cx=TCOLS-1; if(cy>=TROWS)cy=TROWS-1; return [cx, cy]; }
-function hF(x, y){ var c = cellAt(x, y), r = RAMPS[c[0]+','+c[1]];
+function hF(x, y){ var c = cellAt(x, y), r = curR()[c[0]+','+c[1]];
   if(r){ var f = (y - c[1]*TCELL)/TCELL; if(f<0)f=0; if(f>1)f=1; return r[0] + (r[1]-r[0])*(1-f); }
-  return HMAP[c[1]*TCOLS+c[0]]; }
-function cellSouthH(cx, cy){ var r = RAMPS[cx+','+cy]; return r ? r[0] : HMAP[cy*TCOLS+cx]; }
-function cellNorthH(cx, cy){ var r = RAMPS[cx+','+cy]; return r ? r[1] : HMAP[cy*TCOLS+cx]; }
+  return curH()[c[1]*TCOLS+c[0]]; }
+function cellSouthH(cx, cy){ var r = curR()[cx+','+cy]; return r ? r[0] : curH()[cy*TCOLS+cx]; }
+function cellNorthH(cx, cy){ var r = curR()[cx+','+cy]; return r ? r[1] : curH()[cy*TCOLS+cx]; }
 function terrainOn(){ return !!(G && G.mode === 'field' && imgOk(IMG.map)); }
 function liftAt(x, y){ return terrainOn() ? liftPx(hF(x, y)) : 0; }
 function heightOK(x0, y0, x1, y1){
   var dh = hF(x1, y1) - hF(x0, y0);
   if(dh <= 0.001) return true;
   var c0 = cellAt(x0, y0), c1 = cellAt(x1, y1);
-  if(RAMPS[c0[0]+','+c0[1]] || RAMPS[c1[0]+','+c1[1]]) return dh <= 0.6;
+  if(curR()[c0[0]+','+c0[1]] || curR()[c1[0]+','+c1[1]]) return dh <= 0.6;
   return false;
 }
 function drawTerrainTops(){
@@ -495,9 +564,9 @@ function drawTerrainTops(){
   for(var cy=cy0; cy<=cy1; cy++){
     var cx = 0;
     while(cx < TCOLS){
-      if(RAMPS[cx+','+cy]){ cx++; continue; }
-      var L = HMAP[cy*TCOLS+cx], cx0 = cx;
-      while(cx < TCOLS && !RAMPS[cx+','+cy] && HMAP[cy*TCOLS+cx] === L) cx++;
+      if(curR()[cx+','+cy]){ cx++; continue; }
+      var L = curH()[cy*TCOLS+cx], cx0 = cx;
+      while(cx < TCOLS && !curR()[cx+','+cy] && curH()[cy*TCOLS+cx] === L) cx++;
       var sx = cx0*TCELL, sw = (cx-cx0)*TCELL, sy = cy*TCELL, dy = sy - liftPx(L)/QV;
       if(L === 2){
         for(var gx=cx0; gx<cx; gx++){
@@ -529,7 +598,7 @@ function drawFaceRun(x0w, x1w, yB, topH, botH){
   ctx.fillStyle = grd; ctx.fillRect(sx0, yBot-10, sx1-sx0, 10);
 }
 function drawRampCell(cx, cy){
-  if(!RAMPS[cx+','+cy]) return;
+  if(!curR()[cx+','+cy]) return;
   for(var s=0;s<4;s++){
     var hC = hF(cx*TCELL+20, cy*TCELL + s*10 + 5);
     var sx0 = vx(cx*TCELL, cy*TCELL + s*10), sy0 = vy(cx*TCELL, cy*TCELL + s*10);
@@ -552,7 +621,7 @@ function buildTerrainDraws(draws){
       (function(x0w, x1w, yBw, tH, bH){ draws.push({y:yBw, f:function(){ drawFaceRun(x0w, x1w, yBw, tH, bH); }}); })(cx0*TCELL, cx*TCELL, yB, topH, botH);
     }
   }
-  for(var key in RAMPS){
+  for(var key in curR()){
     var pp = key.split(','), rcx = +pp[0], rcy = +pp[1];
     if(rcy*TCELL < cam.y-140 || rcy*TCELL > cam.y+VH+80) continue;
     (function(ax, ay){ draws.push({y:(ay+1)*TCELL, f:function(){ drawRampCell(ax, ay); }}); })(rcx, rcy);
@@ -566,7 +635,8 @@ function collide(x, y, r, px, py){
   }
 
   if(x<r) x=r; if(y<r) y=r; if(x>WORLD_W-r) x=WORLD_W-r; if(y>WORLD_H-r) y=WORLD_H-r;
-  for(var i=0;i<TREES.length;i++){ var t=TREES[i];
+  var TRS = curTrees();
+  for(var i=0;i<TRS.length;i++){ var t=TRS[i];
     var d=Math.hypot(x-t.x,y-t.y), min=r+t.r*0.55;
     if(d<min && d>0.01){ x=t.x+(x-t.x)/d*min; y=t.y+(y-t.y)/d*min; }
   }
@@ -1201,16 +1271,24 @@ function stepField(dt){
   stepPlayerField(dt);
   party().forEach(function(m){ if(m !== G.ctrl) stepCompanion(m, dt, ANCHORS[m.kind]); });
   stepMobs(dt);
-  if(G.monster && !G.monsterJoined && dist(G.ctrl, G.monster) < 64) joinMonster();
-  else if(!G.monster && G.t - G.hutHintT > 6 && dist(G.ctrl, MON_SPOT) < 76){ G.hutHintT = G.t; setMsg('魔王城の小屋\n魔王っちで卒業させた子が、ここで仲間になる'); }
-  if(!G.joined.sero && dist(G.ctrl, G.sero) < 64) joinMember('sero');
-  else if(G.stage >= 3 && !G.joined.gyutan && dist(G.ctrl, G.gyutan) < 64) joinMember('gyutan');
-  if(!G.over && dist(G.ctrl, GATE) < 48){
-    if(!G.joined.sero){
-      if(G.t - (G.gateHintT || -9) > 5){ G.gateHintT = G.t; setMsg('門の先は巨人の領域　まず星狼と合流しよう'); addFloat(GATE.x, GATE.y - 30, 'まず星狼と合流しよう', '#ffd94d'); }
-    } else if(G.stage >= 3 && !G.joined.gyutan){
-      if(G.t - (G.gateHintT || -9) > 5){ G.gateHintT = G.t; setMsg('ぎゅーたんと合流してから門へ進もう'); addFloat(GATE.x, GATE.y - 30, 'ぎゅーたんと合流してから門へ進もう', '#ffd94d'); }
-    } else enterBoss(G.stage >= 3 ? 'iron' : 'stone');
+  if(G.area === 1 && G.monster && !G.monsterJoined && dist(G.ctrl, G.monster) < 64) joinMonster();
+  else if(G.area === 1 && !G.monster && G.t - G.hutHintT > 6 && dist(G.ctrl, MON_SPOT) < 76){ G.hutHintT = G.t; setMsg('魔王城の小屋\n魔王っちで卒業させた子が、ここで仲間になる'); }
+  if(G.area === 1 && !G.joined.sero && dist(G.ctrl, G.sero) < 64) joinMember('sero');
+  else if(G.area === 2 && !G.joined.gyutan && dist(G.ctrl, G.gyutan) < 64) joinMember('gyutan');
+  if(G.travelCd > 0) G.travelCd -= dt;
+  if(!G.over && G.travelCd <= 0){
+    if(G.area === 1 && dist(G.ctrl, GATE) < 48){
+      if(!G.joined.sero){
+        if(G.t - (G.gateHintT || -9) > 5){ G.gateHintT = G.t; setMsg('門の先は巨人の領域　まず星狼と合流しよう'); addFloat(GATE.x, GATE.y - 30, 'まず星狼と合流しよう', '#ffd94d'); }
+      } else if(G.stage >= 3) goArea(2);
+      else enterBoss('stone');
+    } else if(G.area === 2 && dist(G.ctrl, GATE2) < 48){
+      if(!G.joined.gyutan){
+        if(G.t - (G.gateHintT || -9) > 5){ G.gateHintT = G.t; setMsg('ぎゅーたんと合流してから門へ進もう'); addFloat(GATE2.x, GATE2.y - 30, 'ぎゅーたんと合流してから進もう', '#ffd94d'); }
+      } else enterBoss('iron');
+    } else if(G.area === 2 && dist(G.ctrl, GATE2_BACK) < 48){
+      goArea(1);
+    }
   }
   if(G.camLock) return;
   var VH = H/QV;
@@ -1309,7 +1387,7 @@ function breakArm(id, from){
   if(G.focusTarget === id) G.focusTarget = 'body';
 }
 function spawnStage3Mobs(){
-  var spots = [['cerberus',700,700],['ghost',1000,760],['slime',480,480],['cerberus',1080,300],['ghost',760,180],['slime',1240,860]];
+  var spots = [['cerberus',700,700],['ghost',1000,760],['slime',480,480],['cerberus',1080,300],['ghost',700,180],['slime',1240,860]];
   for(var i=0;i<spots.length;i++) spawnMob(spots[i][0], spots[i][1], spots[i][2]);
 }
 function bossDie(){
@@ -1318,18 +1396,13 @@ function bossDie(){
   var gBoss = addLate(b.def.reward); G.coins += gBoss;
   if(b.kind === 'stone'){
     bgmSet('field');
-    G.stage = 3; G.mode = 'field'; G.boss = null; G.focusTarget = null; G.circle = null;
+    G.stage = 3; G.boss = null; G.focusTarget = null; G.circle = null;
     G.steer = null; G.playerMove = null;
-    var P = party();
-    P[0].x = GATE.x; P[0].y = 210; P[0].tx = P[0].x; P[0].ty = P[0].y;
-    if(P[1]){ P[1].x = GATE.x - 62; P[1].y = 244; P[1].tx = P[1].x; P[1].ty = P[1].y; }
-    if(P[2]){ P[2].x = GATE.x + 62; P[2].y = 244; P[2].tx = P[2].x; P[2].ty = P[2].y; }
-    if(P[3]){ P[3].x = GATE.x; P[3].y = 282; P[3].tx = P[3].x; P[3].ty = P[3].y; }
-    G.gyutan.x = GYUTAN_SPOT.x; G.gyutan.y = GYUTAN_SPOT.y; G.gyutan.tx = G.gyutan.x; G.gyutan.ty = G.gyutan.y;
-    P.forEach(function(m){ m.hp = m.maxhp; m.down = false; });
+    party().forEach(function(m){ m.hp = m.maxhp; m.down = false; });
     G.potions = 3;
-    spawnStage3Mobs();
-    setMsg('石の巨人を倒した\n門のそばでぎゅーたんが待っている　合流して鉄の巨人に挑もう');
+    goArea(2);
+    G.mode = 'field';
+    setMsg('石の巨人を倒した\n門の向こうの荒野に出た　この先でぎゅーたんが待っている');
     return;
   }
   G.clear = true; bgmSet(null); sfx('clear');
@@ -1659,6 +1732,7 @@ function step(dt){
   if(G.mode === 'field') stepField(dt);
   else { stepPlayerBoss(dt); party().forEach(function(m){ if(m !== G.ctrl) stepCompanion(m, dt, ANCHORS[m.kind]); }); stepBossEntity(dt); }
   if(G.healCd > 0) G.healCd -= dt;
+  if(G.areaBannerT > 0) G.areaBannerT -= dt;
   seroHealTick();
 }
 function seroHealTick(){
@@ -2100,9 +2174,9 @@ function drawIsoGround(){
   for(cy=0; cy<TROWS; cy++){
     cx = 0;
     while(cx < TCOLS){
-      if(RAMPS[cx+','+cy]){ cx++; continue; }
-      var L = HMAP[cy*TCOLS+cx], cx0 = cx;
-      while(cx < TCOLS && !RAMPS[cx+','+cy] && HMAP[cy*TCOLS+cx] === L) cx++;
+      if(curR()[cx+','+cy]){ cx++; continue; }
+      var L = curH()[cy*TCOLS+cx], cx0 = cx;
+      while(cx < TCOLS && !curR()[cx+','+cy] && curH()[cy*TCOLS+cx] === L) cx++;
       var sx = cx0*TCELL, sw = (cx-cx0)*TCELL, sy = cy*TCELL;
       if(!isoRectVisible(sx, sy, sw, TCELL, liftPx(L))) continue;
       if(L === 2){
@@ -2215,9 +2289,14 @@ function drawField(){
   ctx.fillStyle = isoOn() ? '#1e3a1c' : '#2c5426'; ctx.fillRect(0, 0, W, H);
   if(isoOn()){
     drawIsoGround();
-    if(dist(G.ctrl, GATE) < 130 && Math.floor(G.t*2)%2===0){
+    var NGi = northGate();
+    if(dist(G.ctrl, NGi) < 130 && Math.floor(G.t*2)%2===0){
       ctx.strokeStyle = 'rgba(255,217,77,0.8)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.ellipse(vx(GATE.x, GATE.y), vy(GATE.x, GATE.y), GATE.r+8, (GATE.r+8)*0.5, 0, 0, Math.PI*2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(vx(NGi.x, NGi.y), vy(NGi.x, NGi.y), NGi.r+8, (NGi.r+8)*0.5, 0, 0, Math.PI*2); ctx.stroke();
+    }
+    if(G.area === 2 && dist(G.ctrl, GATE2_BACK) < 130 && Math.floor(G.t*2)%2===0){
+      ctx.strokeStyle = 'rgba(150,200,255,0.8)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(vx(GATE2_BACK.x, GATE2_BACK.y), vy(GATE2_BACK.x, GATE2_BACK.y), GATE2_BACK.r+8, (GATE2_BACK.r+8)*0.5, 0, 0, Math.PI*2); ctx.stroke();
     }
     drawCircleZoneIso();
   } else {
@@ -2288,29 +2367,37 @@ function drawField(){
   }
   ctx.fillStyle = '#7d9ec4'; ctx.beginPath(); ctx.ellipse(240, 380, 90, 52, 0, 0, Math.PI*2); ctx.fill();
   }
-  if(dist(G.ctrl, GATE) < 130 && Math.floor(G.t*2)%2===0){
+  var NGf = northGate();
+  if(dist(G.ctrl, NGf) < 130 && Math.floor(G.t*2)%2===0){
     ctx.strokeStyle = 'rgba(255,217,77,0.8)'; ctx.lineWidth = 2/QV;
-    ctx.beginPath(); ctx.arc(GATE.x, GATE.y - liftAt(GATE.x, GATE.y)/QV, GATE.r+8, 0, Math.PI*2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(NGf.x, NGf.y - liftAt(NGf.x, NGf.y)/QV, NGf.r+8, 0, Math.PI*2); ctx.stroke();
+  }
+  if(G.area === 2 && dist(G.ctrl, GATE2_BACK) < 130 && Math.floor(G.t*2)%2===0){
+    ctx.strokeStyle = 'rgba(150,200,255,0.8)'; ctx.lineWidth = 2/QV;
+    ctx.beginPath(); ctx.arc(GATE2_BACK.x, GATE2_BACK.y - liftAt(GATE2_BACK.x, GATE2_BACK.y)/QV, GATE2_BACK.r+8, 0, Math.PI*2); ctx.stroke();
   }
   drawCircleZoneGround();
   ctx.restore();
+  if(G.area === 2){ ctx.fillStyle = 'rgba(198,126,54,0.18)'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = 'rgba(64,38,92,0.10)'; ctx.fillRect(0, 0, W, H); }
   }
   var draws = [];
-  for(var i=0;i<TREES.length;i++){ var t = TREES[i];
+  var TRS = curTrees();
+  for(var i=0;i<TRS.length;i++){ var t = TRS[i];
     if(!isoOn() && (t.x < cam.x-60 || t.x > cam.x+W+60 || t.y < cam.y-80 || t.y > cam.y+VH+60)) continue;
     (function(tt){ draws.push({y:skey(tt.x, tt.y), f:function(){ drawTree(tt); }}); })(t);
   }
-  for(var pi=0; pi<PROPS.length; pi++){ var pr = PROPS[pi];
+  var PRS = curProps();
+  for(var pi=0; pi<PRS.length; pi++){ var pr = PRS[pi];
     if(!isoOn() && (pr.x < cam.x-60 || pr.x > cam.x+W+60 || pr.y < cam.y-60 || pr.y > cam.y+VH+60)) continue;
     (function(pp){ draws.push({y:skey(pp.x, pp.y), f:function(){ drawProp(pp); }}); })(pr);
   }
   draws.push({y:skey(GATE.x, GATE.y), f:drawGate});
   G.mobs.forEach(function(mo){ draws.push({y:skey(mo.x, mo.y), f:function(){ drawMob(mo); }}); });
   party().forEach(function(mb){ draws.push({y:skey(mb.x, mb.y), f:function(){ drawChibi(mb); }}); });
-  draws.push({y:skey(MON_SPOT.x - 92, MON_SPOT.y - 6), f:function(){ drawHut(); }});
-  if(G.monster && !G.monsterJoined) draws.push({y:skey(G.monster.x, G.monster.y), f:function(){ drawChibi(G.monster); }});
+  if(G.area === 1) draws.push({y:skey(MON_SPOT.x - 92, MON_SPOT.y - 6), f:function(){ drawHut(); }});
+  if(G.area === 1 && G.monster && !G.monsterJoined) draws.push({y:skey(G.monster.x, G.monster.y), f:function(){ drawChibi(G.monster); }});
   if(!G.joined.sero) draws.push({y:skey(G.sero.x, G.sero.y), f:function(){ drawChibi(G.sero); }});
-  if(G.stage >= 3 && !G.joined.gyutan) draws.push({y:skey(G.gyutan.x, G.gyutan.y), f:function(){ drawChibi(G.gyutan); }});
+  if(G.area === 2 && !G.joined.gyutan) draws.push({y:skey(G.gyutan.x, G.gyutan.y), f:function(){ drawChibi(G.gyutan); }});
   buildTerrainDraws(draws);
   if(isoOn()){
     /* 崖・段差の面と石段は、キャラや木より先に描く（壁際で顔が面にめり込む問題の対策：
@@ -2324,9 +2411,9 @@ function drawField(){
   draws.forEach(function(d){ d.f(); });
   drawVignette();
   drawCircleLabel();
-  if(G.monster && !G.monsterJoined) drawJoinMark(G.monster);
-  if(!G.joined.sero) drawJoinMark(G.sero);
-  if(G.stage >= 3 && !G.joined.gyutan) drawJoinMark(G.gyutan);
+  if(G.area === 1 && G.monster && !G.monsterJoined) drawJoinMark(G.monster);
+  if(G.area === 1 && !G.joined.sero) drawJoinMark(G.sero);
+  if(G.area === 2 && !G.joined.gyutan) drawJoinMark(G.gyutan);
   if(G.rewind){
     ctx.strokeStyle = '#ffe98a'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(vx(G.sero.x, G.sero.y), vy(G.sero.x, G.sero.y) - 2, 26, -Math.PI/2, -Math.PI/2 + Math.PI*2*(G.rewind.t/G.rewind.need)); ctx.stroke();
@@ -2531,6 +2618,7 @@ function draw(){
     ctx.fillText(G.over ? '全滅してしまった' : 'クリア', W/2, H/2);
   }
   drawScreenHud();
+  drawAreaBanner();
   if(G.dialog) drawDialog();
 }
 function wrapText(str, maxW){
@@ -2598,6 +2686,15 @@ function hudBox(x, y, w, h){
 function hudBar(x, y, w, h, pct, color){
   rrPath(x, y, w, h, h/2); ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fill();
   if(pct > 0){ rrPath(x, y, Math.max(h, w*pct), h, h/2); ctx.fillStyle = color; ctx.fill(); }
+}
+function drawAreaBanner(){
+  if(!G || !(G.areaBannerT > 0)) return;
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, G.areaBannerT);
+  ctx.fillStyle = 'rgba(16,10,30,0.55)'; ctx.fillRect(0, 296, W, 68);
+  ctx.fillStyle = '#ffd94d'; ctx.font = 'bold 25px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(AREA_NAMES[G.area] || '', W/2, 340);
+  ctx.restore();
 }
 function chipStatus(m){
   if(m.down) return 'ダウン';
@@ -2711,7 +2808,7 @@ requestAnimationFrame(loop);
 /* テスト用ハンドル */
 var TEX_STATS = {rock:0, earth:0, steps:0};
 window.__BR = { get G(){ return G; }, freshGame:freshGame, step:step, enterBoss:enterBoss,
-  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect };
+  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, GYUTAN2_SPOT:GYUTAN2_SPOT, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect };
 </script>
 </body>
 </html>
