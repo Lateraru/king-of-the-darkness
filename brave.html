@@ -1770,19 +1770,64 @@ document.getElementById('btnRetry').addEventListener('click', function(){
    動画が公開されたら OP_YOUTUBE_ID に動画IDを入れるだけで有効になる
    初回だけ自動表示し、2回目以降はタイトル画面の「オープニングを見る」から再生できる */
 var OP_YOUTUBE_ID = '';
+var OP_START_SEC = 0;   /* 流し始める秒（0なら最初から） */
+var OP_END_SEC = 0;     /* 流し終える秒（0なら最後まで）。終わると自動でゲームに戻る */
 var OP_SEEN_KEY = 'braveOpSeenV1';
 var opReplay = false;
 function opSeen(){ try { return !!localStorage.getItem(OP_SEEN_KEY); } catch(e) { return false; } }
 function opMarkSeen(){ try { localStorage.setItem(OP_SEEN_KEY, '1'); } catch(e) {} }
+/* YouTubeプレイヤー（区間再生対応）。イベント動画も同じ仕組みで流せる */
+var ytApiReady = false, ytPlayer = null, ytPending = null, ytFallbackTimer = null, ytScriptInserted = false;
+function ytLoadApi(){
+  if(window.YT && YT.Player){ ytApiReady = true; return true; }
+  if(ytScriptInserted) return true;
+  try {
+    if(!document.head || !document.head.appendChild) return false;
+    var tag = document.createElement('script');
+    tag.id = 'ytApiScript'; tag.src = 'https://www.youtube.com/iframe_api';
+    document.head.appendChild(tag);
+    ytScriptInserted = true;
+    return true;
+  } catch(e){ return false; }
+}
+window.onYouTubeIframeAPIReady = function(){
+  ytApiReady = true;
+  if(ytPending){ var p = ytPending; ytPending = null; ytCreate(p.id, p.start, p.end); }
+};
+function ytCreate(id, start, end){
+  if(ytFallbackTimer){ clearTimeout(ytFallbackTimer); ytFallbackTimer = null; }
+  try {
+    ytPlayer = new YT.Player('opFrame', {
+      videoId: id,
+      playerVars: { rel: 0, playsinline: 1, start: start || undefined, end: end || undefined },
+      events: {
+        onReady: function(e){ try { e.target.playVideo(); } catch(err){} },
+        onStateChange: function(e){ if(e.data === YT.PlayerState.ENDED) closeOp(); }
+      }
+    });
+  } catch(err){ ytFallback(id, start, end); }
+}
+function ytFallback(id, start, end){
+  var q = '?rel=0' + (start ? '&start=' + start : '') + (end ? '&end=' + end : '');
+  document.getElementById('opFrame').innerHTML =
+    '<iframe src="https://www.youtube.com/embed/' + id + q + '" title="オープニング" allow="accelerometer; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
+}
 function openOp(replay){
   opReplay = !!replay;
-  document.getElementById('opFrame').innerHTML =
-    '<iframe src="https://www.youtube.com/embed/' + OP_YOUTUBE_ID + '?rel=0" title="オープニング" allow="accelerometer; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
   document.getElementById('btnOpGo').textContent = opReplay ? 'とじる' : '冒険に出る';
   document.getElementById('btnOpSkip').style.display = opReplay ? 'none' : '';
   document.getElementById('opOv').style.display = 'flex';
+  if(ytApiReady){ ytCreate(OP_YOUTUBE_ID, OP_START_SEC, OP_END_SEC); return; }
+  if(!ytLoadApi()){ ytFallback(OP_YOUTUBE_ID, OP_START_SEC, OP_END_SEC); return; }
+  ytPending = { id: OP_YOUTUBE_ID, start: OP_START_SEC, end: OP_END_SEC };
+  ytFallbackTimer = setTimeout(function(){
+    if(ytPending){ ytPending = null; ytFallback(OP_YOUTUBE_ID, OP_START_SEC, OP_END_SEC); }
+  }, 3000);
 }
 function closeOp(){
+  if(ytFallbackTimer){ clearTimeout(ytFallbackTimer); ytFallbackTimer = null; }
+  ytPending = null;
+  if(ytPlayer){ try { ytPlayer.destroy(); } catch(e){} ytPlayer = null; }
   document.getElementById('opOv').style.display = 'none';
   document.getElementById('opFrame').innerHTML = '';
   opMarkSeen();
