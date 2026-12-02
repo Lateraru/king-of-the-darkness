@@ -7,7 +7,7 @@
 <meta name="description" content="ファンサイトの新作ゲーム試作版　フィールドでザコと戦い、奥のボス「鉄の巨人」に挑む、仲間と共に戦うアクションRPG">
 <style>
 :root{--ink:#2b2135;--paper:#fdf8ee;--accent:#7a4fd0;--gold:#c9962e}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;overflow-x:hidden;background:#171021;color:var(--ink);font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif}
 .wrap{max-width:560px;width:100%;margin:0 auto;padding:10px 10px 26px}
 .wrap *{box-sizing:border-box}
@@ -2831,22 +2831,6 @@ requestAnimationFrame(loop);
 var TEX_STATS = {rock:0, earth:0, steps:0};
 window.__BR = { get G(){ return G; }, IMG:IMG, freshGame:freshGame, step:step, enterBoss:enterBoss,
   hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect };
-</script>
-<script>
-(function(){ try{
-  var w = document.querySelector('.wrap');
-  if(!w || !window.visualViewport) return;
-  var fit = function(){
-    var vw = window.visualViewport.width;
-    if(vw && vw < window.innerWidth - 4) w.style.width = Math.floor(vw) + 'px';
-    else w.style.width = '';
-  };
-  window.visualViewport.addEventListener('resize', fit);
-  window.addEventListener('resize', fit);
-  document.addEventListener('gesturestart', function(e){ e.preventDefault(); });
-  document.addEventListener('touchend', function(){ setTimeout(fit, 350); }, {passive:true});
-  fit();
-}catch(e){} })();
 </script>
 </body>
 </html>
