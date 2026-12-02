@@ -88,16 +88,9 @@ button.stance{flex:0 1 auto;min-width:86px;font-size:11px;padding:8px 6px}
   </div>
 </div>
 </div>
-<div class="hud">
-  <div class="party" id="p0"></div>
-  <div class="party" id="p1"></div>
-  <div class="party" id="p2"></div>
-</div>
-<div class="bossbar" id="bossbar"></div>
 <div class="row">
   <button class="skill" id="btnSlash">魔剣連斬</button>
   <button class="skill" id="btnPotion">やくそう ×3</button>
-  <span class="gmeter" id="gaugeMeter">必殺ゲージ 0%</span>
 </div>
 <div class="row">
   <button class="fin" id="btnFin0">主人公：断空落とし</button>
@@ -108,7 +101,6 @@ button.stance{flex:0 1 auto;min-width:86px;font-size:11px;padding:8px 6px}
   <button class="stance" id="btnStance1">星狼：バランス</button>
   <button class="stance" id="btnStance2">ぎゅーたん：バランス</button>
   <button class="stance" id="btnRetry">はじめから</button>
-  <button class="stance" id="btnCamLock">画面固定：切</button>
 </div>
 <div class="msg" id="msg"></div>
 <p class="note">あそび方：画面を押したまま、進みたい方向へ指を滑らせると主人公がその方向へ歩きます　「画面固定」を入れると、画面がスクロールしなくなります　近くの敵とは自動で戦います　星狼さんとぎゅーたんさんは仲間のNPCで、自動で助けてくれます　北の門の先にボス「鉄の巨人」がいます　必殺ゲージが100%たまると、3人の必殺技が使えます</p>
@@ -544,7 +536,6 @@ cv.addEventListener('pointerdown', function(ev){
   var sp = canvasPos(ev);
   if(G && G.started && sp.x >= CAMTAB.x && sp.x <= CAMTAB.x + CAMTAB.w && sp.y >= CAMTAB.y && sp.y <= CAMTAB.y + CAMTAB.h){
     G.camLock = !G.camLock;
-    syncCamLockBtn();
     setMsg(G.camLock ? '画面を固定しました' : '画面固定を解除しました');
     pointer.down = false;
     return;
@@ -1010,18 +1001,6 @@ function bossCompanion(m, dt, off){
 }
 
 /* ---------- プレイヤーの技ボタン ---------- */
-function syncCamLockBtn(){
-  var cl = document.getElementById('btnCamLock');
-  cl.textContent = '画面固定：' + (G && G.camLock ? '入' : '切');
-  cl.style.background = (G && G.camLock) ? '#5b3ea8' : '';
-  cl.style.color = (G && G.camLock) ? '#fff' : '';
-}
-document.getElementById('btnCamLock').addEventListener('click', function(){
-  if(!G) return;
-  G.camLock = !G.camLock;
-  syncCamLockBtn();
-  setMsg(G.camLock ? '画面を固定しました' : '画面固定を解除しました');
-});
 document.getElementById('btnSlash').addEventListener('click', function(){
   if(!G || !G.started || G.over || G.clear || G.player.down || G.slashCd > 0) return;
   var p = G.player;
@@ -1736,7 +1715,14 @@ function drawField(){
   G.mobs.forEach(function(mo){ draws.push({y:skey(mo.x, mo.y), f:function(){ drawMob(mo); }}); });
   party().forEach(function(mb){ draws.push({y:skey(mb.x, mb.y), f:function(){ drawChibi(mb); }}); });
   buildTerrainDraws(draws);
-  buildIsoDraws(draws);
+  if(isoOn()){
+    /* 崖・段差の面と石段は、キャラや木より先に描く（壁際で顔が面にめり込む問題の対策：
+       面は足元より下の画面領域しか占めないため、後から描く側が常に手前で正しい） */
+    var td = [];
+    buildIsoDraws(td);
+    td.sort(function(a, b){ return a.y - b.y; });
+    td.forEach(function(d){ d.f(); });
+  }
   draws.sort(function(a, b){ return a.y - b.y; });
   draws.forEach(function(d){ d.f(); });
   drawVignette();
@@ -1960,52 +1946,35 @@ function drawScreenHud(){
   ctx.fillStyle = '#fff'; ctx.font = 'bold 12.5px sans-serif'; ctx.textAlign = 'center';
   ctx.fillText('画面固定：' + (G.camLock ? '入' : '切'), CAMTAB.x + CAMTAB.w/2, CAMTAB.y + 28);
   ctx.textAlign = 'left';
+  /* 必殺ゲージ（HP表示の下） */
+  var gFull = G.gauge >= 100;
+  ctx.fillStyle = gFull ? '#ffd94d' : 'rgba(230,220,250,0.9)';
+  ctx.font = 'bold 10px sans-serif';
+  ctx.fillText('必殺ゲージ', 6, 66);
+  hudBar(64, 58, 240, 8, Math.max(0, Math.min(1, G.gauge/100)), gFull ? '#ffd94d' : '#b48ce0');
+  ctx.fillText(Math.floor(G.gauge) + '%', 310, 66);
   /* ボスHP（ボス戦のみ、チップの下） */
   if(G.mode === 'boss' && G.boss && !G.boss.dead){
     var b = G.boss;
-    hudBox(80, 56, 380, 42);
+    hudBox(80, 76, 380, 42);
     ctx.fillStyle = '#fff'; ctx.font = 'bold 11px sans-serif';
-    ctx.fillText('鉄の巨人', 88, 71);
+    ctx.fillText('鉄の巨人', 88, 91);
     ctx.font = '10px sans-serif'; ctx.textAlign = 'right';
-    ctx.fillText(Math.max(0, Math.ceil(b.hp)) + '/' + b.maxhp, 452, 71);
+    ctx.fillText(Math.max(0, Math.ceil(b.hp)) + '/' + b.maxhp, 452, 91);
     ctx.textAlign = 'left';
-    hudBar(88, 75, 364, 6, Math.max(0, b.hp/b.maxhp), '#e07a5f');
+    hudBar(88, 95, 364, 6, Math.max(0, b.hp/b.maxhp), '#e07a5f');
     ctx.font = '8.5px sans-serif'; ctx.fillStyle = 'rgba(230,220,250,0.85)';
-    ctx.fillText('右腕', 88, 93);
-    hudBar(112, 86, 130, 5, b.armR.broken ? 0 : Math.max(0, b.armR.hp/b.armR.maxhp), '#a89372');
-    ctx.fillText('左腕', 262, 93);
-    hudBar(286, 86, 130, 5, b.armL.broken ? 0 : Math.max(0, b.armL.hp/b.armL.maxhp), '#a89372');
+    ctx.fillText('右腕', 88, 113);
+    hudBar(112, 106, 130, 5, b.armR.broken ? 0 : Math.max(0, b.armR.hp/b.armR.maxhp), '#a89372');
+    ctx.fillText('左腕', 262, 113);
+    hudBar(286, 106, 130, 5, b.armL.broken ? 0 : Math.max(0, b.armL.hp/b.armL.maxhp), '#a89372');
   }
   ctx.restore();
 }
 
 /* ---------- HUD ---------- */
-var hudEls = [document.getElementById('p0'), document.getElementById('p1'), document.getElementById('p2')];
-var bossbarEl = document.getElementById('bossbar');
-function memberStatus(m){
-  if(m.down) return '倒れている';
-  if(m.kind === 'sero'){
-    var s = G.reading > 0 ? '星読み あと' + Math.ceil(G.reading) + '秒' : '星読み 待機中';
-    return s + '／時戻し ' + (G.rewindCharge > 0 ? 'あり' : '使用済み');
-  }
-  if(m.kind === 'gyutan'){
-    if(G.circle) return '守護陣 展開中';
-    return G.circleCd > 0 ? '守護陣 あと' + Math.ceil(G.circleCd) + '秒' : '守護陣 準備OK';
-  }
-  return 'ザコ討伐 ' + G.kills + '体／ラテ ' + G.late;
-}
 function updateHud(){
   if(!G) return;
-  party().forEach(function(m, i){
-    var el = hudEls[i];
-    var pct = Math.max(0, m.hp/m.maxhp*100);
-    el.className = 'party' + (m.down ? ' down' : '');
-    el.innerHTML = '<span class="nm">' + m.name + '</span> HP ' + Math.ceil(m.hp) + '/' + m.maxhp +
-      '<div class="bar' + (pct < 30 ? ' low' : '') + '"><i style="width:' + pct + '%"></i></div>' +
-      '<div>' + memberStatus(m) + '</div>';
-  });
-  document.getElementById('gaugeMeter').textContent = '必殺ゲージ ' + Math.floor(G.gauge) + '%';
-  syncCamLockBtn();
   var finFull = G.gauge >= 100;
   ['btnFin0','btnFin1','btnFin2'].forEach(function(id, ix){
     var fb = document.getElementById(id);
@@ -2015,14 +1984,6 @@ function updateHud(){
   });
   document.getElementById('btnSlash').disabled = G.slashCd > 0 || G.player.down;
   document.getElementById('btnSlash').textContent = G.slashCd > 0 ? '魔剣連斬（' + Math.ceil(G.slashCd) + '）' : '魔剣連斬';
-  if(G.mode === 'boss' && G.boss){
-    var b = G.boss;
-    bossbarEl.style.display = 'block';
-    bossbarEl.innerHTML = '<span class="nm" style="font-weight:700">鉄の巨人</span> HP ' + Math.max(0, Math.ceil(b.hp)) + '/' + b.maxhp +
-      '<div class="bar"><i style="width:' + Math.max(0, b.hp/b.maxhp*100) + '%"></i></div>' +
-      '右腕<div class="bar arm"><i style="width:' + (b.armR.broken ? 0 : b.armR.hp/b.armR.maxhp*100) + '%"></i></div>' +
-      '左腕<div class="bar arm"><i style="width:' + (b.armL.broken ? 0 : b.armL.hp/b.armL.maxhp*100) + '%"></i></div>';
-  } else bossbarEl.style.display = 'none';
 }
 
 /* ---------- ループ ---------- */
