@@ -291,7 +291,7 @@ function freshGame(){
     potions:3, gauge:0,
     slashCd:0, reading:0, readingCd:0, circle:null, circleCd:0, sweepCd:0,
     rewindCharge:1, rewind:null,
-    boss:null, focusTarget:null,
+    boss:null, focusTarget:null, steer:null,
     msgTimer:0, introStep:0, shake:0
   };
   G.sero.stance = 1; G.gyutan.stance = 1;
@@ -516,17 +516,39 @@ function groundTransform(){
   if(G.mode === 'boss') ctx.transform(1, 0, 0, QV, 0, BOSS_OY);
   else ctx.transform(1, 0, 0, QV, -G.cam.x, -G.cam.y*QV);
 }
+function updateSteer(dx, dy){
+  if(!G) return;
+  var len = Math.hypot(dx, dy);
+  if(len < 14){ G.steer = null; return; }
+  var wx, wy;
+  if(G.mode === 'field' && !isoOn()){ wx = dx; wy = dy/QV; }
+  else {
+    var C = (G.mode === 'boss') ? A_C : ISO_C, S = (G.mode === 'boss') ? A_S : ISO_S;
+    wx = (dx/C + dy/S)/2; wy = (dy/S - dx/C)/2;
+  }
+  var wl = Math.hypot(wx, wy) || 1;
+  G.steer = {x: wx/wl, y: wy/wl, mag: Math.min(1, (len - 14)/60)};
+}
+function endPointer(){
+  pointer.down = false;
+  if(!G) return;
+  G.steer = null;
+  if(G.mode === 'field' && G.player){ G.player.tx = G.player.x; G.player.ty = G.player.y; }
+  if(G.mode === 'boss') G.playerMove = null;
+}
 cv.addEventListener('pointerdown', function(ev){
   ev.preventDefault(); pointer.down = true;
-  var w = toWorld(canvasPos(ev)); tapAt(w.x, w.y);
+  var sp = canvasPos(ev); pointer.sx = sp.x; pointer.sy = sp.y;
+  if(G) G.steer = null;
+  var w = toWorld(sp); tapAt(w.x, w.y);
 });
 cv.addEventListener('pointermove', function(ev){
-  if(!pointer.down) return;
-  var w = toWorld(canvasPos(ev));
-  if(G && G.mode==='field'){ G.player.tx = w.x; G.player.ty = w.y; }
-  else if(G && G.mode==='boss'){ G.playerMove = {x:w.x, y:w.y}; }
+  if(!pointer.down || !G) return;
+  var sp = canvasPos(ev);
+  updateSteer(sp.x - pointer.sx, sp.y - pointer.sy);
 });
-window.addEventListener('pointerup', function(){ pointer.down = false; });
+window.addEventListener('pointerup', endPointer);
+window.addEventListener('pointercancel', endPointer);
 function tapAt(wx, wy){
   if(!G || G.over || G.clear) return;
   if(G.mode==='boss'){
@@ -538,14 +560,13 @@ function tapAt(wx, wy){
         if(Math.hypot(wx-t.x, wy-t.y) < t.r+18){ G.focusTarget = t.id; G.playerMove = null; setMsg('集中攻撃：'+t.label); return; }
       }
     }
-    G.playerMove = {x:wx, y:wy}; return;
+    return;
   }
-  /* フィールド：敵タップで集中先、地面タップで移動 */
+  /* フィールド：敵タップで集中先（移動はドラッグ方向操作） */
   for(var j=0;j<G.mobs.length;j++){ var m = G.mobs[j];
     if(Math.hypot(wx-m.x, wy-m.y) < m.r+20){ G.player.focus = m; G.focusTarget = null; return; }
   }
   G.player.focus = null;
-  G.player.tx = wx; G.player.ty = wy;
 }
 
 /* ---------- ユーティリティ ---------- */
@@ -785,6 +806,7 @@ function stepMobs(dt){
 function stepPlayerField(dt){
   var p = G.player; if(p.down) return;
   p.cd -= dt;
+  if(G.steer){ moveToward(p, p.x + G.steer.x*120, p.y + G.steer.y*120, dt, Math.max(0.35, G.steer.mag)); return; }
   var target = null;
   if(p.focus && G.mobs.indexOf(p.focus) >= 0) target = p.focus;
   if(!target) target = nearestMob(p.x, p.y, 190);
@@ -941,6 +963,7 @@ function stepBossEntity(dt){
 function stepPlayerBoss(dt){
   var p = G.player; if(p.down) return;
   p.cd -= dt;
+  if(G.steer){ moveToward(p, p.x + G.steer.x*120, p.y + G.steer.y*120, dt, Math.max(0.35, G.steer.mag)); return; }
   if(G.playerMove){
     if(moveToward(p, G.playerMove.x, G.playerMove.y, dt)) G.playerMove = null;
     return;
