@@ -103,7 +103,7 @@ button.stance{flex:0 1 auto;min-width:86px;font-size:11px;padding:8px 6px}
   <button class="stance" id="btnRetry">はじめから</button>
 </div>
 <div class="msg" id="msg"></div>
-<p class="note">あそび方：画面を押したまま、進みたい方向へ指を滑らせると主人公がその方向へ歩きます　「画面固定」を入れると、画面がスクロールしなくなります　近くの敵とは自動で戦います　星狼さんとぎゅーたんさんは仲間のNPCで、自動で助けてくれます　北の門の先にボス「鉄の巨人」がいます　必殺ゲージが100%たまると、3人の必殺技が使えます</p>
+<p class="note">あそび方：画面を押したまま、進みたい方向へ指を滑らせると主人公がその方向へ歩きます　「画面固定」を入れると、画面がスクロールしなくなります　上の名前をタップすると、その仲間を操作できます　近くの敵とは自動で戦います　星狼さんとぎゅーたんさんは仲間のNPCで、自動で助けてくれます　北の門の先にボス「鉄の巨人」がいます　必殺ゲージが100%たまると、3人の必殺技が使えます</p>
 </div>
 <script>
 "use strict";
@@ -290,6 +290,7 @@ function freshGame(){
     msgTimer:0, introStep:0, shake:0
   };
   G.sero.stance = 1; G.gyutan.stance = 1;
+  G.ctrl = G.player;
   spawnFieldMobs();
   setMsg('魔王らてらる「よく来たな、ゲスト\n北の森に鉄の巨人が出た\n星狼とぎゅーたんを連れて、様子を見てきてほしい」');
 }
@@ -528,7 +529,7 @@ function endPointer(){
   pointer.down = false;
   if(!G) return;
   G.steer = null;
-  if(G.mode === 'field' && G.player){ G.player.tx = G.player.x; G.player.ty = G.player.y; }
+  if(G.mode === 'field' && G.ctrl){ G.ctrl.tx = G.ctrl.x; G.ctrl.ty = G.ctrl.y; }
   if(G.mode === 'boss') G.playerMove = null;
 }
 cv.addEventListener('pointerdown', function(ev){
@@ -540,18 +541,35 @@ cv.addEventListener('pointerdown', function(ev){
     pointer.down = false;
     return;
   }
+  if(G && G.started && sp.y >= 6 && sp.y <= 50){
+    var P9 = party();
+    for(var ci=0; ci<3; ci++){
+      var cx9 = 6 + ci*133;
+      if(sp.x >= cx9 && sp.x <= cx9 + 126){ setCtrl(P9[ci]); pointer.down = false; return; }
+    }
+  }
   pointer.down = true;
   pointer.sx = sp.x; pointer.sy = sp.y;
   if(G) G.steer = null;
   var w = toWorld(sp); tapAt(w.x, w.y);
 });
+cv.addEventListener('touchmove', function(ev){ ev.preventDefault(); }, {passive:false});
 cv.addEventListener('pointermove', function(ev){
+  ev.preventDefault();
   if(!pointer.down || !G) return;
   var sp = canvasPos(ev);
   updateSteer(sp.x - pointer.sx, sp.y - pointer.sy);
 });
 window.addEventListener('pointerup', endPointer);
 window.addEventListener('pointercancel', endPointer);
+function setCtrl(m){
+  if(!G || m === G.ctrl) return;
+  if(m.down){ setMsg(m.name + 'は倒れています'); return; }
+  G.ctrl = m;
+  G.steer = null;
+  G.playerMove = null;
+  setMsg(m.name + 'を操作します');
+}
 function tapAt(wx, wy){
   if(!G || G.over || G.clear) return;
   if(G.mode==='boss'){
@@ -567,9 +585,9 @@ function tapAt(wx, wy){
   }
   /* フィールド：敵タップで集中先（移動はドラッグ方向操作） */
   for(var j=0;j<G.mobs.length;j++){ var m = G.mobs[j];
-    if(Math.hypot(wx-m.x, wy-m.y) < m.r+20){ G.player.focus = m; G.focusTarget = null; return; }
+    if(Math.hypot(wx-m.x, wy-m.y) < m.r+20){ G.ctrl.focus = m; G.focusTarget = null; return; }
   }
-  G.player.focus = null;
+  G.ctrl.focus = null;
 }
 
 /* ---------- ユーティリティ ---------- */
@@ -694,7 +712,7 @@ function killMob(m){
   var i = G.mobs.indexOf(m); if(i>=0) G.mobs.splice(i,1);
   G.kills++; var gCoin = addLate(m.coins); G.coins += gCoin;
   addFloat(m.x, m.y-20, gCoin > 0 ? gCoin+'ラテ' : 'ラテは本日の上限です', '#ffd94d'); addPart(m.x, m.y, '#ffe98a', 10); addPart(m.x, m.y, '#ffd94d', 8); addPart(m.x, m.y, '#ffb35c', 6); addFx('ring', m.x, m.y, {col:'#ffd94d', r:m.r+16, dur:0.3});
-  if(G.player.focus === m) G.player.focus = null;
+  if(G.ctrl.focus === m) G.ctrl.focus = null;
 }
 function gyutanSweepCheck(mainTarget){
   if(G.sweepCd > 0) return;
@@ -748,12 +766,24 @@ function stepSkills(dt){
     }
   }
 }
+var ANCHORS = {player:{x:0, y:56}, sero:{x:-66, y:34}, gyutan:{x:66, y:34}};
+function npcAutoSlash(m){
+  if(m.kind !== 'player' || G.slashCd > 0 || G.slashSeq) return;
+  var tgt = null;
+  if(G.mode === 'boss'){ var fp = currentFocusPoint(); if(fp && Math.hypot(m.x-fp.x, m.y-fp.y) < 210) tgt = fp; }
+  else { var nm = nearestMob(m.x, m.y, 230); if(nm && Math.hypot(m.x-nm.x, m.y-nm.y) < 200) tgt = nm; }
+  if(!tgt) return;
+  G.slashCd = 8;
+  addPart(m.x, m.y, '#a8d8ff', 8);
+  G.slashSeq = {left:3, t:0, mode:G.mode, target:(G.mode === 'boss' ? null : tgt)};
+}
 function stepCompanion(m, dt, anchorOff){
   if(m.down) return;
+  npcAutoSlash(m);
   if(G.mode === 'field'){
-    if(Math.hypot(m.x-G.player.x, m.y-G.player.y) > 380) m.stuckT = (m.stuckT || 0) + dt; else m.stuckT = 0;
+    if(Math.hypot(m.x-G.ctrl.x, m.y-G.ctrl.y) > 380) m.stuckT = (m.stuckT || 0) + dt; else m.stuckT = 0;
     if(m.stuckT > 4){ m.stuckT = 0;
-      m.x = G.player.x + anchorOff.x; m.y = G.player.y + anchorOff.y; m.tx = m.x; m.ty = m.y;
+      m.x = G.ctrl.x + anchorOff.x; m.y = G.ctrl.y + anchorOff.y; m.tx = m.x; m.ty = m.y;
       addPart(m.x, m.y, '#ffe98a', 8); }
   }
   /* ボス戦：予告エリアの上にいる仲間は自分で避ける */
@@ -773,9 +803,9 @@ function stepCompanion(m, dt, anchorOff){
   }
   var target = null;
   if(G.mode==='field'){
-    target = (m.kind==='gyutan' && G.player.focus) ? G.player.focus : nearestMob(m.x, m.y, m.stance===0 ? 300 : 230);
+    target = (m.kind==='gyutan' && G.ctrl.focus) ? G.ctrl.focus : nearestMob(m.x, m.y, m.stance===0 ? 300 : 230);
     if(!target){
-      var ax = G.player.x + anchorOff.x, ay = G.player.y + anchorOff.y;
+      var ax = G.ctrl.x + anchorOff.x, ay = G.ctrl.y + anchorOff.y;
       if(Math.hypot(m.x-ax, m.y-ay) > 26) moveToward(m, ax, ay, dt); else m.walk = 0;
       return;
     }
@@ -807,7 +837,7 @@ function stepMobs(dt){
   }
 }
 function stepPlayerField(dt){
-  var p = G.player; if(p.down) return;
+  var p = G.ctrl; if(p.down) return;
   p.cd -= dt;
   if(G.steer){ moveToward(p, p.x + G.steer.x*120, p.y + G.steer.y*120, dt, Math.max(0.35, G.steer.mag)); return; }
   var target = null;
@@ -828,23 +858,22 @@ function stepPlayerField(dt){
 }
 function stepField(dt){
   stepPlayerField(dt);
-  stepCompanion(G.sero, dt, {x:-66, y:34});
-  stepCompanion(G.gyutan, dt, {x:66, y:34});
+  party().forEach(function(m){ if(m !== G.ctrl) stepCompanion(m, dt, ANCHORS[m.kind]); });
   stepMobs(dt);
-  if(!G.over && dist(G.player, GATE) < 48) enterBoss();
+  if(!G.over && dist(G.ctrl, GATE) < 48) enterBoss();
   if(G.camLock) return;
   var VH = H/QV;
   if(isoOn()){
-    var pp2 = G.player;
+    var pp2 = G.ctrl;
     G.cam.ox = Math.max(-520, Math.min(880, W/2 - (pp2.x - pp2.y)*ISO_C));
     G.cam.oy = Math.max(-300, Math.min(220, H/2 - (pp2.x + pp2.y)*ISO_S + liftAt(pp2.x, pp2.y)));
     return;
   }
-  G.cam.x = Math.max(0, Math.min(WORLD_W-W, G.player.x - W/2));
+  G.cam.x = Math.max(0, Math.min(WORLD_W-W, G.ctrl.x - W/2));
   /* 表示専用：一枚絵がある時だけカメラの上端を崖の高さぶん広げ、門へ近づくと崖が見える
      （プレイヤーの移動範囲・当たり判定は従来どおり。タップ座標の逆変換も cam 連動で一致する） */
   var camTop = imgOk(IMG.map) ? -CLIFF_H : 0;
-  G.cam.y = Math.max(camTop, Math.min(WORLD_H-VH, G.player.y - VH/2));
+  G.cam.y = Math.max(camTop, Math.min(WORLD_H-VH, G.ctrl.y - VH/2));
 }
 
 /* ---------- ボス戦（鉄の巨人） ---------- */
@@ -965,7 +994,7 @@ function stepBossEntity(dt){
   if(b.atkT <= 0){ b.atkT = (b.armR.broken && b.armL.broken) ? 3.1 : 2.6; bossAttack(); }
 }
 function stepPlayerBoss(dt){
-  var p = G.player; if(p.down) return;
+  var p = G.ctrl; if(p.down) return;
   p.cd -= dt;
   if(G.steer){ moveToward(p, p.x + G.steer.x*120, p.y + G.steer.y*120, dt, Math.max(0.35, G.steer.mag)); return; }
   if(G.playerMove){
@@ -1042,8 +1071,8 @@ function stepSlashSeq(dt){
   if(sq.left <= 0) G.slashSeq = null;
 }
 document.getElementById('btnPotion').addEventListener('click', function(){
-  if(!G || !G.started || G.over || G.player.down || G.potions <= 0) return;
-  G.potions--; healMember(G.player, 55);
+  if(!G || !G.started || G.over || G.ctrl.down || G.potions <= 0) return;
+  G.potions--; healMember(G.ctrl, 55);
   this.textContent = 'やくそう ×' + G.potions;
 });
 /* ---------- 必殺技（必殺ゲージ100%で、3人のうち1人の奥義を発動） ---------- */
@@ -1188,7 +1217,7 @@ function step(dt){
   stepSkills(dt);
   stepRewind(dt);
   if(G.mode === 'field') stepField(dt);
-  else { stepPlayerBoss(dt); stepCompanion(G.sero, dt, {x:-66, y:34}); stepCompanion(G.gyutan, dt, {x:66, y:34}); stepBossEntity(dt); }
+  else { stepPlayerBoss(dt); party().forEach(function(m){ if(m !== G.ctrl) stepCompanion(m, dt, ANCHORS[m.kind]); }); stepBossEntity(dt); }
 }
 /* ---------- 描画（クォータービュー：地面は縦0.78に潰し、キャラは立てて描く） ---------- */
 function circle(x, y, r, col){ ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2); ctx.fill(); }
@@ -1622,7 +1651,7 @@ function drawField(){
   ctx.fillStyle = isoOn() ? '#1e3a1c' : '#2c5426'; ctx.fillRect(0, 0, W, H);
   if(isoOn()){
     drawIsoGround();
-    if(dist(G.player, GATE) < 130 && Math.floor(G.t*2)%2===0){
+    if(dist(G.ctrl, GATE) < 130 && Math.floor(G.t*2)%2===0){
       ctx.strokeStyle = 'rgba(255,217,77,0.8)'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.ellipse(vx(GATE.x, GATE.y), vy(GATE.x, GATE.y), GATE.r+8, (GATE.r+8)*0.5, 0, 0, Math.PI*2); ctx.stroke();
     }
@@ -1695,7 +1724,7 @@ function drawField(){
   }
   ctx.fillStyle = '#7d9ec4'; ctx.beginPath(); ctx.ellipse(240, 380, 90, 52, 0, 0, Math.PI*2); ctx.fill();
   }
-  if(dist(G.player, GATE) < 130 && Math.floor(G.t*2)%2===0){
+  if(dist(G.ctrl, GATE) < 130 && Math.floor(G.t*2)%2===0){
     ctx.strokeStyle = 'rgba(255,217,77,0.8)'; ctx.lineWidth = 2/QV;
     ctx.beginPath(); ctx.arc(GATE.x, GATE.y - liftAt(GATE.x, GATE.y)/QV, GATE.r+8, 0, Math.PI*2); ctx.stroke();
   }
@@ -1938,6 +1967,11 @@ function drawScreenHud(){
     hudBar(cx0+7, 26, 112, 6, pct, m.down ? '#8a7f9e' : (pct < 0.3 ? '#e05656' : '#7ed957'));
     ctx.fillStyle = 'rgba(230,220,250,0.85)'; ctx.font = '8.5px sans-serif';
     ctx.fillText(chipStatus(m), cx0+7, 44);
+    if(m === G.ctrl){
+      rrPath(cx0, 6, 126, 44, 8); ctx.strokeStyle = '#ffd94d'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#ffd94d'; ctx.font = 'bold 8.5px sans-serif'; ctx.textAlign = 'right';
+      ctx.fillText('操作中', cx0+119, 44); ctx.textAlign = 'left';
+    }
   }
   /* 画面固定タブ（キャンバス内） */
   rrPath(CAMTAB.x, CAMTAB.y, CAMTAB.w, CAMTAB.h, 8);
