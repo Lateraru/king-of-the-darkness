@@ -272,7 +272,7 @@ function getLate(){ var s = loadShared(); return s.wallet.late; }
 var WORLD_W = 1680, WORLD_H = 1320, TILE = 40;
 var CLIFF_H = 360;
 var GATE = {x: WORLD_W/2, y: 66, r: 52};
-var SERO_SPOT = {x: WORLD_W/2 - 280, y: WORLD_H - 460};
+var SERO_SPOT = {x: WORLD_W/2 + 40, y: WORLD_H - 340};
 var GYUTAN_SPOT = {x: WORLD_W/2 + 150, y: 215};
 var G = null;
 function newMember(kind, name, x, y, hp, atk, range, interval, speed){
@@ -922,9 +922,9 @@ function stepField(dt){
   else if(G.stage >= 3 && !G.joined.gyutan && dist(G.ctrl, G.gyutan) < 64) joinMember('gyutan');
   if(!G.over && dist(G.ctrl, GATE) < 48){
     if(!G.joined.sero){
-      if(G.t - (G.gateHintT || -9) > 5){ G.gateHintT = G.t; setMsg('門の先は巨人の領域　まず星狼と合流しよう'); }
+      if(G.t - (G.gateHintT || -9) > 5){ G.gateHintT = G.t; setMsg('門の先は巨人の領域　まず星狼と合流しよう'); addFloat(GATE.x, GATE.y - 30, 'まず星狼と合流しよう', '#ffd94d'); }
     } else if(G.stage >= 3 && !G.joined.gyutan){
-      if(G.t - (G.gateHintT || -9) > 5){ G.gateHintT = G.t; setMsg('ぎゅーたんと合流してから門へ進もう'); }
+      if(G.t - (G.gateHintT || -9) > 5){ G.gateHintT = G.t; setMsg('ぎゅーたんと合流してから門へ進もう'); addFloat(GATE.x, GATE.y - 30, 'ぎゅーたんと合流してから門へ進もう', '#ffd94d'); }
     } else enterBoss(G.stage >= 3 ? 'iron' : 'stone');
   }
   if(G.camLock) return;
@@ -1861,8 +1861,8 @@ function drawField(){
   draws.push({y:skey(GATE.x, GATE.y), f:drawGate});
   G.mobs.forEach(function(mo){ draws.push({y:skey(mo.x, mo.y), f:function(){ drawMob(mo); }}); });
   party().forEach(function(mb){ draws.push({y:skey(mb.x, mb.y), f:function(){ drawChibi(mb); }}); });
-  if(!G.joined.sero) draws.push({y:skey(G.sero.x, G.sero.y), f:function(){ drawChibi(G.sero); drawJoinMark(G.sero); }});
-  if(G.stage >= 3 && !G.joined.gyutan) draws.push({y:skey(G.gyutan.x, G.gyutan.y), f:function(){ drawChibi(G.gyutan); drawJoinMark(G.gyutan); }});
+  if(!G.joined.sero) draws.push({y:skey(G.sero.x, G.sero.y), f:function(){ drawChibi(G.sero); }});
+  if(G.stage >= 3 && !G.joined.gyutan) draws.push({y:skey(G.gyutan.x, G.gyutan.y), f:function(){ drawChibi(G.gyutan); }});
   buildTerrainDraws(draws);
   if(isoOn()){
     /* 崖・段差の面と石段は、キャラや木より先に描く（壁際で顔が面にめり込む問題の対策：
@@ -1876,6 +1876,8 @@ function drawField(){
   draws.forEach(function(d){ d.f(); });
   drawVignette();
   drawCircleLabel();
+  if(!G.joined.sero) drawJoinMark(G.sero);
+  if(G.stage >= 3 && !G.joined.gyutan) drawJoinMark(G.gyutan);
   if(G.rewind){
     ctx.strokeStyle = '#ffe98a'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(vx(G.sero.x, G.sero.y), vy(G.sero.x, G.sero.y) - 2, 26, -Math.PI/2, -Math.PI/2 + Math.PI*2*(G.rewind.t/G.rewind.need)); ctx.stroke();
@@ -1884,10 +1886,25 @@ function drawField(){
   drawFloatsParts();
 }
 function drawJoinMark(m){
-  var x = vx(m.x, m.y), y = vy(m.x, m.y) - 74 + Math.sin(G.t*3)*3;
-  ctx.fillStyle = '#ffd94d'; ctx.beginPath(); ctx.arc(x, y, 10, 0, Math.PI*2); ctx.fill();
-  ctx.fillStyle = '#241a08'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText('!', x, y + 4.5); ctx.textAlign = 'left';
+  var x = vx(m.x, m.y), y = vy(m.x, m.y);
+  ctx.textAlign = 'center';
+  if(x > 24 && x < W-24 && y > 70 && y < H-16){
+    var my = y - 74 + Math.sin(G.t*3)*3;
+    ctx.fillStyle = '#ffd94d'; ctx.beginPath(); ctx.arc(x, my, 10, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#241a08'; ctx.font = 'bold 13px sans-serif';
+    ctx.fillText('!', x, my + 4.5);
+    ctx.fillStyle = '#ffe98a'; ctx.font = 'bold 11px sans-serif';
+    ctx.fillText(m.name, x, my - 15);
+  } else {
+    var cx2 = Math.max(26, Math.min(W-26, x)), cy2 = Math.max(88, Math.min(H-30, y));
+    var ang = Math.atan2(y - cy2, x - cx2);
+    ctx.save(); ctx.translate(cx2, cy2); ctx.rotate(ang);
+    ctx.fillStyle = '#ffd94d'; ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-8, -9); ctx.lineTo(-8, 9); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = '#ffe98a'; ctx.font = 'bold 11px sans-serif';
+    ctx.fillText(m.name, cx2, cy2 + 24);
+  }
+  ctx.textAlign = 'left';
 }
 var stoneCache = {};
 function tintedImg(img, key){
