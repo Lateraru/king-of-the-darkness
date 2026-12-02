@@ -42,6 +42,8 @@ button{font-family:inherit;border:none;border-radius:10px;padding:10px 8px;font-
 button:active{transform:translateY(2px);box-shadow:none}
 button:disabled{opacity:.45;cursor:default}
 button.skill{background:#efe6ff;box-shadow:0 2px 0 #b49ae0}
+button#btnGuard{touch-action:none;user-select:none;-webkit-user-select:none}
+button#btnGuard.guarding{background:#a8d8ff;box-shadow:0 2px 0 #5b8ac4}
 button.gauge{background:#ffe9a8;box-shadow:0 2px 0 #d8ae4e}
 button.gauge.full{background:#ffd94d;animation:pulse 0.8s infinite alternate}
 .gmeter{align-self:center;font-size:12px;color:#ffe9a8;font-weight:700;white-space:nowrap}
@@ -92,6 +94,7 @@ button.stance{flex:0 1 auto;min-width:86px;font-size:11px;padding:8px 6px}
   <button class="skill" id="btnSlash">魔剣連斬</button>
   <button class="skill" id="btnPotion">やくそう ×3</button>
   <button class="skill" id="btnSound" type="button">音：入</button>
+  <button class="skill" id="btnGuard" type="button">ガード</button>
 </div>
 <div class="row">
   <button class="fin" id="btnFin0">主人公：断空落とし</button>
@@ -283,7 +286,7 @@ function newMember(kind, name, x, y, hp, atk, range, interval, speed){
 }
 function freshGame(){
   G = {
-    mode:'field', t:0, over:false, clear:false, started:false,
+    mode:'field', t:0, over:false, clear:false, started:false, guard:false,
     cam:{x:0,y:0,ox:270,oy:60}, late: getLate(), coins:0, kills:0,
     player: newMember('player','ゲスト', WORLD_W/2, WORLD_H-180, 130, 11, 48, 0.55, 158),
     sero:   newMember('sero','星狼', SERO_SPOT.x, SERO_SPOT.y, 95, 8, 138, 0.9, 150),
@@ -801,6 +804,7 @@ function audioTick(dt){
 function hurtMember(m, dmg, srcName){
   if(m.down || m.invuln > 0 || G.over) return;
   if(G.circle && dist(m, G.circle) < G.circle.r){ dmg = Math.round(dmg*0.45); }
+  if(m === G.ctrl && G.guard){ dmg = Math.max(1, Math.floor(dmg/10)); }
   m.hp -= dmg; gainGauge(m, 0.8); sfx('hurt');
   addFloat(m.x, m.y-30, '-'+dmg, '#ff9a8a'); addPart(m.x, m.y, '#e0584f', 4);
   if(m.hp <= 0){ m.hp = 0; m.down = true; sfx('down');
@@ -854,6 +858,7 @@ function nearestMob(x, y, maxD){
   return best;
 }
 function memberAttack(m, target, dt){
+  if(m === G.ctrl && G.guard){ m.walk = 0; return; }
   m.cd -= dt;
   if(!target) return;
   var d = dist(m, target);
@@ -1057,7 +1062,7 @@ function stepPlayerField(dt){
   if(!target) target = nearestMob(p.x, p.y, 190);
   if(target && dist(p, target) <= p.range + target.r*0.4){
     p.walk = 0; p.face = target.x >= p.x ? 1 : -1;
-    if(p.cd <= 0){ p.cd = p.interval;
+    if(!G.guard && p.cd <= 0){ p.cd = p.interval;
       var crit = Math.random() < (G.reading > 0 ? 0.25 : 0.10);
       hitEnemy(target, Math.round(p.atk*(0.9+Math.random()*0.25)*(crit?1.8:1)), p);
       attackFx(p, target.x, target.y);
@@ -1122,7 +1127,7 @@ function enterBoss(kind){
   } else {
     startDialog([
       {kind:'boss', name:'鉄の巨人', text:'…マダ　終ワラナイ　全員　ココデ　潰レテユケ'},
-      {kind:'gyutan', name:'ぎゅーたん', text:'両腕を壊すと衝撃波が来るよ\n波が来たら外側へ逃げてね'}
+      {kind:'gyutan', name:'ぎゅーたん', text:'両腕を壊すと衝撃波が来るよ\n遠くで受けるほど軽いし、ガードでも防げるよ'}
     ]);
   }
 }
@@ -1239,8 +1244,12 @@ function stepBossEntity(dt){
   }
   for(i=b.rings.length-1;i>=0;i--){ var rg = b.rings[i]; rg.r += 215*dt;
     aliveParty().forEach(function(m){ var key = m.kind;
-      if(!rg.hit[key] && Math.abs(dist(m, b) - rg.r) < 24){ rg.hit[key] = 1;
-        if(!(G.circle && dist(m, G.circle) < G.circle.r)) hurtMember(m, 16, b.name); } });
+      var bd9 = dist(m, b);
+      if(!rg.hit[key] && Math.abs(bd9 - rg.r) < 24){ rg.hit[key] = 1;
+        if(!(G.circle && dist(m, G.circle) < G.circle.r)){
+          var rf = Math.max(0.25, 1 - Math.max(0, bd9 - 120) / 380 * 0.75);
+          hurtMember(m, Math.max(1, Math.round(16 * rf)), b.name);
+        } } });
     if(rg.r > 620) b.rings.splice(i,1);
   }
   if(b.stun > 0){ b.stun -= dt; return; }
@@ -1263,6 +1272,7 @@ function stepPlayerBoss(dt){
     if(moveToward(p, G.playerMove.x, G.playerMove.y, dt)) G.playerMove = null;
     return;
   }
+  if(G.guard){ p.walk = 0; return; }
   var t = currentFocusPoint(); if(!t) return;
   var d = Math.hypot(p.x-t.x, p.y-t.y);
   if(d <= p.range + t.r*0.45){
@@ -1294,6 +1304,7 @@ function bossCompanion(m, dt, off){
 /* ---------- プレイヤーの技ボタン ---------- */
 function castCtrlSkill(){
   if(!G || !G.started || G.over || G.clear || !G.ctrl || G.ctrl.down) return;
+  if(G.guard) return;
   var c = G.ctrl;
   if(c.kind === 'player'){
     if(G.slashCd > 0) return;
@@ -1315,6 +1326,16 @@ function castCtrlSkill(){
   }
 }
 document.getElementById('btnSlash').addEventListener('click', castCtrlSkill);
+(function(){
+  var gb = document.getElementById('btnGuard');
+  var on = function(e){ if(e) e.preventDefault(); if(G && G.started && !G.over && !G.clear){ G.guard = true; gb.classList.add('guarding'); } };
+  var off = function(){ if(G) G.guard = false; gb.classList.remove('guarding'); };
+  gb.addEventListener('pointerdown', on);
+  gb.addEventListener('pointerup', off);
+  gb.addEventListener('pointercancel', off);
+  gb.addEventListener('pointerleave', off);
+  gb.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+})();
 (function(){
   var sb = document.getElementById('btnSound');
   var sync = function(){ sb.textContent = AU.muted ? '音：切' : '音：入'; };
@@ -1359,7 +1380,7 @@ document.getElementById('btnPotion').addEventListener('click', function(){
   this.textContent = 'やくそう ×' + G.potions;
 });
 /* ---------- 必殺技（必殺ゲージ100%で、3人のうち1人の奥義を発動） ---------- */
-function finReady(m){ return G && G.started && !G.over && !G.clear && (m.gauge || 0) >= 100 && !m.down; }
+function finReady(m){ return G && G.started && !G.over && !G.clear && (m.gauge || 0) >= 100 && !m.down && !(m === G.ctrl && G.guard); }
 document.getElementById('btnFin0').addEventListener('click', function(){
   if(!finReady(G.player)) return;
   var p = G.player, t = null;
@@ -1603,6 +1624,12 @@ function drawChibi(m){
   if(m.invuln > 0 && Math.floor(G.t*10) % 2 === 0){
     ctx.strokeStyle = 'rgba(255,233,138,0.9)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(x, y-2, 22, 0, Math.PI*2); ctx.stroke();
+  }
+  if(m === G.ctrl && G.guard && !m.down){
+    ctx.fillStyle = 'rgba(120,190,255,0.20)';
+    ctx.beginPath(); ctx.arc(x, y - 6, 30, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = 'rgba(160,215,255,0.95)'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(x, y - 6, 30, 0, Math.PI*2); ctx.stroke();
   }
   if(m.bubbleT > 0 && !m.down) drawBubble(x, y - (usedSprC ? 54 : 27), m.bubble, m.bubbleT);
 }
