@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>魔王ボケて | 魔王らてらる・魔王らて子 公式ファンサイト</title>
+<meta name="description" content="写真を送ると、魔王らてらると魔王らて子がその場でボケてくれる大喜利ミニゲーム">
+<link rel="stylesheet" href="style.css">
+<style>
+.status-panel{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:20px;padding:14px 18px}
+.status-badge{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 12px;font-weight:700;white-space:nowrap}
+.status-badge[data-level="快適"]{color:#9ed08a;border-color:#5d8a4d}
+.status-badge[data-level="混雑"]{color:#e8b34b;border-color:#8a6d2f}
+.status-badge[data-level="大渋滞"]{color:#ff9b9e;border-color:#a33a3d}
+.status-badge[data-level="停止中"]{color:#c9c2d4;border-color:#6f6580}
+.status-message{color:var(--muted);font-size:.92rem;white-space:pre-line}
+.status-hours{flex-basis:100%;color:var(--muted);font-size:.85rem;line-height:1.7;white-space:pre-line}
+#previewBox{margin:14px 0;text-align:center}
+#previewBox img{max-width:100%;max-height:320px;border-radius:12px;border:1px solid var(--line)}
+.boke{border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin:10px 0;background:rgba(255,255,255,.03)}
+.boke .who{font-weight:700}
+.boke.raru .who{color:var(--gold)}
+.boke.rateko .who{color:#c9a7ff}
+.boke .body{white-space:pre-line;margin-top:4px}
+.err{color:#ff9b9e;white-space:pre-line}
+input[type="file"]{color:var(--text);max-width:100%}
+#waitMsg{color:var(--muted);white-space:pre-line}
+</style>
+</head>
+<body>
+
+<header class="site">
+  <div class="inner">
+    <a class="logo" href="index.html">魔王<span>らてらる</span> × 魔王<span style="color:#a06cd5">らて子</span></a>
+    <nav class="main">
+      <a href="index.html">ホーム</a>
+      <a href="index.html#news">お知らせ</a>
+      <a href="board.html">ファン掲示板</a>
+      <a href="chat.html">魔力SIチャット</a>
+      <a href="games.html" class="active">ミニゲーム</a>
+      <a href="secret.html">秘密基地</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <h1 class="page">魔王ボケて</h1>
+  <p class="lead">写真を送ると、魔王らてらると魔王らて子がその場でボケます</p>
+
+  <div class="panel status-panel" aria-live="polite">
+    <span class="status-badge" id="apiStatus">混雑状況を確認中</span>
+    <span class="status-message" id="apiStatusMessage"></span>
+    <span class="status-hours">あそべる時間のお知らせ
+平日は6時30分〜9時と16時〜24時、土日祝日は6時30分〜24時が目安だよ
+平日の9時〜16時と、毎日0時〜6時30分は、魔王の動画生成のため AIチャットとボケてが お休みすることがあります</span>
+  </div>
+
+  <div class="panel">
+    <p>お題にしたい写真を選んでね<br>送った画像は保存されません　2人が見てボケたら、その場で消えます</p>
+    <input type="file" id="file" accept="image/*">
+    <div id="previewBox" hidden><img id="preview" alt="お題の写真"></div>
+    <div class="row">
+      <button class="skill" id="btnBoke" disabled>ボケて！</button>
+      <button class="skill" id="btnAgain" hidden>もう一回ボケて</button>
+    </div>
+    <p id="waitMsg"></p>
+    <p class="err" id="errMsg"></p>
+    <div id="results"></div>
+  </div>
+
+  <p class="note">混んでいるときは、ボケるまで1〜2分かかることがあります<br>2人の気が向かないときは、変なボケになるかもしれません</p>
+</main>
+
+<script>
+const API_BASE = "https://chat.trailer-project.com";
+let imgB64 = null;
+let busy = false;
+
+const badge = document.getElementById("apiStatus");
+const badgeMsg = document.getElementById("apiStatusMessage");
+async function pollStatus(){
+  try {
+    const res = await fetch(API_BASE + "/api/bokete/status");
+    const d = await res.json();
+    badge.textContent = d.level;
+    badge.dataset.level = d.level;
+    badgeMsg.textContent = d.message + (d.queue > 0 ? "\nいま " + d.queue + " 件のボケ待ちです" : "");
+  } catch(e) {
+    badge.textContent = "停止中";
+    badge.dataset.level = "停止中";
+    badgeMsg.textContent = "ただいま受付を休止しています";
+  }
+}
+pollStatus();
+setInterval(pollStatus, 15000);
+
+const fileEl = document.getElementById("file");
+const previewBox = document.getElementById("previewBox");
+const preview = document.getElementById("preview");
+const btnBoke = document.getElementById("btnBoke");
+const btnAgain = document.getElementById("btnAgain");
+const waitMsg = document.getElementById("waitMsg");
+const errMsg = document.getElementById("errMsg");
+const results = document.getElementById("results");
+
+fileEl.addEventListener("change", () => {
+  const f = fileEl.files[0];
+  imgB64 = null;
+  btnBoke.disabled = true;
+  btnAgain.hidden = true;
+  results.innerHTML = "";
+  errMsg.textContent = "";
+  if(!f) { previewBox.hidden = true; return; }
+  const url = URL.createObjectURL(f);
+  const img = new Image();
+  img.onload = () => {
+    const scale = Math.min(1, 1024 / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.round(img.naturalWidth * scale), h = Math.round(img.naturalHeight * scale);
+    const cv = document.createElement("canvas");
+    cv.width = w; cv.height = h;
+    cv.getContext("2d").drawImage(img, 0, 0, w, h);
+    preview.src = cv.toDataURL("image/jpeg", 0.85);
+    imgB64 = preview.src.split(",", 2)[1];
+    previewBox.hidden = false;
+    btnBoke.disabled = false;
+    URL.revokeObjectURL(url);
+  };
+  img.onerror = () => { errMsg.textContent = "その画像は読めませんでした"; URL.revokeObjectURL(url); };
+  img.src = url;
+});
+
+async function askBoke(){
+  if(!imgB64 || busy) return;
+  busy = true;
+  btnBoke.disabled = true;
+  btnAgain.hidden = true;
+  errMsg.textContent = "";
+  results.innerHTML = "";
+  waitMsg.textContent = "2人が写真を見ています\n混んでいると時間がかかることがあります";
+  try {
+    const res = await fetch(API_BASE + "/api/bokete", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({image: imgB64})
+    });
+    const d = await res.json();
+    if(!d.ok) throw new Error(d.message || "ボケられませんでした");
+    for(const c of d.captions){
+      const div = document.createElement("div");
+      div.className = "boke " + c.who;
+      const who = document.createElement("div");
+      who.className = "who";
+      who.textContent = c.name;
+      const body = document.createElement("div");
+      body.className = "body";
+      body.textContent = c.text;
+      div.appendChild(who);
+      div.appendChild(body);
+      results.appendChild(div);
+    }
+    btnAgain.hidden = false;
+  } catch(e) {
+    errMsg.textContent = e.message || "ボケられませんでした\n時間をおいて、もう一度試してね";
+  } finally {
+    busy = false;
+    btnBoke.disabled = false;
+    waitMsg.textContent = "";
+  }
+}
+btnBoke.addEventListener("click", askBoke);
+btnAgain.addEventListener("click", askBoke);
+</script>
+</body>
+</html>
