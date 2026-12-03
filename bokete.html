@@ -155,6 +155,7 @@ async function askBoke(){
       if(dj.state === "failed") throw new Error(dj.message || "ボケられませんでした");
     }
     if(!d) throw new Error("時間がかかりすぎました\n時間をおいて、もう一度試してね");
+    if(!d.captions || !d.captions.length) throw new Error("ボケられませんでした\n時間をおいて、もう一度試してね");
     for(const c of d.captions){
       const div = document.createElement("div");
       div.className = "boke " + c.who;
