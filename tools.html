@@ -24,6 +24,9 @@ canvas.tool{max-width:100%;border:1px solid var(--line);border-radius:8px;touch-
 .row{margin:8px 0}
 a{color:var(--gold)}
 .status{font-weight:bold}
+.pbar{display:none;height:10px;background:#14101f;border:1px solid var(--line);border-radius:5px;overflow:hidden;margin:8px 0}
+.pfill{height:100%;width:0%;background-image:linear-gradient(90deg,var(--purple),var(--gold)),repeating-linear-gradient(45deg,rgba(255,255,255,.20) 0 10px,transparent 10px 20px);background-size:100% 100%,28px 100%;animation:pfmove 1s linear infinite;transition:width .8s ease}
+@keyframes pfmove{from{background-position:0 0,0 0}to{background-position:0 0,28px 0}}
 .dl{display:inline-block;margin-top:10px;background:#2c5e2e;color:#fff;padding:9px 18px;border-radius:8px;text-decoration:none}
 </style></head>
 <body><div class="wrap">
@@ -53,8 +56,11 @@ a{color:var(--gold)}
 <div class="card">
 <h2>🖼 背景を透過する</h2>
 <p class="small">イラストや写真の背景を消して、透過PNGにします<br>
-光る魔法陣や半透明の羽など、透けて光る部分は精度が落ちることがあります<br>
-混雑状況：<span class="status" id="bgStatus">確認中</span></p>
+できること（得意なこと）：輪郭のはっきりした人物や物の切り抜き／暗い背景で光る魔法陣などの発光素材の切り抜き（発光専用方式）<br>
+できないこと（苦手なこと）：明るい背景の魔法陣／キャラと重なった魔法陣だけの分離／半透明の羽など透けて光る部分の再現／背景と色が似た部分や、細い部分の切り抜き<br>
+混雑状況：<span class="status" id="bgStatus">確認中</span><br>
+料金：1回 50ラテ　／　<span id="bgLate">今のラテ：確認中</span><br>
+ラテは<a href="games.html">ミニゲーム</a>で貯められます　失敗した時はラテが戻ります</p>
 <div class="row">
 方式：
 <select id="bgMode">
@@ -62,11 +68,14 @@ a{color:var(--gold)}
 <option value="anime">イラスト用（標準・速い）</option>
 <option value="general_matte">写真用・高精度</option>
 <option value="general">写真用（標準・速い）</option>
+<option value="biref">うまく抜けない時用・別モデル（最高精度・重い）</option>
+<option value="glow">魔法陣・発光専用（暗い背景の素材向け）</option>
 </select>
 </div>
 <p class="small">うまく抜けない時は、別の方式で試してみてください</p>
 <input type="file" id="bgFile" accept="image/jpeg,image/png,image/webp">
 <div class="row"><button id="bgRun" disabled>背景を透過する</button> <span class="small" id="bgMsg"></span></div>
+<div class="pbar" id="bgBar"><div class="pfill" id="bgFill"></div></div>
 <div class="checker" id="bgOut" style="display:none"></div>
 <a class="dl" id="bgDl" style="display:none" download="toumei.png">透過PNGをダウンロード</a>
 </div>
@@ -143,8 +152,8 @@ JPEGをPNGにしたい時にもどうぞ</p>
 </div>
 
 <div class="card">
-<h2>🔍 2Kに拡大する</h2>
-<p class="small">画像の長い辺を2048px（2K）まで拡大します<br>
+<h2>🔍 2K・4Kに拡大する</h2>
+<p class="small">画像の長い辺を2048px（2K）まで拡大します　4K方式では3840pxまで拡大します<br>
 大きく表示しても画質が劣化しにくくなります<br>
 注意：元の画質が悪い場合は、悪い画質のまま2Kになります</p>
 <input type="file" id="ukFile" accept="image/*">
@@ -154,13 +163,24 @@ JPEGをPNGにしたい時にもどうぞ</p>
 <option value="browser">通常拡大（速い・端末内で処理）</option>
 <option value="ai_anime">魔王の魔力SI・画像用（サーバ処理）</option>
 <option value="ai_general">魔王の魔力SI・写真用（サーバ処理）</option>
+<option value="ai_anime_4k">魔王の魔力SI・画像用 4K（サーバ処理）</option>
+<option value="ai_general_4k">魔王の魔力SI・写真用 4K（サーバ処理）</option>
 </select>
 </div>
-<p class="small">魔王の魔力SIは細部を補いながら2Kにします<br>
+<p class="small">魔王の魔力SIは、画質を補正しながら拡大します<br>
+できること（得意なこと）：圧縮の荒れやノイズを抑えながら大きくすること／線や輪郭をくっきりさせること<br>
+できないこと（苦手なこと）：写っていない部分を正しく戻すこと／強いボケやモザイクで潰れた部分を戻すこと<br>
+写っていない部分は想像で補うので、顔や文字が元と違ってしまうこともあります<br>
 かかる時間は混み具合で変わります<br>
 空いていれば1枚30秒ほどですが、制作中は順番待ちでもっとかかることがあります<br>
-混雑状況：<span class="status" id="ukAiStatus">確認中</span></p>
+注意：4K拡大は、処理に時間がかかります<br>
+特に、ガラケーのポリゴンみたいに荒い画像は、くっきりさせるのがとても難しいです<br>
+その点はご了承のうえでお使いください　文句はなしでお願いします<br>
+混雑状況：<span class="status" id="ukAiStatus">確認中</span><br>
+魔王の魔力SI拡大は1回 150ラテ、4Kは1回 300ラテ　／　<span id="ukLate">今のラテ：確認中</span>　通常拡大は無料です<br>
+ラテは<a href="games.html">ミニゲーム</a>で貯められます　失敗した時はラテが戻ります</p>
 <div class="row"><button id="ukRun" disabled>2Kにする</button> <span class="small" id="ukMsg"></span></div>
+<div class="pbar" id="ukBar"><div class="pfill" id="ukFill"></div></div>
 <img class="preview" id="ukOut" style="display:none" alt="2K拡大の結果">
 <a class="dl" id="ukDl" style="display:none">2K画像をダウンロード</a>
 </div>
@@ -332,7 +352,7 @@ var BG_IMGS = {"night": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBD
 <script>
 'use strict';
 // 背景透過APIの接続先（'' = このページと同じサーバ）
-var API_BASE = '';
+var API_BASE = 'https://tools.trailer-project.com';
 function $(id){ return document.getElementById(id); }
 function loadImg(file){
   return new Promise(function(res, rej){
@@ -352,6 +372,18 @@ function showDl(a, canvas, name){
 function fmtSize(n){ return n > 1048576 ? (n/1048576).toFixed(1) + 'MB' : Math.round(n/1024) + 'KB'; }
 
 /* ---------- 背景透過 ---------- */
+/* ---------- ラテ（共通のお財布） ---------- */
+var COST_BG = 50;      /* 背景透過 1回 */
+var COST_UK_AI = 150;  /* 魔王の魔力SI拡大 1回 */
+var COST_UK_4K = 300;  /* 魔王の魔力SI拡大 4K 1回 */
+var SHKEY = 'maouSharedSaveV1';
+function shLoad(){ var s = null; try { s = JSON.parse(localStorage.getItem(SHKEY) || 'null'); } catch(e){} if (!s || typeof s !== 'object') s = null; if (!s) s = {version:1, playerId:'', updatedAt:0, wallet:{late:0}, items:[], flags:{}}; if (!s.wallet || typeof s.wallet.late !== 'number' || !(s.wallet.late >= 0)) s.wallet = {late:0}; return s; }
+function shSave(s){ s.updatedAt = Date.now(); try { localStorage.setItem(SHKEY, JSON.stringify(s)); } catch(e){} }
+function lateNow(){ return shLoad().wallet.late; }
+function lateSpend(n){ var s = shLoad(); if (s.wallet.late < n) return false; s.wallet.late -= n; shSave(s); updLate(); return true; }
+function lateRefund(n){ var s = shLoad(); s.wallet.late += n; shSave(s); updLate(); }
+function updLate(){ var t = '今のラテ：' + lateNow() + 'ラテ'; var a = document.getElementById('bgLate'), b = document.getElementById('ukLate'); if (a) a.textContent = t; if (b) b.textContent = t; }
+
 var bgFile = null;
 $('bgFile').addEventListener('change', function(){
   bgFile = this.files[0] || null;
@@ -359,6 +391,7 @@ $('bgFile').addEventListener('change', function(){
 });
 var serverReady = false;
 function pollStatus(){
+  updLate();
   fetch(API_BASE + '/api/status').then(function(r){ return r.json(); }).then(function(s){
     serverReady = true;
     $('bgStatus').textContent = s.label;
@@ -367,9 +400,19 @@ function pollStatus(){
 }
 pollStatus();
 setInterval(pollStatus, 15000);
+/* 進み具合（目安）表示：経過時間と目安時間から割合を出す */
+function progPct(t0, typical){
+  var el = (Date.now() - t0) / 1000;
+  var p = el <= typical ? (el / typical) * 85 : 85 + Math.min(11, (el - typical) / typical * 11);
+  return Math.floor(p);
+}
+function progSet(bar, fill, p){ $(bar).style.display = 'block'; $(fill).style.width = p + '%'; }
+function progHide(bar){ $(bar).style.display = 'none'; }
 $('bgRun').addEventListener('click', function(){
   if (!bgFile) return;
+  progHide('bgBar');
   if (!serverReady) { $('bgMsg').textContent = '今は準備中です　魔王城のサーバーが動き出したら使えます'; return; }
+  if (!lateSpend(COST_BG)) { $('bgMsg').textContent = 'ラテが足りません（あと' + (COST_BG - lateNow()) + 'ラテ）　ミニゲームで貯められます'; return; }
   prepareNotify();
   var model = $('bgMode').value;
   $('bgRun').disabled = true;
@@ -380,10 +423,14 @@ $('bgRun').addEventListener('click', function(){
     return r.json().then(function(j){ if (!r.ok) throw new Error(j.error || 'エラー'); return j; });
   }).then(function(j){
     $('bgMsg').textContent = '魔王の魔力SI発動中（少し待ちます）';
+    var bgT0 = Date.now();
+    var bgTyp = ($('bgMode').value === 'biref') ? 120 : 12;
+    progSet('bgBar', 'bgFill', 0);
     var iv = setInterval(function(){
       fetch(API_BASE + '/api/job/' + j.job_id).then(function(r){ return r.json(); }).then(function(st){
         if (st.status === 'done'){
           clearInterval(iv);
+          progSet('bgBar', 'bgFill', 100);
           var img = new Image();
           img.src = API_BASE + '/api/result/' + j.job_id + '.png';
           img.alt = '背景透過の結果';
@@ -399,13 +446,21 @@ $('bgRun').addEventListener('click', function(){
           $('bgRun').disabled = false;
         } else if (st.status === 'error'){
           clearInterval(iv);
-          $('bgMsg').textContent = '失敗しました：' + (st.error || '');
+          progHide('bgBar');
+          lateRefund(COST_BG);
+          $('bgMsg').textContent = '失敗しました：' + (st.error || '') + '　ラテは戻しました';
           $('bgRun').disabled = false;
+        } else {
+          var bp = progPct(bgT0, bgTyp);
+          progSet('bgBar', 'bgFill', bp);
+          $('bgMsg').textContent = '魔王の魔力SI発動中　約' + bp + '%（目安）';
         }
       }).catch(function(){});
     }, 2000);
   }).catch(function(e){
-    $('bgMsg').textContent = '失敗しました：サーバーと通信できませんでした';
+    progHide('bgBar');
+    lateRefund(COST_BG);
+    $('bgMsg').textContent = '失敗しました：サーバーと通信できませんでした　ラテは戻しました';
     $('bgRun').disabled = false;
   });
 });
@@ -527,34 +582,48 @@ function ukBrowser(){
     }, 'image/png');
   });
 }
-function ukAi(mode){
+function ukAi(mode, size){
+  var ukCost = size === '4k' ? COST_UK_4K : COST_UK_AI;
+  var ukTyp = size === '4k' ? 180 : 45;
+  if (!lateSpend(ukCost)) { $('ukMsg').textContent = 'ラテが足りません（あと' + (ukCost - lateNow()) + 'ラテ）　ミニゲームで貯められます'; $('ukRun').disabled = false; return; }
   $('ukMsg').textContent = '送信中';
-  fetch(API_BASE + '/api/upscale?mode=' + mode, { method: 'POST', body: ukFile }).then(function(r){
+  fetch(API_BASE + '/api/upscale?mode=' + mode + '&size=' + size, { method: 'POST', body: ukFile }).then(function(r){
     return r.json().then(function(j){ if (!r.ok) throw new Error(j.error || 'エラー'); return j; });
   }).then(function(j){
+    var ukT0 = Date.now();
+    progSet('ukBar', 'ukFill', 0);
     var iv = setInterval(function(){
       fetch(API_BASE + '/api/job/' + j.job_id).then(function(r){ return r.json(); }).then(function(st){
         if (st.status === 'done'){
           clearInterval(iv);
-          ukShowResult(API_BASE + '/api/result/' + j.job_id + '.png', '2k_ai.png', 'できました');
-          storeJob(j.job_id, '魔王の魔力SI拡大');
+          progSet('ukBar', 'ukFill', 100);
+          ukShowResult(API_BASE + '/api/result/' + j.job_id + '.png', size === '4k' ? '4k_ai.png' : '2k_ai.png', 'できました');
+          storeJob(j.job_id, size === '4k' ? '魔王の魔力SI拡大（4K）' : '魔王の魔力SI拡大');
           $('ctaCard').style.display = 'block';
           notifyDone('魔王の魔力SI拡大ができました', '結果を確認してください');
         } else if (st.status === 'error'){
           clearInterval(iv);
-          $('ukMsg').textContent = '失敗しました：' + (st.error || '');
+          progHide('ukBar');
+          lateRefund(ukCost);
+          $('ukMsg').textContent = '失敗しました：' + (st.error || '') + '　ラテは戻しました';
           $('ukRun').disabled = false;
         } else if (st.status === 'waiting'){
+          progSet('ukBar', 'ukFill', progPct(ukT0, 300));
           $('ukMsg').textContent = '魔王城で制作中です　空き次第はじめます';
         } else if (st.status === 'processing'){
-          $('ukMsg').textContent = '魔王の魔力SI発動中（混み具合で時間が変わります）';
+          var up = progPct(ukT0, ukTyp);
+          progSet('ukBar', 'ukFill', up);
+          $('ukMsg').textContent = '魔王の魔力SI発動中　約' + up + '%（目安）';
         } else {
+          progSet('ukBar', 'ukFill', progPct(ukT0, 120));
           $('ukMsg').textContent = '順番待ちです';
         }
       }).catch(function(){});
     }, 3000);
   }).catch(function(e){
-    $('ukMsg').textContent = '失敗しました：サーバーと通信できませんでした';
+    progHide('ukBar');
+    lateRefund(ukCost);
+    $('ukMsg').textContent = '失敗しました：サーバーと通信できませんでした　ラテは戻しました';
     $('ukRun').disabled = false;
   });
 }
@@ -564,9 +633,10 @@ $('ukRun').addEventListener('click', function(){
   $('ukRun').disabled = true;
   $('ukOut').style.display = 'none';
   $('ukDl').style.display = 'none';
+  progHide('ukBar');
   if (method === 'browser') ukBrowser();
   else if (!serverReady) { $('ukMsg').textContent = '今は準備中です　魔王城のサーバーが動き出したら使えます'; $('ukRun').disabled = false; }
-  else { prepareNotify(); ukAi(method === 'ai_anime' ? 'anime' : 'general'); }
+  else { prepareNotify(); ukAi(method.indexOf('anime') >= 0 ? 'anime' : 'general', method.slice(-3) === '_4k' ? '4k' : '2k'); }
 });
 
 /* ---------- 円形アイコン ---------- */
