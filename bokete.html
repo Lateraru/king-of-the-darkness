@@ -25,6 +25,10 @@
 .err{color:#ff9b9e;white-space:pre-line}
 input[type="file"]{color:var(--text);max-width:100%}
 #waitMsg{color:var(--muted);white-space:pre-line}
+#progBox{margin:10px 0}
+#progTrack{background:var(--panel2);border:1px solid var(--line);border-radius:8px;height:14px;overflow:hidden}
+#progBar{height:100%;width:0%;background:var(--red);transition:width .6s ease}
+#progLabel{color:var(--muted);font-size:.9rem;margin-top:6px}
 </style>
 </head>
 <body>
@@ -64,6 +68,10 @@ input[type="file"]{color:var(--text);max-width:100%}
       <button class="skill" id="btnAgain" hidden>もう一回ボケて</button>
     </div>
     <p id="waitMsg"></p>
+    <div id="progBox" hidden>
+      <div id="progTrack"><div id="progBar"></div></div>
+      <div id="progLabel"></div>
+    </div>
     <p class="err" id="errMsg"></p>
     <div id="results"></div>
   </div>
@@ -100,6 +108,9 @@ const preview = document.getElementById("preview");
 const btnBoke = document.getElementById("btnBoke");
 const btnAgain = document.getElementById("btnAgain");
 const waitMsg = document.getElementById("waitMsg");
+const progBox = document.getElementById("progBox");
+const progBar = document.getElementById("progBar");
+const progLabel = document.getElementById("progLabel");
 const errMsg = document.getElementById("errMsg");
 const results = document.getElementById("results");
 
@@ -137,6 +148,9 @@ async function askBoke(){
   errMsg.textContent = "";
   results.innerHTML = "";
   waitMsg.textContent = "2人が写真を見ています\n混んでいると時間がかかることがあります";
+  progBox.hidden = false;
+  progBar.style.width = "2%";
+  progLabel.textContent = "受け付けました 2%（目安）";
   try {
     const res = await fetch(API_BASE + "/api/bokete", {
       method: "POST",
@@ -153,6 +167,10 @@ async function askBoke(){
       if(!dj.ok) throw new Error(dj.message || "ボケられませんでした");
       if(dj.state === "done"){ d = dj; break; }
       if(dj.state === "failed") throw new Error(dj.message || "ボケられませんでした");
+      if(typeof dj.progress === "number"){
+        progBar.style.width = dj.progress + "%";
+        progLabel.textContent = (dj.stage_label || "考えています") + " " + dj.progress + "%（目安）";
+      }
     }
     if(!d) throw new Error("時間がかかりすぎました\n時間をおいて、もう一度試してね");
     if(!d.captions || !d.captions.length) throw new Error("ボケられませんでした\n時間をおいて、もう一度試してね");
@@ -176,6 +194,7 @@ async function askBoke(){
     busy = false;
     btnBoke.disabled = false;
     waitMsg.textContent = "";
+    progBox.hidden = true;
   }
 }
 btnBoke.addEventListener("click", askBoke);
