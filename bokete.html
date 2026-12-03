@@ -143,8 +143,18 @@ async function askBoke(){
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify({image: imgB64})
     });
-    const d = await res.json();
-    if(!d.ok) throw new Error(d.message || "ボケられませんでした");
+    const d0 = await res.json();
+    if(!d0.ok) throw new Error(d0.message || "ボケられませんでした");
+    let d = null;
+    for(let i = 0; i < 90; i++){
+      await new Promise(r => setTimeout(r, 4000));
+      const r2 = await fetch(API_BASE + "/api/bokete/result?id=" + encodeURIComponent(d0.job_id));
+      const dj = await r2.json();
+      if(!dj.ok) throw new Error(dj.message || "ボケられませんでした");
+      if(dj.state === "done"){ d = dj; break; }
+      if(dj.state === "failed") throw new Error(dj.message || "ボケられませんでした");
+    }
+    if(!d) throw new Error("時間がかかりすぎました\n時間をおいて、もう一度試してね");
     for(const c of d.captions){
       const div = document.createElement("div");
       div.className = "boke " + c.who;
