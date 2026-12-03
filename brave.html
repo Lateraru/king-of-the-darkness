@@ -678,6 +678,11 @@ function toWorld(p){
     var aaa = adx/A_C, abb = ady/A_S;
     return {x:(aaa + abb)/2, y:(abb - aaa)/2};
   }
+  if(G && G.mode === 'hut'){
+    var hdx = p.x - H_OX, hdy = p.y - H_OY;
+    var haa = hdx/0.5, hbb = hdy/0.25;
+    return {x:(haa + hbb)/2, y:(hbb - haa)/2};
+  }
   if(G && isoOn()){
     var dx = p.x - G.cam.ox, dy = p.y - G.cam.oy, lift = 0, wx = 0, wy = 0;
     for(var ii=0; ii<3; ii++){
@@ -691,14 +696,18 @@ function toWorld(p){
 var ISO_C = 0.5, ISO_S = 0.25;
 function isoOn(){ return !!(G && G.mode === 'field' && imgOk(IMG.map)); }
 var A_C = 0.5, A_S = 0.25, A_OX = 325, A_OY = 170;
+var HUT_W = 520, HUT_H = 400, H_OX = 240, H_OY = 205;
+var HUT_DOOR = {x: MON_SPOT.x - 92, y: MON_SPOT.y - 2};
 function bossIso(){ return !!(G && G.mode === 'boss'); }
 function vx(x, y){
   if(G.mode === 'boss') return A_OX + (x - (y === undefined ? x : y)) * A_C;
+  if(G.mode === 'hut') return H_OX + (x - (y === undefined ? x : y)) * 0.5;
   if(isoOn()) return G.cam.ox + (x - y) * ISO_C;
   return x - G.cam.x;
 }
 function vy(x, y){
   if(G.mode === 'boss'){ var yy = (y === undefined ? x : y); return A_OY + (x + yy) * A_S; }
+  if(G.mode === 'hut'){ var hy = (y === undefined ? x : y); return H_OY + (x + hy) * 0.25; }
   if(isoOn()) return G.cam.oy + (x + y) * ISO_S - liftAt(x, y);
   return (y - G.cam.y) * QV - liftAt(x, y);
 }
@@ -1385,7 +1394,8 @@ function stepField(dt){
   else if(G.area === 2 && !G.joined.gyutan && dist(G.ctrl, G.gyutan) < 64) joinMember('gyutan');
   if(G.travelCd > 0) G.travelCd -= dt;
   if(!G.over && G.travelCd <= 0){
-    if(G.area === 1 && dist(G.ctrl, GATE) < 48){
+    if(G.area === 1 && dist(G.ctrl, HUT_DOOR) < 40){ enterHut(); }
+    else if(G.area === 1 && dist(G.ctrl, GATE) < 48){
       if(!G.joined.sero){
         if(G.t - (G.gateHintT || -9) > 5){ G.gateHintT = G.t; setMsg('門の先は巨人の領域　まず星狼と合流しよう'); addFloat(GATE.x, GATE.y - 30, 'まず星狼と合流しよう', '#ffd94d'); }
       } else if(G.stage >= 3) goArea(2);
@@ -1418,6 +1428,27 @@ var BOSS_DEFS = {
   stone: {name:'石の巨人', hp:1500, armHp:260, atk:3.4, slam:12, sweep:10, rings:false, reward:100},
   iron:  {name:'鉄の巨人', hp:1800, armHp:380, atk:2.6, slam:26, sweep:20, rings:true, reward:300}
 };
+function enterHut(){
+  G.mode = 'hut';
+  var p = G.ctrl; p.x = HUT_W/2; p.y = HUT_H - 84; p.tx = p.x; p.ty = p.y; p.focus = null; p.walk = 0;
+  setMsg('魔王城の小屋\n魔王っちで育てたモンスターがここでぼうけんの仲間になります（仲間入りは準備中）');
+}
+function exitHut(){
+  G.mode = 'field';
+  var p = G.ctrl; p.x = HUT_DOOR.x; p.y = HUT_DOOR.y + 54; p.tx = p.x; p.ty = p.y; p.focus = null; p.walk = 0;
+  G.travelCd = 1.5;
+}
+function stepHut(dt){
+  var p = G.ctrl; if(!p || p.down) return;
+  p.tx = Math.max(30, Math.min(HUT_W - 30, p.tx));
+  p.ty = Math.max(112, Math.min(HUT_H - 18, p.ty));
+  if(G.steer){ moveToward(p, p.x + G.steer.x*120, p.y + G.steer.y*120, dt, Math.max(0.35, G.steer.mag)); }
+  else if(Math.hypot(p.tx - p.x, p.ty - p.y) > 8) moveToward(p, p.tx, p.ty, dt);
+  else p.walk = 0;
+  p.x = Math.max(34, Math.min(HUT_W - 34, p.x));
+  p.y = Math.max(118, Math.min(HUT_H - 22, p.y));
+  if(p.y > HUT_H - 48 && Math.abs(p.x - HUT_W/2) < 54) exitHut();
+}
 function enterBoss(kind){
   kind = kind || 'iron';
   var def = BOSS_DEFS[kind];
@@ -1890,6 +1921,7 @@ function step(dt){
   stepSkills(dt);
   stepRewind(dt);
   if(G.mode === 'field') stepField(dt);
+  else if(G.mode === 'hut') stepHut(dt);
   else { stepPlayerBoss(dt); party().forEach(function(m){ if(m !== G.ctrl) stepCompanion(m, dt, ANCHORS[m.kind]); }); stepBossEntity(dt); stepProjectiles(dt); }
   if(G.healCd > 0) G.healCd -= dt;
   if(G.areaBannerT > 0) G.areaBannerT -= dt;
@@ -1954,6 +1986,79 @@ function drawHut(){
   ctx.fillStyle = '#fff'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center';
   ctx.fillText('魔王城の小屋', 0, -68);
   ctx.restore();
+}
+function hutPt(x, y){ return [H_OX + (x - y) * 0.5, H_OY + (x + y) * 0.25]; }
+function drawHutRoom(){
+  ctx.fillStyle = '#17101f'; ctx.fillRect(0, 0, W, H);
+  var CS = 52, gx, gy;
+  for(gy = 0; gy < HUT_H/CS; gy++) for(gx = 0; gx < HUT_W/CS; gx++){
+    var x0 = gx*CS, y0 = gy*CS;
+    var pT = hutPt(x0, y0), pR = hutPt(x0+CS, y0), pB = hutPt(x0+CS, y0+CS), pL = hutPt(x0, y0+CS);
+    ctx.fillStyle = ((gx + gy) % 2 === 0) ? '#8a6a48' : '#7d5f3e';
+    ctx.beginPath(); ctx.moveTo(pT[0], pT[1]); ctx.lineTo(pR[0], pR[1]); ctx.lineTo(pB[0], pB[1]); ctx.lineTo(pL[0], pL[1]); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(60,40,20,0.35)'; ctx.lineWidth = 1; ctx.stroke();
+  }
+  /* 北の壁 */
+  var nw0 = hutPt(0, 0), nw1 = hutPt(HUT_W, 0), WH = 118;
+  ctx.fillStyle = '#6e5138';
+  ctx.beginPath(); ctx.moveTo(nw0[0], nw0[1]); ctx.lineTo(nw1[0], nw1[1]); ctx.lineTo(nw1[0], nw1[1] - WH); ctx.lineTo(nw0[0], nw0[1] - WH); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(40,26,14,0.5)';
+  for(var wl = 1; wl <= 3; wl++){ var wy = nw0[1] - WH * wl/4; ctx.beginPath(); ctx.moveTo(nw0[0], wy); ctx.lineTo(nw1[0], nw1[1] - WH * wl/4); ctx.stroke(); }
+  /* 西の壁 */
+  var ww1 = hutPt(0, HUT_H);
+  ctx.fillStyle = '#644832';
+  ctx.beginPath(); ctx.moveTo(nw0[0], nw0[1]); ctx.lineTo(ww1[0], ww1[1]); ctx.lineTo(ww1[0], ww1[1] - WH); ctx.lineTo(nw0[0], nw0[1] - WH); ctx.closePath(); ctx.fill();
+  /* 窓（月明かり） */
+  var win = hutPt(70, 0);
+  ctx.fillStyle = '#bcd6f5'; ctx.fillRect(win[0] - 24, win[1] - 96, 48, 56);
+  ctx.strokeStyle = '#4a3826'; ctx.lineWidth = 4; ctx.strokeRect(win[0] - 24, win[1] - 96, 48, 56);
+  ctx.beginPath(); ctx.moveTo(win[0], win[1] - 96); ctx.lineTo(win[0], win[1] - 40); ctx.moveTo(win[0] - 24, win[1] - 68); ctx.lineTo(win[0] + 24, win[1] - 68); ctx.stroke();
+  /* 暖炉 */
+  var fp = hutPt(452, 0);
+  ctx.fillStyle = '#4a3a30'; ctx.fillRect(fp[0] - 34, fp[1] - 92, 68, 62);
+  ctx.fillStyle = '#241a14'; ctx.fillRect(fp[0] - 24, fp[1] - 78, 48, 48);
+  var fl = 1 + Math.sin(G.t * 9) * 0.16 + Math.sin(G.t * 23) * 0.07;
+  ctx.fillStyle = 'rgba(255,150,50,0.28)'; ctx.beginPath(); ctx.ellipse(fp[0], fp[1] - 44, 34 * fl, 26 * fl, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#ff9a3c'; ctx.beginPath(); ctx.ellipse(fp[0], fp[1] - 40, 13 * fl, 19 * fl, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#ffd94d'; ctx.beginPath(); ctx.ellipse(fp[0], fp[1] - 36, 6.5 * fl, 11 * fl, 0, 0, 7); ctx.fill();
+  /* 説明の看板 */
+  ctx.fillStyle = '#8a6a4a'; ctx.fillRect(196, 128, 328, 74);
+  ctx.strokeStyle = '#5d4230'; ctx.lineWidth = 5; ctx.strokeRect(196, 128, 328, 74);
+  ctx.fillStyle = '#fff7e6'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('魔王っちで育てたモンスターが', 360, 158);
+  ctx.fillText('ここでぼうけんの仲間になります', 360, 180);
+  ctx.fillStyle = '#a33a3d'; ctx.fillRect(448, 106, 76, 24);
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 12px sans-serif';
+  ctx.fillText('仲間入りは準備中', 486, 122);
+  /* ラグ */
+  var rc = hutPt(HUT_W/2, HUT_H/2 + 36);
+  ctx.fillStyle = 'rgba(130,44,64,0.6)'; ctx.beginPath(); ctx.ellipse(rc[0], rc[1], 96, 42, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,217,77,0.55)'; ctx.lineWidth = 2; ctx.stroke();
+  /* モンスターの寝床（西の隅） */
+  var nest = hutPt(96, 296);
+  ctx.fillStyle = '#c9a86a'; ctx.beginPath(); ctx.ellipse(nest[0], nest[1], 52, 22, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#a8894f'; ctx.lineWidth = 2;
+  for(var ns = -2; ns <= 2; ns++){ ctx.beginPath(); ctx.moveTo(nest[0] - 40, nest[1] + ns * 6); ctx.quadraticCurveTo(nest[0], nest[1] + ns * 6 - 7, nest[0] + 40, nest[1] + ns * 6); ctx.stroke(); }
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('モンスターの寝床', nest[0], nest[1] - 30);
+  /* テーブル（東） */
+  var tb = hutPt(414, 252);
+  ctx.fillStyle = '#6e5138'; ctx.fillRect(tb[0] - 8, tb[1] + 2, 6, 20); ctx.fillRect(tb[0] + 34, tb[1] + 12, 6, 20);
+  ctx.fillStyle = '#96754f'; ctx.beginPath(); ctx.ellipse(tb[0] + 14, tb[1] + 2, 52, 20, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#ffd94d'; ctx.beginPath(); ctx.ellipse(tb[0] + 2, tb[1] - 2, 7, 4, 0, 0, 7); ctx.fill();
+  /* 出口（南の赤いマット） */
+  var d0 = hutPt(HUT_W/2 - 46, HUT_H), d1 = hutPt(HUT_W/2 + 46, HUT_H), d2 = hutPt(HUT_W/2 + 46, HUT_H - 38), d3 = hutPt(HUT_W/2 - 46, HUT_H - 38);
+  ctx.fillStyle = '#a33a3d';
+  ctx.beginPath(); ctx.moveTo(d0[0], d0[1]); ctx.lineTo(d1[0], d1[1]); ctx.lineTo(d2[0], d2[1]); ctx.lineTo(d3[0], d3[1]); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,220,120,' + (0.55 + Math.sin(G.t * 3) * 0.3).toFixed(2) + ')'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+  var dl = hutPt(HUT_W/2, HUT_H);
+  ctx.fillText('出る', dl[0], dl[1] + 22);
+  /* 主人公 */
+  drawChibi(G.ctrl);
+  /* 部屋名 */
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('魔王城の小屋', W/2, 40);
 }
 function drawMonsterShape(m, x, y){
   var sp = m.species, t = G ? G.t : 0;
@@ -2787,7 +2892,7 @@ function draw(){
   if(!G) return;
   ctx.save();
   if(G.shake > 0) ctx.translate((Math.random()*2-1)*5*G.shake*3, (Math.random()*2-1)*5*G.shake*3);
-  if(G.mode === 'field') drawField(); else drawBoss();
+  if(G.mode === 'field') drawField(); else if(G.mode === 'hut') drawHutRoom(); else drawBoss();
   ctx.restore();
   drawCutin();
   if(G.mode === 'field' && (G.over || G.clear)){
@@ -2986,7 +3091,7 @@ requestAnimationFrame(loop);
 /* テスト用ハンドル */
 var TEX_STATS = {rock:0, earth:0, steps:0};
 window.__BR = { get G(){ return G; }, IMG:IMG, freshGame:freshGame, step:step, enterBoss:enterBoss,
-  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect };
+  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect };
 </script>
 </body>
 </html>
