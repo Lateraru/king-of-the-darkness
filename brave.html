@@ -284,6 +284,9 @@ var WORLD_W = 2080, WORLD_H = 1640, TILE = 40;
 var AREA_W = {1: 2080, 2: 2880}, AREA_H = {1: 1640, 2: 2280};
 function areaW(){ return (G && G.area === 2) ? AREA_W[2] : AREA_W[1]; }
 function areaH(){ return (G && G.area === 2) ? AREA_H[2] : AREA_H[1]; }
+var MAP_PX_W = 1680, MAP_PX_H = 1320;
+function mapScaleX(){ return MAP_PX_W / areaW(); }
+function mapScaleY(){ return MAP_PX_H / areaH(); }
 var CLIFF_H = 360;
 var GATE = {x: AREA_W[1]/2, y: 66, r: 52};
 var SERO_SPOT = {x: AREA_W[1]/2 + 40, y: AREA_H[1] - 340};
@@ -588,11 +591,11 @@ function drawTerrainTops(){
       var sx = cx0*TCELL, sw = (cx-cx0)*TCELL, sy = cy*TCELL, dy = sy - liftPx(L)/QV;
       if(L === 2){
         for(var gx=cx0; gx<cx; gx++){
-          if(gx >= 19 && gx <= 22){ ctx.drawImage(IMG.map, gx*TCELL, sy, TCELL, TCELL, gx*TCELL, dy, TCELL, TCELL); }
+          if(gx >= curCols()/2 - 1 && gx <= curCols()/2 + 2){ ctx.drawImage(IMG.map, gx*TCELL*mapScaleX(), sy*mapScaleY(), TCELL*mapScaleX(), TCELL*mapScaleY(), gx*TCELL, dy, TCELL, TCELL); }
           else { ctx.save(); ctx.translate(0, -liftPx(2)/QV); drawTileCell(IMG.grassA, gx, cy, 7); ctx.restore(); }
         }
       } else {
-        ctx.drawImage(IMG.map, sx, sy, sw, TCELL, sx, dy, sw, TCELL);
+        ctx.drawImage(IMG.map, sx*mapScaleX(), sy*mapScaleY(), sw*mapScaleX(), TCELL*mapScaleY(), sx, dy, sw, TCELL);
       }
     }
   }
@@ -620,7 +623,7 @@ function drawRampCell(cx, cy){
   for(var s=0;s<4;s++){
     var hC = hF(cx*TCELL+20, cy*TCELL + s*10 + 5);
     var sx0 = vx(cx*TCELL, cy*TCELL + s*10), sy0 = vy(cx*TCELL, cy*TCELL + s*10);
-    ctx.drawImage(IMG.map, cx*TCELL, cy*TCELL + s*10, TCELL, 10, sx0, sy0, TCELL, 10*QV + 1);
+    ctx.drawImage(IMG.map, cx*TCELL*mapScaleX(), (cy*TCELL + s*10)*mapScaleY(), TCELL*mapScaleX(), 10*mapScaleY(), sx0, sy0, TCELL, 10*QV + 1);
     ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(sx0, sy0 + 10*QV - 1.5, TCELL, 1.5);
   }
 }
@@ -2353,13 +2356,13 @@ function drawIsoGround(){
       if(L === 2){
         for(var gx=cx0; gx<cx; gx++){
           ctx.save(); isoCTM(liftPx(2));
-          if(gx >= 19 && gx <= 22) ctx.drawImage(IMG.map, gx*TCELL, sy, TCELL, TCELL, gx*TCELL, sy, TCELL, TCELL);
+          if(gx >= curCols()/2 - 1 && gx <= curCols()/2 + 2) ctx.drawImage(IMG.map, gx*TCELL*mapScaleX(), sy*mapScaleY(), TCELL*mapScaleX(), TCELL*mapScaleY(), gx*TCELL, sy, TCELL, TCELL);
           else ctx.drawImage(IMG.grassA, 0, 0, IMG.grassA.naturalWidth, IMG.grassA.naturalHeight, gx*TCELL, sy, TCELL, TCELL);
           ctx.restore();
         }
       } else {
         ctx.save(); isoCTM(liftPx(L));
-        ctx.drawImage(IMG.map, sx, sy, sw, TCELL, sx, sy, sw, TCELL);
+        ctx.drawImage(IMG.map, sx*mapScaleX(), sy*mapScaleY(), sw*mapScaleX(), TCELL*mapScaleY(), sx, sy, sw, TCELL);
         ctx.restore();
       }
     }
@@ -2414,7 +2417,7 @@ function drawRampIso(cx, cy){
     if(IMG.texSteps && imgOk(IMG.texSteps)){ TEX_STATS.steps++;
       ctx.drawImage(IMG.texSteps, (cx*160 + s*40) % 448, s*96, 320, 96, cx*TCELL, wy, TCELL, 10);
     } else {
-      ctx.drawImage(IMG.map, cx*TCELL, wy, TCELL, 10, cx*TCELL, wy, TCELL, 10);
+      ctx.drawImage(IMG.map, cx*TCELL*mapScaleX(), wy*mapScaleY(), TCELL*mapScaleX(), 10*mapScaleY(), cx*TCELL, wy, TCELL, 10);
     }
     ctx.restore();
     ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1.5;
