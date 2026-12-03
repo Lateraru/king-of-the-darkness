@@ -141,9 +141,9 @@ function drawTileCell(im, tx, ty, salt){
 }
 /* 森の床セルかどうか（従来の drawField 判定と同一） */
 function forestCellAt(tx, ty){
-  var edgeBand = tx < 2 || ty < 2 || tx >= WORLD_W/TILE-2 || ty >= WORLD_H/TILE-2;
+  var edgeBand = tx < 2 || ty < 2 || tx >= areaW()/TILE-2 || ty >= areaH()/TILE-2;
   var ff = curFF()[tx+','+ty] || (edgeBand && tileHash(tx, ty+999) % 2 === 0);
-  return !!ff && Math.abs(tx*TILE + TILE/2 - WORLD_W/2) > 76;
+  return !!ff && Math.abs(tx*TILE + TILE/2 - areaW()/2) > 76;
 }
 /* セル中心の有機的なブロブ形でクリップする（ふちのギザギザ用、決定的） */
 function blobClip(tx, ty, seed){
@@ -161,7 +161,7 @@ function blobClip(tx, ty, seed){
 }
 /* 土の道の輪郭を決定的な波形でクリップする（直線のふちを有機的に崩す） */
 function dirtClipPath(){
-  var L = WORLD_W/2 - 56, R = WORLD_W/2 + 56, T = 90, B = WORLD_H, ST = 26;
+  var L = areaW()/2 - 56, R = areaW()/2 + 56, T = 90, B = areaH(), ST = 26;
   function jx(y, s){ return tileHash(s, Math.round(y/7)) % 13 - 6; }
   function jy(x, s){ return tileHash(Math.round(x/7), s) % 11 - 5; }
   var x, y;
@@ -280,12 +280,15 @@ function addLate(n){
 function getLate(){ var s = loadShared(); return s.wallet.late; }
 
 /* ---------- ゲーム状態 ---------- */
-var WORLD_W = 1680, WORLD_H = 1320, TILE = 40;
+var WORLD_W = 2080, WORLD_H = 1640, TILE = 40;
+var AREA_W = {1: 2080, 2: 2880}, AREA_H = {1: 1640, 2: 2280};
+function areaW(){ return (G && G.area === 2) ? AREA_W[2] : AREA_W[1]; }
+function areaH(){ return (G && G.area === 2) ? AREA_H[2] : AREA_H[1]; }
 var CLIFF_H = 360;
-var GATE = {x: WORLD_W/2, y: 66, r: 52};
-var SERO_SPOT = {x: WORLD_W/2 + 40, y: WORLD_H - 340};
-var GYUTAN_SPOT = {x: WORLD_W/2 + 150, y: 215};
-var MON_SPOT = {x: WORLD_W/2 - 250, y: WORLD_H - 150};
+var GATE = {x: AREA_W[1]/2, y: 66, r: 52};
+var SERO_SPOT = {x: AREA_W[1]/2 + 40, y: AREA_H[1] - 340};
+var GYUTAN_SPOT = {x: AREA_W[1]/2 + 150, y: 215};
+var MON_SPOT = {x: AREA_W[1]/2 - 250, y: AREA_H[1] - 150};
 var MON_SPECIES = {
   cerberus:{label:'ケルベロス', hp:150, atk:12, range:52, interval:0.6, speed:168},
   kraken:{label:'クラーケン', hp:140, atk:10, range:64, interval:0.8, speed:138},
@@ -304,8 +307,8 @@ function monTemper(species, variant){
   if(species === 'ghost' || species === 'slime') return 'guard';
   return 'balance';
 }
-var GATE2 = {x: WORLD_W/2, y: 66, r: 52};
-var GATE2_BACK = {x: WORLD_W/2, y: WORLD_H - 70, r: 52};
+var GATE2 = {x: AREA_W[2]/2, y: 66, r: 52};
+var GATE2_BACK = {x: AREA_W[2]/2, y: AREA_H[2] - 70, r: 52};
 var GYUTAN2_SPOT = {x: 1150, y: 620};
 var AREA_NAMES = {1:'北の森', 2:'門の向こうの荒野'};
 function northGate(){ return (G && G.area === 2) ? GATE2 : GATE; }
@@ -317,7 +320,7 @@ function goArea(n){
   else G.mobs = G.areaMobs[n];
   G.circle = null; G.steer = null; G.playerMove = null; G.travelCd = 1.0; G.areaBannerT = 2.4;
   var P = party();
-  var ex = WORLD_W/2, ey = n === 2 ? WORLD_H - 140 : 210;
+  var ex = (n === 2 ? AREA_W[2] : AREA_W[1])/2, ey = n === 2 ? AREA_H[2] - 140 : 210;
   P[0].x = ex; P[0].y = ey; P[0].tx = ex; P[0].ty = ey;
   if(P[1]){ P[1].x = ex - 62; P[1].y = ey + 34; P[1].tx = P[1].x; P[1].ty = P[1].y; }
   if(P[2]){ P[2].x = ex + 62; P[2].y = ey + 34; P[2].tx = P[2].x; P[2].ty = P[2].y; }
@@ -369,7 +372,7 @@ function freshGame(){
   G = {
     mode:'field', t:0, over:false, clear:false, started:false, guard:false,
     cam:{x:0,y:0,ox:270,oy:60}, late: getLate(), coins:0, kills:0,
-    player: newMember('player','ゲスト', WORLD_W/2, WORLD_H-180, 130, 11, 48, 0.55, 158),
+    player: newMember('player','ゲスト', AREA_W[1]/2, AREA_H[1]-180, 130, 11, 48, 0.55, 158),
     sero:   newMember('sero','星狼', SERO_SPOT.x, SERO_SPOT.y, 95, 8, 250, 0.9, 150),
     gyutan: newMember('gyutan','ぎゅーたん', GYUTAN_SPOT.x, GYUTAN_SPOT.y, 150, 13, 54, 0.7, 150),
     mobs:[], parts:[], floats:[], fx:[], projs:[], hitstop:0, slashSeq:null, starSeq:null,
@@ -453,15 +456,17 @@ function spawnFieldMobs(){
   var spots = [
     ['slime',300,980],['slime',520,900],['ghost',1150,940],['slime',840,760],
     ['ghost',420,640],['cerberus',1240,620],['slime',700,520],['ghost',1020,430],
-    ['cerberus',560,330],['slime',900,250],['ghost',1180,240],['cerberus',840,470]
+    ['cerberus',560,330],['slime',900,250],['ghost',1180,240],['cerberus',840,470],
+    ['slime',1500,1200],['ghost',1750,700],['cerberus',1350,1450],['slime',420,1420],
+    ['ghost',1850,1250],['cerberus',1650,300]
   ];
   for(var i=0;i<spots.length;i++) spawnMob(spots[i][0], spots[i][1], spots[i][2]);
 }
 /* 木（障害物） */
 var TREES = [];
 (function(){ var seed=7; function rnd(){ seed=(seed*16807)%2147483647; return seed/2147483647; }
-  for(var i=0;i<70;i++){ var x=60+rnd()*(WORLD_W-120), y=120+rnd()*(WORLD_H-260);
-    if(Math.abs(x-WORLD_W/2)<110 && y>180) continue;
+  for(var i=0;i<105;i++){ var x=60+rnd()*(AREA_W[1]-120), y=120+rnd()*(AREA_H[1]-260);
+    if(Math.abs(x-AREA_W[1]/2)<110 && y>180) continue;
     if(Math.hypot(x-GATE.x,y-GATE.y)<130) continue;
     TREES.push({x:x,y:y,r:20+rnd()*10}); }
 })();
@@ -478,10 +483,10 @@ var FF_CELLS = {};
 var PROPS = [];
 (function(){ var seed=41; function rnd(){ seed=(seed*16807)%2147483647; return seed/2147483647; }
   var kinds = ['stump','rock','mushroom'];
-  for(var i=0;i<16;i++){ var x = 70+rnd()*(WORLD_W-140), y = 150+rnd()*(WORLD_H-300);
-    if(Math.abs(x-WORLD_W/2) < 105) continue;
+  for(var i=0;i<24;i++){ var x = 70+rnd()*(AREA_W[1]-140), y = 150+rnd()*(AREA_H[1]-300);
+    if(Math.abs(x-AREA_W[1]/2) < 105) continue;
     if(Math.hypot(x-GATE.x, y-GATE.y) < 150) continue;
-    if(Math.hypot(x-WORLD_W/2, y-(WORLD_H-180)) < 130) continue;
+    if(Math.hypot(x-AREA_W[1]/2, y-(AREA_H[1]-180)) < 130) continue;
     var ex = (x-240)/95, ey = (y-380)/58; if(ex*ex+ey*ey < 1.2) continue;
     PROPS.push({kind:kinds[i%3], x:x, y:y, s:0.85+rnd()*0.4});
   }
@@ -489,9 +494,9 @@ var PROPS = [];
 /* 第2フィールド（門の向こうの荒野）の木・小物・森床 */
 var TREES2 = [];
 (function(){ var seed=19; function rnd(){ seed=(seed*16807)%2147483647; return seed/2147483647; }
-  for(var i=0;i<44;i++){ var x=60+rnd()*(WORLD_W-120), y=120+rnd()*(WORLD_H-260);
-    if(Math.abs(x-WORLD_W/2)<110 && y>180) continue;
-    if(Math.hypot(x-840,y-66)<130 || Math.hypot(x-840,y-1250)<130) continue;
+  for(var i=0;i<130;i++){ var x=60+rnd()*(AREA_W[2]-120), y=120+rnd()*(AREA_H[2]-260);
+    if(Math.abs(x-AREA_W[2]/2)<110 && y>180) continue;
+    if(Math.hypot(x-AREA_W[2]/2,y-66)<130 || Math.hypot(x-AREA_W[2]/2,y-(AREA_H[2]-70))<130) continue;
     if(Math.hypot(x-1150,y-620)<120) continue;
     TREES2.push({x:x,y:y,r:20+rnd()*10}); }
 })();
@@ -506,43 +511,49 @@ var FF_CELLS2 = {};
 var PROPS2 = [];
 (function(){ var seed=97; function rnd(){ seed=(seed*16807)%2147483647; return seed/2147483647; }
   var kinds = ['rock','rock','stump','mushroom'];
-  for(var i=0;i<20;i++){ var x = 70+rnd()*(WORLD_W-140), y = 150+rnd()*(WORLD_H-300);
-    if(Math.abs(x-WORLD_W/2)<100 && y>180) continue;
+  for(var i=0;i<58;i++){ var x = 70+rnd()*(AREA_W[2]-140), y = 150+rnd()*(AREA_H[2]-300);
+    if(Math.abs(x-AREA_W[2]/2)<100 && y>180) continue;
     PROPS2.push({kind:kinds[i%4], x:x, y:y, s:0.85+rnd()*0.4}); }
 })();
 /* ---------- 地形（高さマップ）：台地・段差・石段 ---------- */
-var TCELL = 40, TCOLS = 42, TROWS = 33;
+var TCELL = 40, TCOLS = 52, TROWS = 41, TCOLS2 = 72, TROWS2 = 57;
+function curCols(){ return (G && G.area === 2) ? TCOLS2 : TCOLS; }
+function curRows(){ return (G && G.area === 2) ? TROWS2 : TROWS; }
 var HMAP = [], RAMPS = {};
 (function buildTerrain(){
   var x, y;
   for(var i=0;i<TCOLS*TROWS;i++) HMAP.push(0);
   function set(cx, cy, v){ HMAP[cy*TCOLS+cx] = v; }
   for(y=0;y<=4;y++) for(x=0;x<TCOLS;x++) set(x, y, 2);            /* 北の台地 */
-  for(x=19;x<=22;x++){ set(x,4,0); set(x,5,0); RAMPS[x+',4'] = [1,2]; RAMPS[x+',5'] = [0,1]; }  /* 道路の石段 */
+  for(x=25;x<=28;x++){ set(x,4,0); set(x,5,0); RAMPS[x+',4'] = [1,2]; RAMPS[x+',5'] = [0,1]; }  /* 道路の石段 */
   function terrace(cx0, cy0, cx1, cy1, rx0, rx1){
     for(y=cy0;y<=cy1;y++) for(x=cx0;x<=cx1;x++) set(x,y,1);
     for(x=rx0;x<=rx1;x++){ set(x, cy1, 0); RAMPS[x+','+cy1] = [0,1]; }
   }
   terrace(3,17,11,20, 6,7);      /* T1 西の段差 */
-  terrace(25,17,33,20, 29,30);   /* T2 東の段差 */
+  terrace(37,17,45,20, 41,42);   /* T2 東の段差 */
   terrace(11,25,18,28, 14,15);   /* T3 南の段差 */
+  terrace(33,29,42,33, 37,38);   /* T4 南東の段差（拡張） */
+  terrace(4,32,11,36, 7,8);      /* T5 南西の段差（拡張） */
 })();
 function liftPx(h){ return h <= 0 ? 0 : h <= 1 ? h*26 : 26 + (h-1)*38; }
 var HMAP2 = [], RAMPS2 = {};
 (function buildTerrain2(){
   var x, y;
-  for(var i=0;i<TCOLS*TROWS;i++) HMAP2.push(0);
-  function set(cx, cy, v){ HMAP2[cy*TCOLS+cx] = v; }
-  for(y=0;y<=4;y++) for(x=0;x<TCOLS;x++) set(x, y, 2);            /* 北の台地（門の裏） */
-  for(x=19;x<=22;x++){ set(x,4,0); set(x,5,0); RAMPS2[x+',4'] = [1,2]; RAMPS2[x+',5'] = [0,1]; }  /* 道路の石段 */
+  for(var i=0;i<TCOLS2*TROWS2;i++) HMAP2.push(0);
+  function set(cx, cy, v){ HMAP2[cy*TCOLS2+cx] = v; }
+  for(y=0;y<=4;y++) for(x=0;x<TCOLS2;x++) set(x, y, 2);            /* 北の台地（門の裏） */
+  for(x=35;x<=38;x++){ set(x,4,0); set(x,5,0); RAMPS2[x+',4'] = [1,2]; RAMPS2[x+',5'] = [0,1]; }  /* 道路の石段 */
   function terrace(cx0, cy0, cx1, cy1, rx0, rx1){
     for(y=cy0;y<=cy1;y++) for(x=cx0;x<=cx1;x++) set(x,y,1);
     for(x=rx0;x<=rx1;x++){ set(x, cy1, 0); RAMPS2[x+','+cy1] = [0,1]; }
   }
   terrace(2,10,14,16, 8,9);       /* 西の高原 */
-  terrace(27,22,38,27, 32,33);    /* 東南の段丘 */
-  for(y=11;y<=13;y++) for(x=30;x<=36;x++) set(x,y,2);   /* 中央東の岩台 */
-  for(x=33;x<=34;x++){ set(x,13,0); RAMPS2[x+',13'] = [1,2]; set(x,14,0); RAMPS2[x+',14'] = [0,1]; }  /* 岩台への石段 */
+  terrace(48,34,60,40, 53,54);    /* 東南の段丘 */
+  for(y=16;y<=19;y++) for(x=52;x<=59;x++) set(x,y,2);   /* 中央東の岩台 */
+  for(x=55;x<=56;x++){ set(x,19,0); RAMPS2[x+',19'] = [1,2]; set(x,20,0); RAMPS2[x+',20'] = [0,1]; }  /* 岩台への石段 */
+  terrace(20,40,34,46, 26,27);    /* 南の大段丘（拡張） */
+  terrace(57,7,67,11, 61,62);     /* 北東の段差（拡張） */
 })();
 function curH(){ return (G && G.area === 2) ? HMAP2 : HMAP; }
 function curR(){ return (G && G.area === 2) ? RAMPS2 : RAMPS; }
@@ -550,12 +561,12 @@ function curTrees(){ return (G && G.area === 2) ? TREES2 : TREES; }
 function curProps(){ return (G && G.area === 2) ? PROPS2 : PROPS; }
 function curFF(){ return (G && G.area === 2) ? FF_CELLS2 : FF_CELLS; }
 function cellAt(x, y){ var cx = Math.floor(x/TCELL), cy = Math.floor(y/TCELL);
-  if(cx<0)cx=0; if(cy<0)cy=0; if(cx>=TCOLS)cx=TCOLS-1; if(cy>=TROWS)cy=TROWS-1; return [cx, cy]; }
+  if(cx<0)cx=0; if(cy<0)cy=0; if(cx>=curCols())cx=curCols()-1; if(cy>=curRows())cy=curRows()-1; return [cx, cy]; }
 function hF(x, y){ var c = cellAt(x, y), r = curR()[c[0]+','+c[1]];
   if(r){ var f = (y - c[1]*TCELL)/TCELL; if(f<0)f=0; if(f>1)f=1; return r[0] + (r[1]-r[0])*(1-f); }
-  return curH()[c[1]*TCOLS+c[0]]; }
-function cellSouthH(cx, cy){ var r = curR()[cx+','+cy]; return r ? r[0] : curH()[cy*TCOLS+cx]; }
-function cellNorthH(cx, cy){ var r = curR()[cx+','+cy]; return r ? r[1] : curH()[cy*TCOLS+cx]; }
+  return curH()[c[1]*curCols()+c[0]]; }
+function cellSouthH(cx, cy){ var r = curR()[cx+','+cy]; return r ? r[0] : curH()[cy*curCols()+cx]; }
+function cellNorthH(cx, cy){ var r = curR()[cx+','+cy]; return r ? r[1] : curH()[cy*curCols()+cx]; }
 function terrainOn(){ return !!(G && G.mode === 'field' && imgOk(IMG.map)); }
 function liftAt(x, y){ return terrainOn() ? liftPx(hF(x, y)) : 0; }
 function heightOK(x0, y0, x1, y1){
@@ -567,13 +578,13 @@ function heightOK(x0, y0, x1, y1){
 }
 function drawTerrainTops(){
   var cam = G.cam, VH = H/QV;
-  var cy0 = Math.max(0, Math.floor(cam.y/TCELL)), cy1 = Math.min(TROWS-1, Math.ceil((cam.y+VH)/TCELL));
+  var cy0 = Math.max(0, Math.floor(cam.y/TCELL)), cy1 = Math.min(curRows()-1, Math.ceil((cam.y+VH)/TCELL));
   for(var cy=cy0; cy<=cy1; cy++){
     var cx = 0;
-    while(cx < TCOLS){
+    while(cx < curCols()){
       if(curR()[cx+','+cy]){ cx++; continue; }
-      var L = curH()[cy*TCOLS+cx], cx0 = cx;
-      while(cx < TCOLS && !curR()[cx+','+cy] && curH()[cy*TCOLS+cx] === L) cx++;
+      var L = curH()[cy*curCols()+cx], cx0 = cx;
+      while(cx < curCols() && !curR()[cx+','+cy] && curH()[cy*curCols()+cx] === L) cx++;
       var sx = cx0*TCELL, sw = (cx-cx0)*TCELL, sy = cy*TCELL, dy = sy - liftPx(L)/QV;
       if(L === 2){
         for(var gx=cx0; gx<cx; gx++){
@@ -616,15 +627,15 @@ function drawRampCell(cx, cy){
 function buildTerrainDraws(draws){
   if(!terrainOn() || isoOn()) return;
   var cam = G.cam, VH = H/QV, cy, cx;
-  for(cy=0; cy<TROWS-1; cy++){
+  for(cy=0; cy<curRows()-1; cy++){
     var yB = (cy+1)*TCELL;
     if(yB < cam.y-140 || yB > cam.y+VH+80) continue;
     cx = 0;
-    while(cx < TCOLS){
+    while(cx < curCols()){
       var topH = cellSouthH(cx, cy), botH = cellNorthH(cx, cy+1);
       if(topH <= botH){ cx++; continue; }
       var cx0 = cx;
-      while(cx < TCOLS && cellSouthH(cx, cy) === topH && cellNorthH(cx, cy+1) === botH && topH > botH) cx++;
+      while(cx < curCols() && cellSouthH(cx, cy) === topH && cellNorthH(cx, cy+1) === botH && topH > botH) cx++;
       (function(x0w, x1w, yBw, tH, bH){ draws.push({y:yBw, f:function(){ drawFaceRun(x0w, x1w, yBw, tH, bH); }}); })(cx0*TCELL, cx*TCELL, yB, topH, botH);
     }
   }
@@ -641,7 +652,7 @@ function collide(x, y, r, px, py){
     if(pickedH){ x = pickedH[0]; y = pickedH[1]; } else { x = px; y = py; }
   }
 
-  if(x<r) x=r; if(y<r) y=r; if(x>WORLD_W-r) x=WORLD_W-r; if(y>WORLD_H-r) y=WORLD_H-r;
+  if(x<r) x=r; if(y<r) y=r; if(x>areaW()-r) x=areaW()-r; if(y>areaH()-r) y=areaH()-r;
   var TRS = curTrees();
   for(var i=0;i<TRS.length;i++){ var t=TRS[i];
     var d=Math.hypot(x-t.x,y-t.y), min=r+t.r*0.55;
@@ -1391,11 +1402,11 @@ function stepField(dt){
     G.cam.oy = Math.max(-300, Math.min(220, H/2 - (pp2.x + pp2.y)*ISO_S + liftAt(pp2.x, pp2.y)));
     return;
   }
-  G.cam.x = Math.max(0, Math.min(WORLD_W-W, G.ctrl.x - W/2));
+  G.cam.x = Math.max(0, Math.min(areaW()-W, G.ctrl.x - W/2));
   /* 表示専用：一枚絵がある時だけカメラの上端を崖の高さぶん広げ、門へ近づくと崖が見える
      （プレイヤーの移動範囲・当たり判定は従来どおり。タップ座標の逆変換も cam 連動で一致する） */
   var camTop = imgOk(IMG.map) ? -CLIFF_H : 0;
-  G.cam.y = Math.max(camTop, Math.min(WORLD_H-VH, G.ctrl.y - VH/2));
+  G.cam.y = Math.max(camTop, Math.min(areaH()-VH, G.ctrl.y - VH/2));
 }
 
 /* ---------- ボス戦（鉄の巨人） ---------- */
@@ -1480,7 +1491,7 @@ function breakArm(id, from){
   if(G.focusTarget === id) G.focusTarget = 'body';
 }
 function spawnStage3Mobs(){
-  var spots = [['cerberus',700,700],['ghost',1000,760],['slime',480,480],['cerberus',1080,300],['ghost',700,180],['slime',1240,860]];
+  var spots = [['cerberus',700,700],['ghost',1000,760],['slime',480,480],['cerberus',1080,300],['ghost',700,180],['slime',1240,860],['cerberus',1900,900],['ghost',2300,1400],['slime',1600,1800],['cerberus',2500,2000],['ghost',900,1500],['slime',2100,450],['cerberus',2650,1100],['ghost',1350,2050]];
   for(var i=0;i<spots.length;i++) spawnMob(spots[i][0], spots[i][1], spots[i][2]);
 }
 function bossDie(){
@@ -2331,12 +2342,12 @@ function isoRectVisible(wx, wy, ww, wh, lift){
 }
 function drawIsoGround(){
   var cy, cx;
-  for(cy=0; cy<TROWS; cy++){
+  for(cy=0; cy<curRows(); cy++){
     cx = 0;
-    while(cx < TCOLS){
+    while(cx < curCols()){
       if(curR()[cx+','+cy]){ cx++; continue; }
-      var L = curH()[cy*TCOLS+cx], cx0 = cx;
-      while(cx < TCOLS && !curR()[cx+','+cy] && curH()[cy*TCOLS+cx] === L) cx++;
+      var L = curH()[cy*curCols()+cx], cx0 = cx;
+      while(cx < curCols() && !curR()[cx+','+cy] && curH()[cy*curCols()+cx] === L) cx++;
       var sx = cx0*TCELL, sw = (cx-cx0)*TCELL, sy = cy*TCELL;
       if(!isoRectVisible(sx, sy, sw, TCELL, liftPx(L))) continue;
       if(L === 2){
@@ -2356,8 +2367,8 @@ function drawIsoGround(){
   MAP_STATS.map++;
 }
 function drawFaceIso(cx, cy, axis){
-  var L = HMAP[cy*TCOLS+cx];
-  var nL = axis === 'y' ? (cy+1 < TROWS ? HMAP[(cy+1)*TCOLS+cx] : 0) : (cx+1 < TCOLS ? HMAP[cy*TCOLS+cx+1] : 0);
+  var L = curH()[cy*curCols()+cx];
+  var nL = axis === 'y' ? (cy+1 < curRows() ? curH()[(cy+1)*curCols()+cx] : 0) : (cx+1 < curCols() ? curH()[cy*curCols()+cx+1] : 0);
   var d = liftPx(L) - liftPx(nL); if(d <= 0) return;
   var wx = cx*TCELL + 20, wy = cy*TCELL + 20;
   var Cx = vx(wx, wy), Cy = vy(wx, wy);
@@ -2396,7 +2407,7 @@ function drawFaceIso(cx, cy, axis){
   ctx.beginPath(); ctx.moveTo(e[0][0], e[0][1] + d); ctx.lineTo(e[1][0], e[1][1] + d); ctx.stroke();
 }
 function drawRampIso(cx, cy){
-  if(!RAMPS[cx+','+cy]) return;
+  if(!curR()[cx+','+cy]) return;
   for(var s=0;s<4;s++){
     var wy = cy*TCELL + s*10;
     ctx.save(); isoCTM(liftPx(hF(cx*TCELL+20, wy+5)));
@@ -2416,16 +2427,16 @@ function drawRampIso(cx, cy){
 function buildIsoDraws(draws){
   if(!isoOn()) return;
   var cx, cy;
-  for(cy=0; cy<TROWS; cy++) for(cx=0; cx<TCOLS; cx++){
-    if(RAMPS[cx+','+cy] || HMAP[cy*TCOLS+cx] === 0) continue;
+  for(cy=0; cy<curRows(); cy++) for(cx=0; cx<curCols(); cx++){
+    if(curR()[cx+','+cy] || curH()[cy*curCols()+cx] === 0) continue;
     if(cellSouthH(cx, cy) > cellNorthH(cx, cy+1))
       (function(ax, ay){ draws.push({y: skey(ax*TCELL+20, (ay+1)*TCELL) + 0.4, f: function(){ drawFaceIso(ax, ay, 'y'); }}); })(cx, cy);
-    var eL = HMAP[cy*TCOLS+cx], eN = (cx+1 < TCOLS) ? HMAP[cy*TCOLS+cx+1] : 0;
-    if(RAMPS[(cx+1)+','+cy]) eN = RAMPS[(cx+1)+','+cy][1];
+    var eL = curH()[cy*curCols()+cx], eN = (cx+1 < curCols()) ? curH()[cy*curCols()+cx+1] : 0;
+    if(curR()[(cx+1)+','+cy]) eN = curR()[(cx+1)+','+cy][1];
     if(eL > eN)
       (function(ax, ay){ draws.push({y: skey((ax+1)*TCELL, ay*TCELL+20) + 0.4, f: function(){ drawFaceIso(ax, ay, 'x'); }}); })(cx, cy);
   }
-  for(var key in RAMPS){
+  for(var key in curR()){
     var pp = key.split(','), rcx = +pp[0], rcy = +pp[1];
     (function(ax, ay){ draws.push({y: skey(ax*TCELL+20, (ay+1)*TCELL) + 0.4, f: function(){ drawRampIso(ax, ay); }}); })(rcx, rcy);
   }
@@ -2465,7 +2476,7 @@ function drawField(){
   if(imgOk(IMG.map)){
     /* 一枚絵マップ（斜め視点候補：地面のみ＋北端に崖の面）：ワールド全面に1枚描く。北端の外側（y=-CLIFF_H〜0）には
        崖帯を置き、ボスの門が岩壁を背負う構図にする。読めない場合は従来のタイル描画に落ちる */
-    if(imgOk(IMG.cliff) && cam.y < 2 && !terrainOn()){ ctx.drawImage(IMG.cliff, 0, -CLIFF_H, WORLD_W, CLIFF_H); MAP_STATS.cliff++; }
+    if(imgOk(IMG.cliff) && cam.y < 2 && !terrainOn()){ ctx.drawImage(IMG.cliff, 0, -CLIFF_H, areaW(), CLIFF_H); MAP_STATS.cliff++; }
     drawTerrainTops();
     MAP_STATS.map++;
   } else {
@@ -2508,22 +2519,22 @@ function drawField(){
   if(imgOk(IMG.dirt)){
     ctx.save();
     dirtClipPath();
-    for(ty=Math.floor(90/TILE); ty<=Math.ceil(WORLD_H/TILE); ty++)
-      for(tx=Math.floor((WORLD_W/2-56)/TILE); tx<=Math.ceil((WORLD_W/2+56)/TILE); tx++)
+    for(ty=Math.floor(90/TILE); ty<=Math.ceil(areaH()/TILE); ty++)
+      for(tx=Math.floor((areaW()/2-56)/TILE); tx<=Math.ceil((areaW()/2+56)/TILE); tx++)
         drawTileCell(IMG.dirt, tx, ty, 31);
     ctx.restore();
     /* 道のふちの外へ土の欠片を少し散らす */
     for(var dp=0; dp<14; dp++){
       var dh = tileHash(dp*17+3, 777);
-      var dpy = 120 + dh % (WORLD_H-260);
-      var dpx = WORLD_W/2 + ((dh >>> 4) % 2 === 0 ? -1 : 1) * (62 + (dh >>> 6) % 12);
+      var dpy = 120 + dh % (areaH()-260);
+      var dpx = areaW()/2 + ((dh >>> 4) % 2 === 0 ? -1 : 1) * (62 + (dh >>> 6) % 12);
       var dr = 3 + (dh >>> 8) % 4;
       ctx.save(); ctx.beginPath(); ctx.arc(dpx, dpy, dr, 0, Math.PI*2); ctx.clip();
       ctx.drawImage(IMG.dirt, dpx - dr, dpy - dr, dr*2, dr*2); ctx.restore();
       POLISH_STATS.specks++;
     }
   } else {
-    ctx.fillStyle = '#8a7350'; ctx.fillRect(WORLD_W/2-56, 90, 112, WORLD_H-90);
+    ctx.fillStyle = '#8a7350'; ctx.fillRect(areaW()/2-56, 90, 112, areaH()-90);
   }
   ctx.fillStyle = '#7d9ec4'; ctx.beginPath(); ctx.ellipse(240, 380, 90, 52, 0, 0, Math.PI*2); ctx.fill();
   }
