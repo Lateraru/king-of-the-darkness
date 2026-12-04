@@ -72,6 +72,7 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
 #statusBody .stIcoBig{width:48px;height:48px;object-fit:contain;flex:0 0 auto}
 #statusTabs .stIco{width:26px;height:26px;object-fit:contain;vertical-align:-8px;margin-right:3px}
 #statusBody .stName{font-size:16px;font-weight:800}
+#statusBody .ctlBtn{display:block;width:100%;margin:2px 0 6px;padding:9px;background:#ffd94d;color:#3a2a00;box-shadow:0 2px 0 #d8ae4e;font-size:13px;text-shadow:none}
 #statusBody .stRole{color:#d9c8f5;font-size:11.5px}
 #statusBody .stSec{font-weight:800;color:#ffd94d;margin:12px 0 5px;font-size:13px}
 #statusBody .stRow{display:flex;justify-content:space-between;gap:8px;padding:2px 0;border-bottom:1px solid rgba(255,255,255,.14)}
@@ -146,7 +147,7 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
   <button class="stance" id="btnRetry">はじめから</button>
 </div>
 <div class="msg" id="msg"></div>
-<p class="note">あそび方：画面を押したまま、進みたい方向へ指を滑らせると主人公がその方向へ歩きます　「画面固定」を入れると、画面がスクロールしなくなります　上の名前をタップすると、その仲間を操作できます　近くの敵とは自動で戦います　星狼さんとぎゅーたんさんは、進むにつれて合流する仲間のNPCで、自動で助けてくれます　北の門の先に巨人がいます　必殺ゲージが100%たまると、それぞれの必殺技が使えます　「ステータス」では装備の変更と特技・魔法の確認ができます（開いている間も戦いは続きます）</p>
+<p class="note">あそび方：画面を押したまま、進みたい方向へ指を滑らせると主人公がその方向へ歩きます　「画面固定」を入れると、画面がスクロールしなくなります　上のHP窓をタップすると、その仲間のステータスが出ます（操作キャラの切替はステータスの中から）　近くの敵とは自動で戦います　星狼さんとぎゅーたんさんは、進むにつれて合流する仲間のNPCで、自動で助けてくれます　北の門の先に巨人がいます　必殺ゲージが100%たまると、それぞれの必殺技が使えます　「ステータス」では装備の変更と特技・魔法の確認ができます（開いている間も戦いは続きます）</p>
 </div>
 <script>
 "use strict";
@@ -792,7 +793,7 @@ cv.addEventListener('pointerdown', function(ev){
     var P9 = party();
     for(var ci=0; ci<P9.length; ci++){
       var R9 = chipRect(ci, P9.length);
-      if(sp.x >= R9.x && sp.x <= R9.x + R9.w){ setCtrl(P9[ci]); pointer.down = false; return; }
+      if(sp.x >= R9.x && sp.x <= R9.x + R9.w){ openStatusFor(P9[ci].kind); pointer.down = false; return; }
     }
   }
   pointer.down = true;
@@ -801,7 +802,10 @@ cv.addEventListener('pointerdown', function(ev){
   var w = toWorld(sp); tapAt(w.x, w.y);
 });
 cv.addEventListener('touchmove', function(ev){ if(G && G.started && !G.over && !G.clear) ev.preventDefault(); }, {passive:false});
-if(cv.parentNode) cv.parentNode.addEventListener('touchmove', function(ev){ if(G && G.started && !G.over && !G.clear) ev.preventDefault(); }, {passive:false});
+if(cv.parentNode) cv.parentNode.addEventListener('touchmove', function(ev){
+  if(ev.target && typeof ev.target.closest === 'function' && ev.target.closest('#statusOv')) return;
+  if(G && G.started && !G.over && !G.clear) ev.preventDefault();
+}, {passive:false});
 cv.addEventListener('pointermove', function(ev){
   ev.preventDefault();
   if(!pointer.down || !G) return;
@@ -1808,6 +1812,8 @@ function statusSig(){
 }
 function renderStatus(){
   if(!statusState.open || !G) return;
+  var scEl = document.getElementById('statusScroll');
+  var keepTop = scEl ? (scEl.scrollTop || 0) : 0;
   var tabs = document.getElementById('statusTabs'), body = document.getElementById('statusBody');
   if(!tabs || !body) return;
   var ms = party();
@@ -1821,6 +1827,7 @@ function renderStatus(){
   var h = '';
   var hico = statusIcon(m);
   h += '<div class="stHead2">' + (hico ? '<img class="stIcoBig" src="' + hico + '" alt="">' : '') + '<div><div class="stName">' + m.name + '</div><div class="stRole">' + roleLabel(m) + (m === G.ctrl ? '／操作中' : '') + (m.down ? '／戦闘不能' : '') + '</div></div></div>';
+  if(m !== G.ctrl && !m.down && !m.isMonster) h += '<button type="button" class="ctlBtn" data-ctl="' + m.kind + '">このキャラを操作する</button>';
   h += '<div class="bar' + (m.hp < m.maxhp * 0.3 ? ' low' : '') + '"><i style="width:' + Math.max(0, Math.round(m.hp / m.maxhp * 100)) + '%"></i></div>';
   h += '<div class="stRow"><span>HP</span><span>' + Math.max(0, Math.ceil(m.hp)) + '／' + m.maxhp + '</span></div>';
   h += '<div class="stRow"><span>必殺ゲージ</span><span>' + Math.floor(m.gauge) + '%</span></div>';
@@ -1843,14 +1850,21 @@ function renderStatus(){
     h += '<div class="stRow"><span>' + sk.name + '（' + sk.tag + '）<br><span style="color:#cbb8ec;font-size:11px">' + sk.desc + '</span></span><span class="stState' + (cd ? ' cd' : '') + '">' + sk.state + '</span></div>';
   });
   body.innerHTML = h;
+  if(scEl) scEl.scrollTop = keepTop;
   statusState.sig = statusSig();
 }
-function openStatus(){
+function openStatus(){ openStatusFor(G && G.ctrl ? G.ctrl.kind : 'player'); }
+function openStatusFor(kind){
   if(!G || !G.started || G.over || G.clear) return;
   statusState.open = true;
-  statusState.char = G.ctrl ? G.ctrl.kind : 'player';
+  statusState.char = kind;
   var ov = document.getElementById('statusOv');
   if(ov) ov.style.display = 'flex';
+  renderStatus();
+}
+function statusControl(kind){
+  var m = memberByKind(kind); if(!m) return;
+  setCtrl(m);
   renderStatus();
 }
 function closeStatus(){
@@ -1872,8 +1886,10 @@ document.getElementById('statusTabs').addEventListener('click', function(e){
 });
 document.getElementById('statusBody').addEventListener('click', function(e){
   var t = e.target;
-  while(t && !(t.dataset && t.dataset.wid)) t = t.parentNode;
-  if(t) equipWeapon(t.dataset.kind, t.dataset.wid);
+  while(t && !(t.dataset && (t.dataset.wid || t.dataset.ctl))) t = t.parentNode;
+  if(!t) return;
+  if(t.dataset.ctl) statusControl(t.dataset.ctl);
+  else equipWeapon(t.dataset.kind, t.dataset.wid);
 });
 
 (function(){
@@ -3297,7 +3313,7 @@ requestAnimationFrame(loop);
 /* テスト用ハンドル */
 var TEX_STATS = {rock:0, earth:0, steps:0};
 window.__BR = { get G(){ return G; }, IMG:IMG, freshGame:freshGame, step:step, enterBoss:enterBoss,
-  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, closeStatus:closeStatus, equipWeapon:equipWeapon, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect };
+  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect };
 </script>
 </body>
 </html>
