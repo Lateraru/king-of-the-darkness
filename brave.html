@@ -58,6 +58,28 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
 .bossbar{display:none;background:var(--paper);border-radius:10px;padding:6px 8px;margin-top:8px;font-size:11px}
 .bossbar .bar i{background:linear-gradient(90deg,#b03a3a,#e07a5f)}
 .bossbar .arm i{background:linear-gradient(90deg,#7a6a55,#a89372)}
+#statusOv{position:absolute;inset:8px;background:rgba(20,14,34,.97);border-radius:10px;display:none;z-index:7;padding:12px;color:#f3e9ff;overflow:auto;text-align:left}
+#statusOv .stHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+#statusOv .stTitle{font-size:17px;font-weight:800;color:#ffd94d}
+#btnStatusClose{flex:0 0 auto;padding:7px 12px;font-size:12px}
+#statusTabs{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px}
+#statusTabs button{flex:1;padding:8px 4px;font-size:12px;background:#3a2c58;color:#e6d4ff;box-shadow:none}
+#statusTabs button.on{background:#ffd94d;color:#3a2a00}
+#statusTabs button.isdown{opacity:.45}
+#statusBody{font-size:12.5px;line-height:1.65}
+#statusBody .stName{font-size:16px;font-weight:800}
+#statusBody .stRole{color:#cbb8ec;font-size:11.5px}
+#statusBody .stSec{font-weight:800;color:#ffd94d;margin:12px 0 5px;font-size:13px}
+#statusBody .stRow{display:flex;justify-content:space-between;gap:8px;padding:2px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+#statusBody .stState{color:#8fd07a;white-space:nowrap}
+#statusBody .stState.cd{color:#e0a37a}
+#statusBody .wpn{display:block;width:100%;text-align:left;margin:5px 0;padding:8px 10px;background:#2c2145;color:#f3e9ff;box-shadow:none;font-size:12.5px;font-weight:400}
+#statusBody .wpn .wName{font-weight:800;font-size:13.5px}
+#statusBody .wpn .wTag{display:inline-block;background:#7a4fd0;border-radius:6px;padding:0 6px;font-size:10.5px;margin-left:6px}
+#statusBody .wpn .wTag.melee{background:#b0622f}
+#statusBody .wpn.cur{background:#4a3a1e;outline:2px solid #ffd94d}
+#statusBody .wpn .wEq{color:#ffd94d;font-weight:800;float:right}
+#statusOv .stNote{font-size:11px;color:#e0a37a;margin:10px 0 0}
 </style>
 </head>
 <body>
@@ -90,6 +112,15 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
     <button id="btnOpGo" type="button">冒険に出る</button>
   </div>
 </div>
+<div id="statusOv">
+  <div class="stHead">
+    <div class="stTitle">ステータス</div>
+    <button id="btnStatusClose" type="button">閉じる</button>
+  </div>
+  <div id="statusTabs"></div>
+  <div id="statusBody"></div>
+  <p class="stNote">開いている間も戦いは続きます　装備は押した瞬間に切り替わります</p>
+</div>
 </div>
 <div class="row">
   <button class="skill" id="btnSlash">魔剣連斬</button>
@@ -105,10 +136,11 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
 <div class="row">
   <button class="stance" id="btnStance1">星狼：バランス</button>
   <button class="stance" id="btnStance2">ぎゅーたん：バランス</button>
+  <button class="stance" id="btnStatus" type="button">ステータス</button>
   <button class="stance" id="btnRetry">はじめから</button>
 </div>
 <div class="msg" id="msg"></div>
-<p class="note">あそび方：画面を押したまま、進みたい方向へ指を滑らせると主人公がその方向へ歩きます　「画面固定」を入れると、画面がスクロールしなくなります　上の名前をタップすると、その仲間を操作できます　近くの敵とは自動で戦います　星狼さんとぎゅーたんさんは、進むにつれて合流する仲間のNPCで、自動で助けてくれます　北の門の先に巨人がいます　必殺ゲージが100%たまると、それぞれの必殺技が使えます</p>
+<p class="note">あそび方：画面を押したまま、進みたい方向へ指を滑らせると主人公がその方向へ歩きます　「画面固定」を入れると、画面がスクロールしなくなります　上の名前をタップすると、その仲間を操作できます　近くの敵とは自動で戦います　星狼さんとぎゅーたんさんは、進むにつれて合流する仲間のNPCで、自動で助けてくれます　北の門の先に巨人がいます　必殺ゲージが100%たまると、それぞれの必殺技が使えます　「ステータス」では装備の変更と特技・魔法の確認ができます（開いている間も戦いは続きます）</p>
 </div>
 <script>
 "use strict";
@@ -369,7 +401,7 @@ var G = null;
 function newMember(kind, name, x, y, hp, atk, range, interval, speed){
   return {kind:kind, name:name, x:x, y:y, hp:hp, maxhp:hp, gauge:0, mp:30, maxmp:30,
     atk:atk, range:range, interval:interval, speed:speed, cd:0, down:false,
-    tx:x, ty:y, face:1, walk:0, invuln:0, focus:null, stance:1, animT:9, animX:0, animY:0, bubble:'', bubbleT:0};
+    tx:x, ty:y, face:1, walk:0, invuln:0, focus:null, stance:1, animT:9, animX:0, animY:0, bubble:'', bubbleT:0, equip:null, ranged:false};
 }
 function freshGame(){
   G = {
@@ -397,6 +429,9 @@ function freshGame(){
     G.monster.temper = grad.temper; G.monster.rare = grad.rare; G.monster.variant = grad.variant;
   }
   spawnFieldMobs();
+  ['player','sero','gyutan'].forEach(function(k){ var mm = G[k]; mm.equip = EQUIP_SAVE[k] || WEAPONS[k][0].id; applyWeapon(mm); });
+  if(G.monster) G.monster.ranged = false;
+  closeStatus();
   G.areaMobs[1] = G.mobs;
   setMsg('魔王らてらる「よく来たな、ゲスト\n北の森に巨人が出た\nまずは森で待つ星狼と合流してほしい」');
 }
@@ -1055,14 +1090,14 @@ function memberAttack(m, target, dt){
   if(!target) return;
   var d = dist(m, target);
   if(d > m.range){ moveToward(m, target.x, target.y, dt); return; }
-  if(m.kind === 'sero' && d < 120){
+  if(m.ranged && d < 120){
     var kd = Math.max(1, d);
     moveToward(m, m.x + (m.x-target.x)/kd*90, m.y + (m.y-target.y)/kd*90, dt, 1.05);
   } else m.walk = 0;
   m.face = target.x >= m.x ? 1 : -1;
   if(m.cd <= 0){
     m.cd = m.interval;
-    if(m.kind === 'sero'){ fireProjectile(m, target, false); return; }
+    if(m.ranged){ fireProjectile(m, target, false); return; }
     var crit = Math.random() < (G.reading > 0 ? 0.25 : 0.10);
     var dmg = Math.round(m.atk * (0.9+Math.random()*0.25) * (crit?1.8:1));
     hitEnemy(target, dmg, m);
@@ -1367,11 +1402,11 @@ function stepPlayerField(dt){
   if(G.steer){ moveToward(p, p.x + G.steer.x*120, p.y + G.steer.y*120, dt, Math.max(0.35, G.steer.mag)); return; }
   var target = null;
   if(p.focus && G.mobs.indexOf(p.focus) >= 0) target = p.focus;
-  if(!target) target = nearestMob(p.x, p.y, p.kind === 'sero' ? 260 : 190);
+  if(!target) target = nearestMob(p.x, p.y, p.ranged ? 260 : 190);
   if(target && dist(p, target) <= p.range + target.r*0.4){
     p.walk = 0; p.face = target.x >= p.x ? 1 : -1;
     if(!G.guard && p.cd <= 0){ p.cd = p.interval;
-      if(p.kind === 'sero'){ fireProjectile(p, target, false); return; }
+      if(p.ranged){ fireProjectile(p, target, false); return; }
       var crit = Math.random() < (G.reading > 0 ? 0.25 : 0.10);
       hitEnemy(target, Math.round(p.atk*(0.9+Math.random()*0.25)*(crit?1.8:1)), p);
       attackFx(p, target.x, target.y);
@@ -1619,7 +1654,7 @@ function stepPlayerBoss(dt){
   if(d <= p.range + t.r*0.45){
     p.walk = 0; p.face = t.x >= p.x ? 1 : -1;
     if(p.cd <= 0){ p.cd = p.interval;
-      if(p.kind === 'sero'){ fireProjectile(p, t, true); return; }
+      if(p.ranged){ fireProjectile(p, t, true); return; }
       var crit = Math.random() < (G.reading > 0 ? 0.25 : 0.10);
       bossHit(t, Math.round(p.atk*(0.9+Math.random()*0.25)*(crit?1.8:1)), p);
       attackFx(p, t.x, t.y);
@@ -1633,13 +1668,13 @@ function bossCompanion(m, dt, off){
   m.cd -= dt;
   var d = Math.hypot(m.x-t.x, m.y-t.y);
   if(d > m.range + t.r*0.4){ moveToward(m, t.x, t.y, dt); return; }
-  if(m.kind === 'sero' && d < t.r + 120){
+  if(m.ranged && d < t.r + 120){
     var kd2 = Math.max(1, d);
     moveToward(m, m.x + (m.x-t.x)/kd2*90, m.y + (m.y-t.y)/kd2*90, dt, 1.05);
   } else m.walk = 0;
   m.face = t.x >= m.x ? 1 : -1;
   if(m.cd <= 0){ m.cd = m.interval;
-    if(m.kind === 'sero'){ fireProjectile(m, t, true); return; }
+    if(m.ranged){ fireProjectile(m, t, true); return; }
     var crit = Math.random() < (G.reading > 0 ? 0.25 : 0.10);
     bossHit(t, Math.round(m.atk*(0.9+Math.random()*0.25)*(crit?1.8:1)), m);
     attackFx(m, t.x, t.y);
@@ -1673,6 +1708,147 @@ function castCtrlSkill(){
   }
 }
 document.getElementById('btnSlash').addEventListener('click', castCtrlSkill);
+/* ---------- ステータス画面：装備変更と特技・魔法の確認（開いている間も戦いは続く） ---------- */
+var WEAPONS = {
+  player:[
+    {id:'maken', name:'魔剣', ranged:false, range:48, atk:11, interval:0.55, desc:'近距離・バランスの取れた剣'},
+    {id:'ooken', name:'大剣', ranged:false, range:56, atk:17, interval:0.95, desc:'近距離・一撃が重いが隙も大きい'},
+    {id:'kazeyumi', name:'風の弓', ranged:true, range:215, atk:8, interval:0.7, desc:'遠距離・矢を放って戦う'}
+  ],
+  sero:[
+    {id:'hoshitsue', name:'星の杖', ranged:true, range:250, atk:8, interval:0.9, desc:'遠距離・魔法弾を放つ'},
+    {id:'tsukitanken', name:'月の短剣', ranged:false, range:52, atk:13, interval:0.6, desc:'近距離・手数が多い'},
+    {id:'iyashitsue', name:'癒しの杖', ranged:true, range:225, atk:6, interval:0.8, desc:'遠距離・攻撃は控えめ'}
+  ],
+  gyutan:[
+    {id:'oogama', name:'大鎌', ranged:false, range:54, atk:13, interval:0.7, desc:'近距離・薙ぎ払いが届く'},
+    {id:'nagegama', name:'投げ鎌', ranged:true, range:200, atk:10, interval:0.8, desc:'遠距離・鎌を投げて戦う'},
+    {id:'shugogama', name:'守護の大鎌', ranged:false, range:58, atk:11, interval:0.75, desc:'近距離・守り向きの重さ'}
+  ]
+};
+var EQUIP_SAVE = (function(){ try{ return JSON.parse(localStorage.getItem('braveEquipV1') || '{}') || {}; }catch(e){ return {}; } })();
+function weaponOf(m){ var list = WEAPONS[m.kind] || []; for(var i=0;i<list.length;i++) if(list[i].id === m.equip) return list[i]; return list[0] || null; }
+function applyWeapon(m){ var w = weaponOf(m); if(!w) return; m.atk = w.atk; m.range = w.range; m.interval = w.interval; m.ranged = !!w.ranged; if(m.cd > m.interval) m.cd = m.interval; }
+function memberByKind(kind){ if(!G) return null; if(kind === 'player') return G.player; if(kind === 'sero') return G.sero; if(kind === 'gyutan') return G.gyutan; if(kind === 'monster') return G.monster; return null; }
+function equipWeapon(kind, id){
+  var m = memberByKind(kind); if(!m || !WEAPONS[kind]) return;
+  m.equip = id; applyWeapon(m);
+  EQUIP_SAVE[kind] = id;
+  try{ localStorage.setItem('braveEquipV1', JSON.stringify(EQUIP_SAVE)); }catch(e){}
+  sfx('coin');
+  var w = weaponOf(m);
+  setMsg(m.name + 'は ' + (w ? w.name : '') + ' を装備した');
+  renderStatus();
+}
+var statusState = {open:false, char:'player', last:0, sig:''};
+function roleLabel(m){
+  if(m.kind === 'player') return '主人公';
+  if(m.kind === 'sero') return '賢者';
+  if(m.kind === 'gyutan') return '戦乙女';
+  return (m.form || 'モンスター') + '（魔王っち）';
+}
+function cdText(sec){ return sec > 0 ? 'あと' + Math.ceil(sec) + '秒' : '使用可能'; }
+function skillsInfo(m){
+  var out = [];
+  if(m.kind === 'monster'){
+    var tdesc = m.temper === 'aggro' ? '敵を見つけると積極的に攻める' : (m.temper === 'guard' ? 'あまり前に出ず、守りながら戦う' : '様子を見ながら戦う');
+    out.push({name:'性格：' + (MON_TEMPERS[m.temper] || 'ふつう'), tag:'性質', desc:tdesc, state:'命令は聞かない'});
+    out.push({name:'通常攻撃', tag:'通常', desc:'種族の力で戦う', state:'攻撃 ' + m.atk});
+    return out;
+  }
+  var w = weaponOf(m);
+  if(w) out.push({name:w.name + 'の攻撃', tag:'通常', desc:w.desc, state:(w.ranged ? '遠距離' : '近距離') + '／攻撃 ' + w.atk});
+  if(m.kind === 'player'){
+    out.push({name:'魔剣連斬', tag:'特技', desc:'近くの敵に3連続の斬撃（ボタンで発動）', state:cdText(G.slashCd)});
+    out.push({name:'ガード', tag:'特技', desc:'ボタンを押している間、受けるダメージが1/10になる', state:'長押しで発動'});
+    out.push({name:'やくそう', tag:'道具', desc:'操作中の仲間のHPを回復する', state:'残り' + G.potions + '個'});
+    out.push({name:'断空落とし', tag:'必殺', desc:'必殺ゲージが100%で放てる大技', state:'ゲージ ' + Math.floor(m.gauge) + '%'});
+  } else if(m.kind === 'sero'){
+    out.push({name:'星読み', tag:'魔法', desc:'20秒間、味方の会心率が上がる', state:(G.reading > 0 ? '発動中 あと' + Math.ceil(G.reading) + '秒' : cdText(G.readingCd))});
+    out.push({name:'回復魔法', tag:'魔法', desc:'仲間のHPが55%未満になると自動で回復する', state:(G.healCd > 0 ? 'あと' + Math.ceil(G.healCd) + '秒' : '待機中')});
+    out.push({name:'リワインド', tag:'魔法', desc:'仲間が全員倒れた時、1回だけ時を戻して全員を復活させる', state:(G.rewindCharge > 0 ? '使用可能' : '使用済み')});
+    out.push({name:'星辰落とし', tag:'必殺', desc:'必殺ゲージが100%で放てる大技', state:'ゲージ ' + Math.floor(m.gauge) + '%'});
+  } else if(m.kind === 'gyutan'){
+    out.push({name:'守護陣', tag:'特技', desc:'9秒間、陣の中の味方が受けるダメージを減らす', state:(G.circle ? '発動中' : cdText(G.circleCd))});
+    out.push({name:'断頭の円舞', tag:'必殺', desc:'必殺ゲージが100%で放てる大技', state:'ゲージ ' + Math.floor(m.gauge) + '%'});
+  }
+  return out;
+}
+function statusSig(){
+  if(!G) return '';
+  var s = statusState.char + '|' + (EQUIP_SAVE.player || '') + '|' + (EQUIP_SAVE.sero || '') + '|' + (EQUIP_SAVE.gyutan || '') + '|' + G.potions;
+  party().forEach(function(m){ s += '|' + m.kind + ':' + Math.ceil(m.hp) + ':' + Math.floor(m.gauge) + ':' + (m.down ? 1 : 0); });
+  s += '|' + Math.ceil(G.slashCd) + ':' + Math.ceil(G.reading) + ':' + Math.ceil(G.readingCd) + ':' + Math.ceil(G.healCd) + ':' + Math.ceil(G.circleCd) + ':' + (G.circle ? 1 : 0) + ':' + G.rewindCharge;
+  return s;
+}
+function renderStatus(){
+  if(!statusState.open || !G) return;
+  var tabs = document.getElementById('statusTabs'), body = document.getElementById('statusBody');
+  if(!tabs || !body) return;
+  var ms = party();
+  if(!ms.some(function(m){ return m.kind === statusState.char; })) statusState.char = 'player';
+  tabs.innerHTML = ms.map(function(m){
+    return '<button type="button" data-char="' + m.kind + '" class="' + (m.kind === statusState.char ? 'on' : '') + (m.down ? ' isdown' : '') + '">' + m.name + '</button>';
+  }).join('');
+  var m = memberByKind(statusState.char) || G.player;
+  var w = weaponOf(m);
+  var h = '';
+  h += '<div class="stName">' + m.name + ' <span class="stRole">' + roleLabel(m) + (m === G.ctrl ? '／操作中' : '') + (m.down ? '／戦闘不能' : '') + '</span></div>';
+  h += '<div class="bar' + (m.hp < m.maxhp * 0.3 ? ' low' : '') + '"><i style="width:' + Math.max(0, Math.round(m.hp / m.maxhp * 100)) + '%"></i></div>';
+  h += '<div class="stRow"><span>HP</span><span>' + Math.max(0, Math.ceil(m.hp)) + '／' + m.maxhp + '</span></div>';
+  h += '<div class="stRow"><span>必殺ゲージ</span><span>' + Math.floor(m.gauge) + '%</span></div>';
+  h += '<div class="stRow"><span>攻撃力</span><span>' + m.atk + '</span></div>';
+  h += '<div class="stRow"><span>攻撃タイプ</span><span>' + (m.kind === 'monster' ? '種族による' : (m.ranged ? '遠距離' : '近距離')) + '</span></div>';
+  h += '<div class="stRow"><span>移動速度</span><span>' + m.speed + '</span></div>';
+  if(WEAPONS[m.kind]){
+    h += '<div class="stSec">装備（押すと即切り替え）</div>';
+    WEAPONS[m.kind].forEach(function(wp){
+      var cur = w && wp.id === w.id;
+      h += '<button type="button" class="wpn' + (cur ? ' cur' : '') + '" data-kind="' + m.kind + '" data-wid="' + wp.id + '">'
+        + '<span class="wName">' + wp.name + '</span><span class="wTag' + (wp.ranged ? '' : ' melee') + '">' + (wp.ranged ? '遠距離' : '近距離') + '</span>'
+        + (cur ? '<span class="wEq">装備中</span>' : '')
+        + '<br>攻撃 ' + wp.atk + '／間隔 ' + wp.interval + '秒<br>' + wp.desc + '</button>';
+    });
+  }
+  h += '<div class="stSec">特技・魔法</div>';
+  skillsInfo(m).forEach(function(sk){
+    var cd = /あと|ゲージ|残り/.test(sk.state);
+    h += '<div class="stRow"><span>' + sk.name + '（' + sk.tag + '）<br><span style="color:#cbb8ec;font-size:11px">' + sk.desc + '</span></span><span class="stState' + (cd ? ' cd' : '') + '">' + sk.state + '</span></div>';
+  });
+  body.innerHTML = h;
+  statusState.sig = statusSig();
+}
+function openStatus(){
+  if(!G || !G.started || G.over || G.clear) return;
+  statusState.open = true;
+  statusState.char = G.ctrl ? G.ctrl.kind : 'player';
+  var ov = document.getElementById('statusOv');
+  if(ov) ov.style.display = 'block';
+  renderStatus();
+}
+function closeStatus(){
+  statusState.open = false;
+  var ov = document.getElementById('statusOv');
+  if(ov) ov.style.display = 'none';
+}
+function statusTick(){
+  if(!statusState.open || !G) return;
+  var now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+  if(now - statusState.last < 300) return;
+  statusState.last = now;
+  if(statusSig() !== statusState.sig) renderStatus();
+}
+document.getElementById('btnStatus').addEventListener('click', openStatus);
+document.getElementById('btnStatusClose').addEventListener('click', closeStatus);
+document.getElementById('statusTabs').addEventListener('click', function(e){
+  var t = e.target; if(t && t.dataset && t.dataset.char){ statusState.char = t.dataset.char; renderStatus(); }
+});
+document.getElementById('statusBody').addEventListener('click', function(e){
+  var t = e.target;
+  while(t && !(t.dataset && t.dataset.wid)) t = t.parentNode;
+  if(t) equipWeapon(t.dataset.kind, t.dataset.wid);
+});
+
 (function(){
   var gb = document.getElementById('btnGuard');
   var on = function(e){ if(e) e.preventDefault(); if(G && G.started && !G.over && !G.clear){ G.guard = true; gb.classList.add('guarding'); } };
@@ -3083,7 +3259,7 @@ function loop(ts){
   requestAnimationFrame(loop);
   if(!lastTs) lastTs = ts;
   var dt = Math.min(0.05, (ts - lastTs)/1000); lastTs = ts;
-  if(dt > 0){ if(G.started) step(dt); draw(); updateHud(); audioTick(dt); }
+  if(dt > 0){ if(G.started) step(dt); draw(); updateHud(); statusTick(); audioTick(dt); }
 }
 freshGame();
 requestAnimationFrame(loop);
@@ -3091,7 +3267,7 @@ requestAnimationFrame(loop);
 /* テスト用ハンドル */
 var TEX_STATS = {rock:0, earth:0, steps:0};
 window.__BR = { get G(){ return G; }, IMG:IMG, freshGame:freshGame, step:step, enterBoss:enterBoss,
-  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect };
+  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, closeStatus:closeStatus, equipWeapon:equipWeapon, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect };
 </script>
 </body>
 </html>
