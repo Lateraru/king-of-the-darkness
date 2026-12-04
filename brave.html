@@ -8,8 +8,8 @@
 <style>
 :root{--ink:#2b2135;--paper:#fdf8ee;--accent:#7a4fd0;--gold:#c9962e}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0;overflow-x:hidden;background:#171021;color:var(--ink);font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif}
-.wrap{max-width:560px;width:100%;margin:0 auto;padding:10px 10px 26px}
+html,body{margin:0;padding:0;overflow-x:hidden;-webkit-text-size-adjust:100%;background:#171021;color:var(--ink);font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif}
+.wrap{max-width:560px;width:100%;margin:0 auto;padding:10px 10px 26px;overflow-x:clip}
 .wrap *{box-sizing:border-box}
 h1{font-size:19px;color:#f3e9ff;text-align:center;margin:8px 0 2px;letter-spacing:.06em}
 .sub{color:#cbb8ec;text-align:center;font-size:12px;margin:0 0 10px}
@@ -58,28 +58,32 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
 .bossbar{display:none;background:var(--paper);border-radius:10px;padding:6px 8px;margin-top:8px;font-size:11px}
 .bossbar .bar i{background:linear-gradient(90deg,#b03a3a,#e07a5f)}
 .bossbar .arm i{background:linear-gradient(90deg,#7a6a55,#a89372)}
-#statusOv{position:absolute;inset:8px;background:rgba(20,14,34,.97);border-radius:10px;display:none;z-index:7;padding:12px;color:#f3e9ff;overflow:auto;text-align:left}
-#statusOv .stHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+#statusOv{position:absolute;inset:8px;background:rgba(20,14,34,.84);border:1px solid rgba(255,217,77,.35);border-radius:10px;display:none;z-index:7;padding:10px 12px;color:#f3e9ff;text-align:left;flex-direction:column;text-shadow:0 1px 3px rgba(0,0,0,.85)}
+#statusOv .stHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;flex:0 0 auto}
 #statusOv .stTitle{font-size:17px;font-weight:800;color:#ffd94d}
 #btnStatusClose{flex:0 0 auto;padding:7px 12px;font-size:12px}
-#statusTabs{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px}
-#statusTabs button{flex:1;padding:8px 4px;font-size:12px;background:#3a2c58;color:#e6d4ff;box-shadow:none}
-#statusTabs button.on{background:#ffd94d;color:#3a2a00}
+#statusTabs{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;flex:0 0 auto}
+#statusTabs button{flex:1;padding:6px 4px;font-size:12px;background:rgba(58,44,88,.82);color:#e6d4ff;box-shadow:none}
+#statusTabs button.on{background:#ffd94d;color:#3a2a00;text-shadow:none}
 #statusTabs button.isdown{opacity:.45}
+#statusScroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain}
 #statusBody{font-size:12.5px;line-height:1.65}
+#statusBody .stHead2{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+#statusBody .stIcoBig{width:48px;height:48px;object-fit:contain;flex:0 0 auto}
+#statusTabs .stIco{width:26px;height:26px;object-fit:contain;vertical-align:-8px;margin-right:3px}
 #statusBody .stName{font-size:16px;font-weight:800}
-#statusBody .stRole{color:#cbb8ec;font-size:11.5px}
+#statusBody .stRole{color:#d9c8f5;font-size:11.5px}
 #statusBody .stSec{font-weight:800;color:#ffd94d;margin:12px 0 5px;font-size:13px}
-#statusBody .stRow{display:flex;justify-content:space-between;gap:8px;padding:2px 0;border-bottom:1px solid rgba(255,255,255,.08)}
-#statusBody .stState{color:#8fd07a;white-space:nowrap}
-#statusBody .stState.cd{color:#e0a37a}
-#statusBody .wpn{display:block;width:100%;text-align:left;margin:5px 0;padding:8px 10px;background:#2c2145;color:#f3e9ff;box-shadow:none;font-size:12.5px;font-weight:400}
+#statusBody .stRow{display:flex;justify-content:space-between;gap:8px;padding:2px 0;border-bottom:1px solid rgba(255,255,255,.14)}
+#statusBody .stState{color:#a5e893;white-space:nowrap}
+#statusBody .stState.cd{color:#f0b98a}
+#statusBody .wpn{display:block;width:100%;text-align:left;margin:5px 0;padding:8px 10px;background:rgba(44,33,69,.8);color:#f3e9ff;box-shadow:none;font-size:12.5px;font-weight:400;text-shadow:0 1px 3px rgba(0,0,0,.85)}
 #statusBody .wpn .wName{font-weight:800;font-size:13.5px}
 #statusBody .wpn .wTag{display:inline-block;background:#7a4fd0;border-radius:6px;padding:0 6px;font-size:10.5px;margin-left:6px}
 #statusBody .wpn .wTag.melee{background:#b0622f}
-#statusBody .wpn.cur{background:#4a3a1e;outline:2px solid #ffd94d}
+#statusBody .wpn.cur{background:rgba(84,66,32,.88);outline:2px solid #ffd94d}
 #statusBody .wpn .wEq{color:#ffd94d;font-weight:800;float:right}
-#statusOv .stNote{font-size:11px;color:#e0a37a;margin:10px 0 0}
+#statusOv .stNote{font-size:11px;color:#f0b98a;margin:10px 0 2px}
 </style>
 </head>
 <body>
@@ -118,8 +122,10 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
     <button id="btnStatusClose" type="button">閉じる</button>
   </div>
   <div id="statusTabs"></div>
-  <div id="statusBody"></div>
-  <p class="stNote">開いている間も戦いは続きます　装備は押した瞬間に切り替わります</p>
+  <div id="statusScroll">
+    <div id="statusBody"></div>
+    <p class="stNote">開いている間も戦いは続きます　装備は押した瞬間に切り替わります</p>
+  </div>
 </div>
 </div>
 <div class="row">
@@ -1740,7 +1746,26 @@ function equipWeapon(kind, id){
   setMsg(m.name + 'は ' + (w ? w.name : '') + ' を装備した');
   renderStatus();
 }
-var statusState = {open:false, char:'player', last:0, sig:''};
+var statusState = {open:false, char:'player', last:0, sig:'', icons:{}};
+function statusIcon(m){
+  try{
+    if(m.kind === 'sero' && IMG.seroChibi && IMG.seroChibi.src) return IMG.seroChibi.src;
+    if(m.kind === 'gyutan' && IMG.gyutanChibi && IMG.gyutanChibi.src) return IMG.gyutanChibi.src;
+    if(!document.createElement) return '';
+    var key = m.kind === 'monster' ? 'mon_' + m.species : m.kind;
+    if(statusState.icons[key]) return statusState.icons[key];
+    var c = document.createElement('canvas'); c.width = 72; c.height = 72;
+    var ictx = c.getContext('2d'); if(!ictx || !c.toDataURL) return '';
+    var saved = ctx; ctx = ictx;
+    ctx.save(); ctx.translate(36, 42); ctx.scale(1.5, 1.5);
+    if(m.kind === 'monster') drawMonsterShape(m, 0, 0);
+    else drawPlayerShape({face:1, animT:9, down:false}, 0, 0);
+    ctx.restore(); ctx = saved;
+    var url = c.toDataURL();
+    if(url) statusState.icons[key] = url;
+    return url || '';
+  }catch(e){ return ''; }
+}
 function roleLabel(m){
   if(m.kind === 'player') return '主人公';
   if(m.kind === 'sero') return '賢者';
@@ -1788,12 +1813,14 @@ function renderStatus(){
   var ms = party();
   if(!ms.some(function(m){ return m.kind === statusState.char; })) statusState.char = 'player';
   tabs.innerHTML = ms.map(function(m){
-    return '<button type="button" data-char="' + m.kind + '" class="' + (m.kind === statusState.char ? 'on' : '') + (m.down ? ' isdown' : '') + '">' + m.name + '</button>';
+    var ico = statusIcon(m);
+    return '<button type="button" data-char="' + m.kind + '" class="' + (m.kind === statusState.char ? 'on' : '') + (m.down ? ' isdown' : '') + '">' + (ico ? '<img class="stIco" src="' + ico + '" alt="">' : '') + m.name + '</button>';
   }).join('');
   var m = memberByKind(statusState.char) || G.player;
   var w = weaponOf(m);
   var h = '';
-  h += '<div class="stName">' + m.name + ' <span class="stRole">' + roleLabel(m) + (m === G.ctrl ? '／操作中' : '') + (m.down ? '／戦闘不能' : '') + '</span></div>';
+  var hico = statusIcon(m);
+  h += '<div class="stHead2">' + (hico ? '<img class="stIcoBig" src="' + hico + '" alt="">' : '') + '<div><div class="stName">' + m.name + '</div><div class="stRole">' + roleLabel(m) + (m === G.ctrl ? '／操作中' : '') + (m.down ? '／戦闘不能' : '') + '</div></div></div>';
   h += '<div class="bar' + (m.hp < m.maxhp * 0.3 ? ' low' : '') + '"><i style="width:' + Math.max(0, Math.round(m.hp / m.maxhp * 100)) + '%"></i></div>';
   h += '<div class="stRow"><span>HP</span><span>' + Math.max(0, Math.ceil(m.hp)) + '／' + m.maxhp + '</span></div>';
   h += '<div class="stRow"><span>必殺ゲージ</span><span>' + Math.floor(m.gauge) + '%</span></div>';
@@ -1823,7 +1850,7 @@ function openStatus(){
   statusState.open = true;
   statusState.char = G.ctrl ? G.ctrl.kind : 'player';
   var ov = document.getElementById('statusOv');
-  if(ov) ov.style.display = 'block';
+  if(ov) ov.style.display = 'flex';
   renderStatus();
 }
 function closeStatus(){
@@ -2314,6 +2341,15 @@ function chibiSprite(m){
   var suf = m.dir4 === 'back' ? 'Back' : m.dir4 === 'left' ? 'Left' : m.dir4 === 'right' ? 'Right' : 'Chibi';
   return IMG[base + suf] || IMG[base + 'Chibi'];
 }
+function drawPlayerShape(m, x, y){
+  ctx.fillStyle = '#31579e'; ctx.fillRect(x-10, y-1, 20, 18);
+  ctx.fillStyle = '#f2d7c4'; ctx.beginPath(); ctx.arc(x, y-11, 11, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#6b4a2b'; ctx.beginPath(); ctx.arc(x, y-15, 11, Math.PI, Math.PI*2); ctx.fill();
+  circle(x-4, y-11, 1.7, '#222'); circle(x+4, y-11, 1.7, '#222');
+  var swp = swordPoint(x+11*m.face, y+8, m, 19, -0.4);
+  ctx.strokeStyle = '#cfd6e4'; ctx.lineWidth = 2.6;
+  ctx.beginPath(); ctx.moveTo(x+11*m.face, y+8); ctx.lineTo(swp[0], swp[1]); ctx.stroke();
+}
 function drawChibi(m){
   var x = vx(m.x, m.y), y = vy(m.x, m.y);
   var bob = m.walk ? Math.sin(m.walk)*2.2 : 0;
@@ -2370,13 +2406,7 @@ function drawChibi(m){
     ctx.strokeStyle = '#cfd6e4'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(gp[0], gp[1], 11, m.face>0? -0.4 : Math.PI-2.2, m.face>0? 1.9 : Math.PI+0.4, m.face<0); ctx.stroke();
   } else {
-    ctx.fillStyle = '#31579e'; ctx.fillRect(x-10, y-1, 20, 18);
-    ctx.fillStyle = '#f2d7c4'; ctx.beginPath(); ctx.arc(x, y-11, 11, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle = '#6b4a2b'; ctx.beginPath(); ctx.arc(x, y-15, 11, Math.PI, Math.PI*2); ctx.fill();
-    circle(x-4, y-11, 1.7, '#222'); circle(x+4, y-11, 1.7, '#222');
-    var swp = swordPoint(x+11*m.face, y+8, m, 19, -0.4);
-    ctx.strokeStyle = '#cfd6e4'; ctx.lineWidth = 2.6;
-    ctx.beginPath(); ctx.moveTo(x+11*m.face, y+8); ctx.lineTo(swp[0], swp[1]); ctx.stroke();
+    drawPlayerShape(m, x, y);
   }
   if(m.down) ctx.restore();
   }
@@ -3267,7 +3297,7 @@ requestAnimationFrame(loop);
 /* テスト用ハンドル */
 var TEX_STATS = {rock:0, earth:0, steps:0};
 window.__BR = { get G(){ return G; }, IMG:IMG, freshGame:freshGame, step:step, enterBoss:enterBoss,
-  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, closeStatus:closeStatus, equipWeapon:equipWeapon, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect };
+  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, closeStatus:closeStatus, equipWeapon:equipWeapon, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect };
 </script>
 </body>
 </html>
