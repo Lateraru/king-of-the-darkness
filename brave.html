@@ -147,7 +147,7 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
   <button class="stance" id="btnRetry">はじめから</button>
 </div>
 <div class="msg" id="msg"></div>
-<p class="note">あそび方：画面を押したまま、進みたい方向へ指を滑らせると主人公がその方向へ歩きます　「画面固定」を入れると、画面がスクロールしなくなります　上のHP窓をタップすると、その仲間のステータスが出ます（操作キャラの切替はステータスの中から）　近くの敵とは自動で戦います　星狼さんとぎゅーたんさんは、進むにつれて合流する仲間のNPCで、自動で助けてくれます　北の門の先に巨人がいます　必殺ゲージが100%たまると、それぞれの必殺技が使えます　「ステータス」では装備の変更と特技・魔法の確認ができます（開いている間も戦いは続きます）</p>
+<p class="note">あそび方：画面を押したまま、進みたい方向へ指を滑らせると主人公がその方向へ歩きます　「画面固定」を入れると、画面がスクロールしなくなります　上の名前をタップすると、その仲間を操作できます　ステータスでは装備の変更と特技・魔法の確認ができます　近くの敵とは自動で戦います　星狼さんとぎゅーたんさんは、進むにつれて合流する仲間のNPCで、自動で助けてくれます　北の門の先に巨人がいます　必殺ゲージが100%たまると、それぞれの必殺技が使えます　「ステータス」では装備の変更と特技・魔法の確認ができます（開いている間も戦いは続きます）</p>
 </div>
 <script>
 "use strict";
@@ -793,7 +793,7 @@ cv.addEventListener('pointerdown', function(ev){
     var P9 = party();
     for(var ci=0; ci<P9.length; ci++){
       var R9 = chipRect(ci, P9.length);
-      if(sp.x >= R9.x && sp.x <= R9.x + R9.w){ openStatusFor(P9[ci].kind); pointer.down = false; return; }
+      if(sp.x >= R9.x && sp.x <= R9.x + R9.w){ setCtrl(P9[ci]); pointer.down = false; return; }
     }
   }
   pointer.down = true;
@@ -1100,7 +1100,7 @@ function memberAttack(m, target, dt){
   if(!target) return;
   var d = dist(m, target);
   if(d > m.range){ moveToward(m, target.x, target.y, dt); return; }
-  if(m.ranged && d < 120){
+  if(m.ranged && d < 150){
     var kd = Math.max(1, d);
     moveToward(m, m.x + (m.x-target.x)/kd*90, m.y + (m.y-target.y)/kd*90, dt, 1.05);
   } else m.walk = 0;
@@ -1153,7 +1153,8 @@ function stepProjectiles(dt){
     var hitR = (p.tgt.r || 18) + 10;
     if(d <= Math.max(hitR, p.speed*dt)){
       if(p.boss) bossHit(p.tgt, p.dmg, p.from); else hitEnemy(p.tgt, p.dmg, p.from);
-      attackFx(p.from, p.tgt.x, p.tgt.y);
+      addBurstFx(p.tgt.x, p.tgt.y - 6, (p.from && p.from.kind === 'sero') ? '#ffe98a' : '#ffd9a0', 24);
+      addPart(p.tgt.x, p.tgt.y, '#a8d8ff', 3);
       if(p.crit) addFloat(p.tgt.x, p.tgt.y - (p.boss?40:34), '会心', '#ffd94d');
       G.projs.splice(i,1); continue;
     }
@@ -1372,7 +1373,7 @@ function stepCompanion(m, dt, anchorOff){
   var target = null;
   if(G.mode==='field'){
     target = (m.kind==='gyutan' && G.ctrl.focus) ? G.ctrl.focus : nearestMob(m.x, m.y, m.stance===0 ? 300 : 230);
-    var closeThreat = nearestMob(m.x, m.y, 110);
+    var closeThreat = nearestMob(m.x, m.y, m.ranged ? 170 : 110);
     if(closeThreat && (!target || dist(m, target) > 130)) target = closeThreat;
     if(!target){
       var ax = G.ctrl.x + anchorOff.x, ay = G.ctrl.y + anchorOff.y;
@@ -1414,7 +1415,11 @@ function stepPlayerField(dt){
   if(p.focus && G.mobs.indexOf(p.focus) >= 0) target = p.focus;
   if(!target) target = nearestMob(p.x, p.y, p.ranged ? 260 : 190);
   if(target && dist(p, target) <= p.range + target.r*0.4){
-    p.walk = 0; p.face = target.x >= p.x ? 1 : -1;
+    if(p.ranged && dist(p, target) < 110){
+      var kd0 = Math.max(1, dist(p, target));
+      moveToward(p, p.x + (p.x-target.x)/kd0*90, p.y + (p.y-target.y)/kd0*90, dt, 1.05);
+    } else p.walk = 0;
+    p.face = target.x >= p.x ? 1 : -1;
     if(!G.guard && p.cd <= 0){ p.cd = p.interval;
       if(p.ranged){ fireProjectile(p, target, false); return; }
       var crit = Math.random() < (G.reading > 0 ? 0.25 : 0.10);
@@ -1662,7 +1667,11 @@ function stepPlayerBoss(dt){
   var t = currentFocusPoint(); if(!t) return;
   var d = Math.hypot(p.x-t.x, p.y-t.y);
   if(d <= p.range + t.r*0.45){
-    p.walk = 0; p.face = t.x >= p.x ? 1 : -1;
+    if(p.ranged && d < t.r + 110){
+      var kd1 = Math.max(1, d);
+      moveToward(p, p.x + (p.x-t.x)/kd1*90, p.y + (p.y-t.y)/kd1*90, dt, 1.05);
+    } else p.walk = 0;
+    p.face = t.x >= p.x ? 1 : -1;
     if(p.cd <= 0){ p.cd = p.interval;
       if(p.ranged){ fireProjectile(p, t, true); return; }
       var crit = Math.random() < (G.reading > 0 ? 0.25 : 0.10);
