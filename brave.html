@@ -379,7 +379,7 @@ function goArea(n){
   if(!G.areaMobs[n]){ G.mobs = []; G.areaMobs[n] = G.mobs; if(n === 2) spawnStage3Mobs(); }
   else G.mobs = G.areaMobs[n];
   G.circle = null; G.steer = null; G.playerMove = null; G.travelCd = 1.0; G.areaBannerT = 2.4;
-  if(n === 2 && (G.area2T == null || G.area2T < 0)) G.area2T = G.t;
+  if(n === 2 && (G.area2PlayT == null || G.area2PlayT < 0)) G.area2PlayT = G.playT || 0;
   var P = party();
   var ex = (n === 2 ? AREA_W[2] : AREA_W[1])/2, ey = n === 2 ? AREA_H[2] - 140 : 210;
   P[0].x = ex; P[0].y = ey; P[0].tx = ex; P[0].ty = ey;
@@ -443,7 +443,7 @@ function freshGame(){
     boss:null, focusTarget:null, steer:null, camLock:false, joined:{sero:false, gyutan:false}, stage:1, gateHintT:-9,
     msgTimer:0, introStep:0, shake:0
   };
-  G.sero.stance = 1; G.gyutan.stance = 1; G.area2T = -1; G.gyutanHintT = 0;
+  G.sero.stance = 1; G.gyutan.stance = 1; G.playT = 0; G.seroHintPlayT = 0; G.area2PlayT = -1; G.gyutanHintT = 0;
   G.ctrl = G.player;
   G.healCd = 0; G.hutHintT = -9; G.monsterJoined = false; G.monster = null;
   G.area = 1; G.areaMobs = {}; G.travelCd = 0; G.areaBannerT = 0;
@@ -1487,6 +1487,7 @@ function stepUnjoined(m, home, dt){
   if(Math.hypot(m.wx-m.x, m.wy-m.y) > 14) moveToward(m, m.wx, m.wy, dt, 0.55); else m.walk = 0;
 }
 function stepField(dt){
+  if(!G.dialog) G.playT = (G.playT || 0) + dt;
   stepPlayerField(dt);
   if(G.area === 1 && !G.joined.sero) stepUnjoined(G.sero, SERO_SPOT, dt);
   if(G.area === 2 && !G.joined.gyutan) stepUnjoined(G.gyutan, GYUTAN2_SPOT, dt);
@@ -1496,9 +1497,9 @@ function stepField(dt){
   if(G.area === 1 && G.monster && !G.monsterJoined && dist(G.ctrl, G.monster) < 64) joinMonster();
   else if(G.area === 1 && !G.monster && G.t - G.hutHintT > 6 && dist(G.ctrl, MON_SPOT) < 76){ G.hutHintT = G.t; setMsg('魔王城の小屋\n魔王っちで卒業させた子が、ここで仲間になる'); }
   if(G.area === 1 && !G.joined.sero && dist(G.ctrl, G.sero) < 64) joinMember('sero');
-  else if(G.area === 1 && !G.joined.sero && G.t > 60 && G.t - (G.seroHintT || -999) > 60){ G.seroHintT = G.t; setMsg('星狼は西の段差の上で待っているらしい'); }
+  else if(G.area === 1 && !G.joined.sero && (G.playT || 0) > 60 && (G.playT || 0) - (G.seroHintPlayT || -999) > 60){ G.seroHintPlayT = G.playT; setMsg('星狼は西の段差の上で待っているらしい'); }
   else if(G.area === 2 && !G.joined.gyutan && dist(G.ctrl, G.gyutan) < 64) joinMember('gyutan');
-  else if(G.area === 2 && !G.joined.gyutan && G.area2T >= 0 && G.t - G.area2T > 60 && G.t - (G.gyutanHintT || -999) > 60){ G.gyutanHintT = G.t; setMsg('ぎゅーたんはこの地のどこかで敵と戦っているらしい'); }
+  else if(G.area === 2 && !G.joined.gyutan && G.area2PlayT >= 0 && (G.playT || 0) - G.area2PlayT > 60 && (G.playT || 0) - (G.gyutanHintPlayT || -999) > 60){ G.gyutanHintPlayT = G.playT; setMsg('ぎゅーたんはこの地のどこかで敵と戦っているらしい'); }
   if(G.travelCd > 0) G.travelCd -= dt;
   if(!G.over && G.travelCd <= 0){
     if(G.area === 1 && dist(G.ctrl, HUT_DOOR) < 40){ enterHut(); }
