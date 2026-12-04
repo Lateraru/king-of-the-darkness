@@ -39,7 +39,7 @@ canvas{display:block;width:100%;max-width:100%;height:auto;border-radius:10px;ba
 .mp i{background:linear-gradient(90deg,#4f7fd0,#7ab3e8)}
 .down{opacity:.45}
 .row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin-top:8px}
-button{font-family:inherit;border:none;border-radius:10px;padding:10px 8px;font-size:13px;font-weight:700;background:var(--paper);color:var(--ink);box-shadow:0 2px 0 #cbbfa5;cursor:pointer;flex:1;min-width:0}
+button{font-family:inherit;border:none;border-radius:10px;padding:10px 8px;font-size:13px;font-weight:700;background:var(--paper);color:var(--ink);box-shadow:0 2px 0 #cbbfa5;cursor:pointer;flex:1;min-width:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button:active{transform:translateY(2px);box-shadow:none}
 button:disabled{opacity:.45;cursor:default}
 button.skill{background:#efe6ff;box-shadow:0 2px 0 #b49ae0}
@@ -83,6 +83,9 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
 #statusBody .wpn .wTag{display:inline-block;background:#7a4fd0;border-radius:6px;padding:0 6px;font-size:10.5px;margin-left:6px}
 #statusBody .wpn .wTag.melee{background:#b0622f}
 #statusBody .wpn.cur{background:rgba(84,66,32,.88);outline:2px solid #ffd94d}
+#statusBody .stStance{display:flex;gap:6px;flex-wrap:wrap}
+#statusBody .stanceBtn{flex:1 1 40%;padding:8px 6px;font-size:13px;background:rgba(44,33,69,.9);color:#f3e9ff;box-shadow:none;text-shadow:0 1px 3px rgba(0,0,0,.85)}
+#statusBody .stanceBtn.on{background:#ffd94d;color:#241a3d;text-shadow:none}
 #statusBody .wpn .wEq{color:#ffd94d;font-weight:800;float:right}
 #statusOv .stNote{font-size:11px;color:#f0b98a;margin:10px 0 2px}
 #potionOv{position:absolute;inset:8px;background:rgba(20,14,34,.93);border:1px solid rgba(255,217,77,.35);border-radius:10px;display:none;z-index:8;padding:12px;color:#f3e9ff;text-align:left;flex-direction:column;text-shadow:0 1px 3px rgba(0,0,0,.85)}
@@ -158,8 +161,6 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
   <button class="fin" id="btnFin2">ぎゅーたん：断頭の円舞</button>
 </div>
 <div class="row">
-  <button class="stance" id="btnStance1">星狼：バランス</button>
-  <button class="stance" id="btnStance2">ぎゅーたん：バランス</button>
   <button class="stance" id="btnStatus" type="button">ステータス</button>
   <button class="stance" id="btnRetry">はじめから</button>
 </div>
@@ -337,7 +338,7 @@ function getLate(){ var s = loadShared(); return s.wallet.late; }
 
 /* ---------- ゲーム状態 ---------- */
 var WORLD_W = 2080, WORLD_H = 1640, TILE = 40;
-var AREA_W = {1: 2080, 2: 2880}, AREA_H = {1: 1640, 2: 2280};
+var AREA_W = {1: 2560, 2: 3520}, AREA_H = {1: 2040, 2: 2800};
 function areaW(){ return (G && G.area === 2) ? AREA_W[2] : AREA_W[1]; }
 function areaH(){ return (G && G.area === 2) ? AREA_H[2] : AREA_H[1]; }
 var MAP_PX_W = 1680, MAP_PX_H = 1320;
@@ -378,6 +379,7 @@ function goArea(n){
   if(!G.areaMobs[n]){ G.mobs = []; G.areaMobs[n] = G.mobs; if(n === 2) spawnStage3Mobs(); }
   else G.mobs = G.areaMobs[n];
   G.circle = null; G.steer = null; G.playerMove = null; G.travelCd = 1.0; G.areaBannerT = 2.4;
+  if(n === 2 && (G.area2T == null || G.area2T < 0)) G.area2T = G.t;
   var P = party();
   var ex = (n === 2 ? AREA_W[2] : AREA_W[1])/2, ey = n === 2 ? AREA_H[2] - 140 : 210;
   P[0].x = ex; P[0].y = ey; P[0].tx = ex; P[0].ty = ey;
@@ -441,7 +443,7 @@ function freshGame(){
     boss:null, focusTarget:null, steer:null, camLock:false, joined:{sero:false, gyutan:false}, stage:1, gateHintT:-9,
     msgTimer:0, introStep:0, shake:0
   };
-  G.sero.stance = 1; G.gyutan.stance = 1;
+  G.sero.stance = 1; G.gyutan.stance = 1; G.area2T = -1; G.gyutanHintT = 0;
   G.ctrl = G.player;
   G.healCd = 0; G.hutHintT = -9; G.monsterJoined = false; G.monster = null;
   G.area = 1; G.areaMobs = {}; G.travelCd = 0; G.areaBannerT = 0;
@@ -520,14 +522,16 @@ function spawnFieldMobs(){
     ['ghost',420,640],['cerberus',1240,620],['slime',700,520],['ghost',1020,430],
     ['cerberus',560,330],['slime',900,250],['ghost',1180,240],['cerberus',840,470],
     ['slime',1500,1200],['ghost',1750,700],['cerberus',1350,1450],['slime',420,1420],
-    ['ghost',1850,1250],['cerberus',1650,300]
+    ['ghost',1850,1250],['cerberus',1650,300],
+    ['slime',2150,900],['ghost',2350,1600],['cerberus',2050,1850],['slime',1200,1900],
+    ['ghost',600,1850],['cerberus',2400,350]
   ];
   for(var i=0;i<spots.length;i++) spawnMob(spots[i][0], spots[i][1], spots[i][2]);
 }
 /* 木（障害物） */
 var TREES = [];
 (function(){ var seed=7; function rnd(){ seed=(seed*16807)%2147483647; return seed/2147483647; }
-  for(var i=0;i<105;i++){ var x=60+rnd()*(AREA_W[1]-120), y=120+rnd()*(AREA_H[1]-260);
+  for(var i=0;i<140;i++){ var x=60+rnd()*(AREA_W[1]-120), y=120+rnd()*(AREA_H[1]-260);
     if(Math.abs(x-AREA_W[1]/2)<110 && y>180) continue;
     if(Math.hypot(x-GATE.x,y-GATE.y)<130) continue;
     TREES.push({x:x,y:y,r:20+rnd()*10}); }
@@ -545,7 +549,7 @@ var FF_CELLS = {};
 var PROPS = [];
 (function(){ var seed=41; function rnd(){ seed=(seed*16807)%2147483647; return seed/2147483647; }
   var kinds = ['stump','rock','mushroom'];
-  for(var i=0;i<24;i++){ var x = 70+rnd()*(AREA_W[1]-140), y = 150+rnd()*(AREA_H[1]-300);
+  for(var i=0;i<32;i++){ var x = 70+rnd()*(AREA_W[1]-140), y = 150+rnd()*(AREA_H[1]-300);
     if(Math.abs(x-AREA_W[1]/2) < 105) continue;
     if(Math.hypot(x-GATE.x, y-GATE.y) < 150) continue;
     if(Math.hypot(x-AREA_W[1]/2, y-(AREA_H[1]-180)) < 130) continue;
@@ -556,7 +560,7 @@ var PROPS = [];
 /* 第2フィールド（門の向こうの荒野）の木・小物・森床 */
 var TREES2 = [];
 (function(){ var seed=19; function rnd(){ seed=(seed*16807)%2147483647; return seed/2147483647; }
-  for(var i=0;i<130;i++){ var x=60+rnd()*(AREA_W[2]-120), y=120+rnd()*(AREA_H[2]-260);
+  for(var i=0;i<175;i++){ var x=60+rnd()*(AREA_W[2]-120), y=120+rnd()*(AREA_H[2]-260);
     if(Math.abs(x-AREA_W[2]/2)<110 && y>180) continue;
     if(Math.hypot(x-AREA_W[2]/2,y-66)<130 || Math.hypot(x-AREA_W[2]/2,y-(AREA_H[2]-70))<130) continue;
     if(Math.hypot(x-1150,y-620)<120) continue;
@@ -573,12 +577,12 @@ var FF_CELLS2 = {};
 var PROPS2 = [];
 (function(){ var seed=97; function rnd(){ seed=(seed*16807)%2147483647; return seed/2147483647; }
   var kinds = ['rock','rock','stump','mushroom'];
-  for(var i=0;i<58;i++){ var x = 70+rnd()*(AREA_W[2]-140), y = 150+rnd()*(AREA_H[2]-300);
+  for(var i=0;i<76;i++){ var x = 70+rnd()*(AREA_W[2]-140), y = 150+rnd()*(AREA_H[2]-300);
     if(Math.abs(x-AREA_W[2]/2)<100 && y>180) continue;
     PROPS2.push({kind:kinds[i%4], x:x, y:y, s:0.85+rnd()*0.4}); }
 })();
 /* ---------- 地形（高さマップ）：台地・段差・石段 ---------- */
-var TCELL = 40, TCOLS = 52, TROWS = 41, TCOLS2 = 72, TROWS2 = 57;
+var TCELL = 40, TCOLS = 64, TROWS = 51, TCOLS2 = 88, TROWS2 = 70;
 function curCols(){ return (G && G.area === 2) ? TCOLS2 : TCOLS; }
 function curRows(){ return (G && G.area === 2) ? TROWS2 : TROWS; }
 var HMAP = [], RAMPS = {};
@@ -587,7 +591,7 @@ var HMAP = [], RAMPS = {};
   for(var i=0;i<TCOLS*TROWS;i++) HMAP.push(0);
   function set(cx, cy, v){ HMAP[cy*TCOLS+cx] = v; }
   for(y=0;y<=4;y++) for(x=0;x<TCOLS;x++) set(x, y, 2);            /* 北の台地 */
-  for(x=25;x<=28;x++){ set(x,4,0); set(x,5,0); RAMPS[x+',4'] = [1,2]; RAMPS[x+',5'] = [0,1]; }  /* 道路の石段 */
+  for(x=30;x<=33;x++){ set(x,4,0); set(x,5,0); RAMPS[x+',4'] = [1,2]; RAMPS[x+',5'] = [0,1]; }  /* 道路の石段 */
   function terrace(cx0, cy0, cx1, cy1, rx0, rx1){
     for(y=cy0;y<=cy1;y++) for(x=cx0;x<=cx1;x++) set(x,y,1);
     for(x=rx0;x<=rx1;x++){ set(x, cy1, 0); RAMPS[x+','+cy1] = [0,1]; }
@@ -597,6 +601,8 @@ var HMAP = [], RAMPS = {};
   terrace(11,25,18,28, 14,15);   /* T3 南の段差 */
   terrace(33,29,42,33, 37,38);   /* T4 南東の段差（拡張） */
   terrace(4,32,11,36, 7,8);      /* T5 南西の段差（拡張） */
+  terrace(52,26,60,30, 55,56);   /* T6 東の段差（再拡張） */
+  terrace(14,42,23,46, 17,18);   /* T7 南の段差（再拡張） */
 })();
 function liftPx(h){ return h <= 0 ? 0 : h <= 1 ? h*26 : 26 + (h-1)*38; }
 var HMAP2 = [], RAMPS2 = {};
@@ -605,7 +611,7 @@ var HMAP2 = [], RAMPS2 = {};
   for(var i=0;i<TCOLS2*TROWS2;i++) HMAP2.push(0);
   function set(cx, cy, v){ HMAP2[cy*TCOLS2+cx] = v; }
   for(y=0;y<=4;y++) for(x=0;x<TCOLS2;x++) set(x, y, 2);            /* 北の台地（門の裏） */
-  for(x=35;x<=38;x++){ set(x,4,0); set(x,5,0); RAMPS2[x+',4'] = [1,2]; RAMPS2[x+',5'] = [0,1]; }  /* 道路の石段 */
+  for(x=42;x<=45;x++){ set(x,4,0); set(x,5,0); RAMPS2[x+',4'] = [1,2]; RAMPS2[x+',5'] = [0,1]; }  /* 道路の石段 */
   function terrace(cx0, cy0, cx1, cy1, rx0, rx1){
     for(y=cy0;y<=cy1;y++) for(x=cx0;x<=cx1;x++) set(x,y,1);
     for(x=rx0;x<=rx1;x++){ set(x, cy1, 0); RAMPS2[x+','+cy1] = [0,1]; }
@@ -616,6 +622,8 @@ var HMAP2 = [], RAMPS2 = {};
   for(x=55;x<=56;x++){ set(x,19,0); RAMPS2[x+',19'] = [1,2]; set(x,20,0); RAMPS2[x+',20'] = [0,1]; }  /* 岩台への石段 */
   terrace(20,40,34,46, 26,27);    /* 南の大段丘（拡張） */
   terrace(57,7,67,11, 61,62);     /* 北東の段差（拡張） */
+  terrace(72,50,81,56, 76,77);    /* 南東の大段丘（再拡張） */
+  terrace(6,58,16,64, 10,11);     /* 南西の段丘（再拡張） */
 })();
 function curH(){ return (G && G.area === 2) ? HMAP2 : HMAP; }
 function curR(){ return (G && G.area === 2) ? RAMPS2 : RAMPS; }
@@ -1464,16 +1472,33 @@ function stepPlayerField(dt){
   if(target && p.focus){ moveToward(p, target.x, target.y, dt); return; }
   if(Math.hypot(p.tx-p.x, p.ty-p.y) > 8) moveToward(p, p.tx, p.ty, dt); else p.walk = 0;
 }
+function stepUnjoined(m, home, dt){
+  if(!m || m.down) return;
+  m.cd -= dt;
+  var t = nearestMob(m.x, m.y, 340);
+  if(t && Math.hypot(t.x - home.x, t.y - home.y) > 460) t = null;
+  if(t){ memberAttack(m, t, dt); return; }
+  if(m.wanderT == null || G.t > m.wanderT){
+    m.wanderT = G.t + 2.5 + Math.random()*2.5;
+    var wa = Math.random()*Math.PI*2, wr = 50 + Math.random()*120;
+    m.wx = Math.max(50, Math.min(areaW()-50, home.x + Math.cos(wa)*wr));
+    m.wy = Math.max(90, Math.min(areaH()-50, home.y + Math.sin(wa)*wr));
+  }
+  if(Math.hypot(m.wx-m.x, m.wy-m.y) > 14) moveToward(m, m.wx, m.wy, dt, 0.55); else m.walk = 0;
+}
 function stepField(dt){
   stepPlayerField(dt);
+  if(G.area === 1 && !G.joined.sero) stepUnjoined(G.sero, SERO_SPOT, dt);
+  if(G.area === 2 && !G.joined.gyutan) stepUnjoined(G.gyutan, GYUTAN2_SPOT, dt);
   party().forEach(function(m){ if(m !== G.ctrl) stepCompanion(m, dt, ANCHORS[m.kind]); });
   stepMobs(dt);
   stepProjectiles(dt);
   if(G.area === 1 && G.monster && !G.monsterJoined && dist(G.ctrl, G.monster) < 64) joinMonster();
   else if(G.area === 1 && !G.monster && G.t - G.hutHintT > 6 && dist(G.ctrl, MON_SPOT) < 76){ G.hutHintT = G.t; setMsg('魔王城の小屋\n魔王っちで卒業させた子が、ここで仲間になる'); }
   if(G.area === 1 && !G.joined.sero && dist(G.ctrl, G.sero) < 64) joinMember('sero');
-  else if(G.area === 1 && !G.joined.sero && G.t > 50 && G.t - (G.seroHintT || -999) > 60){ G.seroHintT = G.t; setMsg('星狼は西の段差の上で待っているらしい'); }
+  else if(G.area === 1 && !G.joined.sero && G.t > 60 && G.t - (G.seroHintT || -999) > 60){ G.seroHintT = G.t; setMsg('星狼は西の段差の上で待っているらしい'); }
   else if(G.area === 2 && !G.joined.gyutan && dist(G.ctrl, G.gyutan) < 64) joinMember('gyutan');
+  else if(G.area === 2 && !G.joined.gyutan && G.area2T >= 0 && G.t - G.area2T > 60 && G.t - (G.gyutanHintT || -999) > 60){ G.gyutanHintT = G.t; setMsg('ぎゅーたんはこの地のどこかで敵と戦っているらしい'); }
   if(G.travelCd > 0) G.travelCd -= dt;
   if(!G.over && G.travelCd <= 0){
     if(G.area === 1 && dist(G.ctrl, HUT_DOOR) < 40){ enterHut(); }
@@ -1494,8 +1519,8 @@ function stepField(dt){
   var VH = H/QV;
   if(isoOn()){
     var pp2 = G.ctrl;
-    G.cam.ox = Math.max(-520, Math.min(880, W/2 - (pp2.x - pp2.y)*ISO_C));
-    G.cam.oy = Math.max(-300, Math.min(220, H/2 - (pp2.x + pp2.y)*ISO_S + liftAt(pp2.x, pp2.y)));
+    G.cam.ox = Math.max(500 - areaW()/2, Math.min(40 + areaH()/2, W/2 - (pp2.x - pp2.y)*ISO_C));
+    G.cam.oy = Math.max(630 - (areaW() + areaH())/4, Math.min(220, H/2 - (pp2.x + pp2.y)*ISO_S + liftAt(pp2.x, pp2.y)));
     return;
   }
   G.cam.x = Math.max(0, Math.min(areaW()-W, G.ctrl.x - W/2));
@@ -1608,7 +1633,7 @@ function breakArm(id, from){
   if(G.focusTarget === id) G.focusTarget = 'body';
 }
 function spawnStage3Mobs(){
-  var spots = [['cerberus',700,700],['ghost',1000,760],['slime',480,480],['cerberus',1080,300],['ghost',700,180],['slime',1240,860],['cerberus',1900,900],['ghost',2300,1400],['slime',1600,1800],['cerberus',2500,2000],['ghost',900,1500],['slime',2100,450],['cerberus',2650,1100],['ghost',1350,2050]];
+  var spots = [['cerberus',700,700],['ghost',1000,760],['slime',480,480],['cerberus',1080,300],['ghost',700,180],['slime',1240,860],['cerberus',1900,900],['ghost',2300,1400],['slime',1600,1800],['cerberus',2500,2000],['ghost',900,1500],['slime',2100,450],['cerberus',2650,1100],['ghost',1350,2050],['cerberus',3100,600],['ghost',2900,1600],['slime',3300,2400],['cerberus',1800,2500],['ghost',900,2450],['slime',3050,1250]];
   for(var i=0;i<spots.length;i++) spawnMob(spots[i][0], spots[i][1], spots[i][2]);
 }
 function bossDie(){
@@ -1875,6 +1900,11 @@ function renderStatus(){
   h += '<div class="stRow"><span>攻撃力</span><span>' + m.atk + '</span></div>';
   h += '<div class="stRow"><span>攻撃タイプ</span><span>' + (m.kind === 'monster' ? '種族による' : (m.ranged ? '遠距離' : '近距離')) + '</span></div>';
   h += '<div class="stRow"><span>移動速度</span><span>' + m.speed + '</span></div>';
+  if(!m.isMonster && (m.kind === 'sero' || m.kind === 'gyutan')){
+    h += '<div class="stSec">さくせん</div><div class="stStance">' + STANCE_NAMES.map(function(nm, i){
+      return '<button type="button" class="stanceBtn' + (m.stance === i ? ' on' : '') + '" data-stance="' + i + '">' + nm + '</button>';
+    }).join('') + '</div>';
+  }
   if(WEAPONS[m.kind]){
     h += '<div class="stSec">装備（押すと即切り替え）</div>';
     WEAPONS[m.kind].forEach(function(wp){
@@ -1906,6 +1936,13 @@ function openStatusFor(kind){
 function statusControl(kind){
   var m = memberByKind(kind); if(!m) return;
   setCtrl(m);
+  renderStatus();
+}
+function statusStance(idx){
+  var m = memberByKind(statusState.char);
+  if(!m || m.isMonster) return;
+  m.stance = parseInt(idx, 10) || 0;
+  sfx('tap');
   renderStatus();
 }
 function closeStatus(){
@@ -1960,20 +1997,23 @@ function potionTick(){
   if(potionSig() !== potionState.sig) renderPotionPicker();
 }
 document.getElementById('btnPotionClose').addEventListener('click', closePotionPicker);
+document.getElementById('btnPotionClose').addEventListener('pointerdown', function(e){ e.preventDefault(); closePotionPicker(); });
 document.getElementById('potionList').addEventListener('click', function(e){
   var t = e.target;
   while(t && !(t.dataset && t.dataset.potkind)) t = t.parentNode;
   if(t) usePotionOn(t.dataset.potkind);
 });
 document.getElementById('btnStatusClose').addEventListener('click', closeStatus);
+document.getElementById('btnStatusClose').addEventListener('pointerdown', function(e){ e.preventDefault(); closeStatus(); });
 document.getElementById('statusTabs').addEventListener('click', function(e){
   var t = e.target; if(t && t.dataset && t.dataset.char){ statusState.char = t.dataset.char; renderStatus(); }
 });
 document.getElementById('statusBody').addEventListener('click', function(e){
   var t = e.target;
-  while(t && !(t.dataset && (t.dataset.wid || t.dataset.ctl))) t = t.parentNode;
+  while(t && !(t.dataset && (t.dataset.wid || t.dataset.ctl || t.dataset.stance != null))) t = t.parentNode;
   if(!t) return;
   if(t.dataset.ctl) statusControl(t.dataset.ctl);
+  else if(t.dataset.stance != null) statusStance(t.dataset.stance);
   else equipWeapon(t.dataset.kind, t.dataset.wid);
 });
 
@@ -2098,17 +2138,9 @@ document.getElementById('btnFin2').addEventListener('click', function(){
   setMsg('ぎゅーたんの必殺技「断頭の円舞」　大鎌が大きく円を描いた');
 });
 var STANCE_NAMES = ['がんがん','バランス','まもり','回避'];
-function cycleStance(btn, m){
-  m.stance = (m.stance+1) % 4;
-  btn.textContent = m.name + '：' + STANCE_NAMES[m.stance];
-}
-document.getElementById('btnStance1').addEventListener('click', function(){ if(G && G.started) cycleStance(this, G.sero); });
-document.getElementById('btnStance2').addEventListener('click', function(){ if(G && G.started) cycleStance(this, G.gyutan); });
 document.getElementById('btnRetry').addEventListener('click', function(){
   freshGame();
   document.getElementById('btnPotion').textContent = 'やくそう ×3';
-  document.getElementById('btnStance1').textContent = '星狼：バランス';
-  document.getElementById('btnStance2').textContent = 'ぎゅーたん：バランス';
   document.getElementById('titleOv').style.display = 'flex';
 });
 /* ---------- オープニング（YouTube連動） ----------
@@ -3358,8 +3390,6 @@ function updateHud(){
   if(!G) return;
   document.getElementById('btnFin1').style.display = G.joined.sero ? '' : 'none';
   document.getElementById('btnFin2').style.display = G.joined.gyutan ? '' : 'none';
-  document.getElementById('btnStance1').style.display = G.joined.sero ? '' : 'none';
-  document.getElementById('btnStance2').style.display = G.joined.gyutan ? '' : 'none';
   ['btnFin0','btnFin1','btnFin2'].forEach(function(id, ix){
     var fb = document.getElementById(id);
     var mem = [G.player, G.sero, G.gyutan][ix];
@@ -3394,7 +3424,7 @@ requestAnimationFrame(loop);
 /* テスト用ハンドル */
 var TEX_STATS = {rock:0, earth:0, steps:0};
 window.__BR = { get G(){ return G; }, IMG:IMG, freshGame:freshGame, step:step, enterBoss:enterBoss,
-  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect };
+  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect };
 </script>
 </body>
 </html>
