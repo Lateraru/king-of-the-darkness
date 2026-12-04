@@ -9,7 +9,7 @@
 :root{--ink:#2b2135;--paper:#fdf8ee;--accent:#7a4fd0;--gold:#c9962e}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;overflow-x:hidden;-webkit-text-size-adjust:100%;background:#171021;color:var(--ink);font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif}
-.wrap{max-width:560px;width:100%;margin:0 auto;padding:10px 10px 26px;overflow-x:clip}
+.wrap{max-width:560px;width:100%;margin:0 auto;padding:10px 10px 120px;overflow-x:clip}
 .wrap *{box-sizing:border-box}
 h1{font-size:19px;color:#f3e9ff;text-align:center;margin:8px 0 2px;letter-spacing:.06em}
 .sub{color:#cbb8ec;text-align:center;font-size:12px;margin:0 0 10px}
@@ -85,6 +85,15 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
 #statusBody .wpn.cur{background:rgba(84,66,32,.88);outline:2px solid #ffd94d}
 #statusBody .wpn .wEq{color:#ffd94d;font-weight:800;float:right}
 #statusOv .stNote{font-size:11px;color:#f0b98a;margin:10px 0 2px}
+#potionOv{position:absolute;inset:8px;background:rgba(20,14,34,.93);border:1px solid rgba(255,217,77,.35);border-radius:10px;display:none;z-index:8;padding:12px;color:#f3e9ff;text-align:left;flex-direction:column;text-shadow:0 1px 3px rgba(0,0,0,.85)}
+#potionOv .stHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+#potionOv .stTitle{font-size:17px;font-weight:800;color:#ffd94d}
+#btnPotionClose{flex:0 0 auto;padding:7px 12px;font-size:12px}
+#potionOv .poAsk{font-size:14px;margin:2px 0 10px}
+#potionOv .poBtn{display:flex;align-items:center;gap:8px;width:100%;text-align:left;margin:5px 0;padding:10px;background:rgba(44,33,69,.9);color:#f3e9ff;box-shadow:none;font-size:14px;text-shadow:0 1px 3px rgba(0,0,0,.85)}
+#potionOv .poBtn .stIco{width:30px;height:30px;object-fit:contain}
+#potionOv .poBtn .poHp{margin-left:auto;color:#a5e893;font-size:12px;white-space:nowrap}
+#potionOv .poBtn:disabled{opacity:.45}
 </style>
 </head>
 <body>
@@ -127,6 +136,14 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
     <div id="statusBody"></div>
     <p class="stNote">開いている間も戦いは続きます　装備は押した瞬間に切り替わります</p>
   </div>
+</div>
+<div id="potionOv">
+  <div class="stHead">
+    <div class="stTitle">やくそう</div>
+    <button id="btnPotionClose" type="button">キャンセル</button>
+  </div>
+  <p class="poAsk">誰に使いますか？</p>
+  <div id="potionList"></div>
 </div>
 </div>
 <div class="row">
@@ -438,7 +455,7 @@ function freshGame(){
   spawnFieldMobs();
   ['player','sero','gyutan'].forEach(function(k){ var mm = G[k]; mm.equip = EQUIP_SAVE[k] || WEAPONS[k][0].id; applyWeapon(mm); });
   if(G.monster) G.monster.ranged = false;
-  closeStatus();
+  closeStatus(); closePotionPicker();
   G.areaMobs[1] = G.mobs;
   setMsg('魔王らてらる「よく来たな、ゲスト\n北の森に巨人が出た\nまずは森で待つ星狼と合流してほしい」');
 }
@@ -773,6 +790,8 @@ function updateSteer(dx, dy){
   G.steer = {x: wx/wl, y: wy/wl, mag: Math.min(1, (len - 14)/60)};
 }
 function endPointer(){
+  if(pointer.avatarCand && Date.now() - (pointer.avT || 0) < 400){ var ak = pointer.avatarCand; pointer.avatarCand = null; openStatusFor(ak); }
+  pointer.avatarCand = null;
   pointer.down = false;
   if(!G) return;
   G.steer = null;
@@ -796,6 +815,18 @@ cv.addEventListener('pointerdown', function(ev){
       if(sp.x >= R9.x && sp.x <= R9.x + R9.w){ setCtrl(P9[ci]); pointer.down = false; return; }
     }
   }
+  pointer.avatarCand = null;
+  if(G && G.started && !G.over && !G.clear && (G.mode === 'field' || G.mode === 'boss')){
+    var P10 = party(), bestM = null, bestD = 1e9;
+    for(var ai=0; ai<P10.length; ai++){ var mm2 = P10[ai];
+      var sx2 = vx(mm2.x, mm2.y), sy2 = vy(mm2.x, mm2.y);
+      if(sp.x >= sx2-32 && sp.x <= sx2+32 && sp.y >= sy2-60 && sp.y <= sy2+24){
+        var ddA = Math.hypot(sp.x-sx2, sp.y-(sy2-18));
+        if(ddA < bestD){ bestD = ddA; bestM = mm2; }
+      }
+    }
+    if(bestM){ pointer.avatarCand = bestM.kind; pointer.avX = sp.x; pointer.avY = sp.y; pointer.avT = Date.now(); }
+  }
   pointer.down = true;
   pointer.sx = sp.x; pointer.sy = sp.y;
   if(G) G.steer = null;
@@ -803,13 +834,14 @@ cv.addEventListener('pointerdown', function(ev){
 });
 cv.addEventListener('touchmove', function(ev){ if(G && G.started && !G.over && !G.clear) ev.preventDefault(); }, {passive:false});
 if(cv.parentNode) cv.parentNode.addEventListener('touchmove', function(ev){
-  if(ev.target && typeof ev.target.closest === 'function' && ev.target.closest('#statusOv')) return;
+  if(ev.target && typeof ev.target.closest === 'function' && (ev.target.closest('#statusOv') || ev.target.closest('#potionOv'))) return;
   if(G && G.started && !G.over && !G.clear) ev.preventDefault();
 }, {passive:false});
 cv.addEventListener('pointermove', function(ev){
   ev.preventDefault();
   if(!pointer.down || !G) return;
   var sp = canvasPos(ev);
+  if(pointer.avatarCand && Math.hypot(sp.x - pointer.avX, sp.y - pointer.avY) > 12) pointer.avatarCand = null;
   updateSteer(sp.x - pointer.sx, sp.y - pointer.sy);
 });
 window.addEventListener('pointerup', endPointer);
@@ -1799,7 +1831,7 @@ function skillsInfo(m){
   if(m.kind === 'player'){
     out.push({name:'魔剣連斬', tag:'特技', desc:'近くの敵に3連続の斬撃（ボタンで発動）', state:cdText(G.slashCd)});
     out.push({name:'ガード', tag:'特技', desc:'ボタンを押している間、受けるダメージが1/10になる', state:'長押しで発動'});
-    out.push({name:'やくそう', tag:'道具', desc:'操作中の仲間のHPを回復する', state:'残り' + G.potions + '個'});
+    out.push({name:'やくそう', tag:'道具', desc:'使う相手を選んでHPを55回復する', state:'残り' + G.potions + '個'});
     out.push({name:'断空落とし', tag:'必殺', desc:'必殺ゲージが100%で放てる大技', state:'ゲージ ' + Math.floor(m.gauge) + '%'});
   } else if(m.kind === 'sero'){
     out.push({name:'星読み', tag:'魔法', desc:'20秒間、味方の会心率が上がる', state:(G.reading > 0 ? '発動中 あと' + Math.ceil(G.reading) + '秒' : cdText(G.readingCd))});
@@ -1889,6 +1921,50 @@ function statusTick(){
   if(statusSig() !== statusState.sig) renderStatus();
 }
 document.getElementById('btnStatus').addEventListener('click', openStatus);
+/* ---------- やくそう：使う相手を選ぶ ---------- */
+var potionState = {open:false, sig:''};
+function potionSig(){ if(!G) return ''; return party().map(function(m){ return m.kind + ':' + Math.ceil(m.hp) + ':' + (m.down ? 1 : 0); }).join('|') + '|' + G.potions; }
+function renderPotionPicker(){
+  if(!potionState.open || !G) return;
+  var list = document.getElementById('potionList'); if(!list) return;
+  list.innerHTML = party().map(function(m){
+    var ico = statusIcon(m);
+    var dis = m.down || m.hp >= m.maxhp;
+    var note = m.down ? '倒れている' : (m.hp >= m.maxhp ? 'HP満タン' : 'HP ' + Math.max(0, Math.ceil(m.hp)) + '／' + m.maxhp);
+    return '<button type="button" class="poBtn" data-potkind="' + m.kind + '"' + (dis ? ' disabled' : '') + '>' + (ico ? '<img class="stIco" src="' + ico + '" alt="">' : '') + m.name + '<span class="poHp">' + note + '</span></button>';
+  }).join('');
+  potionState.sig = potionSig();
+}
+function openPotionPicker(){
+  if(!G || !G.started || G.over || G.clear || G.potions <= 0) return;
+  potionState.open = true;
+  var ov = document.getElementById('potionOv'); if(ov) ov.style.display = 'flex';
+  renderPotionPicker();
+}
+function closePotionPicker(){
+  potionState.open = false;
+  var ov = document.getElementById('potionOv'); if(ov) ov.style.display = 'none';
+}
+function usePotionOn(kind){
+  var m = memberByKind(kind);
+  if(!m || !G || G.potions <= 0 || m.down || m.hp >= m.maxhp) return;
+  G.potions--;
+  healMember(m, 55);
+  sfx('potion');
+  var pb = document.getElementById('btnPotion'); if(pb) pb.textContent = 'やくそう ×' + G.potions;
+  setMsg(m.name + 'に やくそうを使った');
+  closePotionPicker();
+}
+function potionTick(){
+  if(!potionState.open || !G) return;
+  if(potionSig() !== potionState.sig) renderPotionPicker();
+}
+document.getElementById('btnPotionClose').addEventListener('click', closePotionPicker);
+document.getElementById('potionList').addEventListener('click', function(e){
+  var t = e.target;
+  while(t && !(t.dataset && t.dataset.potkind)) t = t.parentNode;
+  if(t) usePotionOn(t.dataset.potkind);
+});
 document.getElementById('btnStatusClose').addEventListener('click', closeStatus);
 document.getElementById('statusTabs').addEventListener('click', function(e){
   var t = e.target; if(t && t.dataset && t.dataset.char){ statusState.char = t.dataset.char; renderStatus(); }
@@ -1950,11 +2026,7 @@ function stepSlashSeq(dt){
   }
   if(sq.left <= 0) G.slashSeq = null;
 }
-document.getElementById('btnPotion').addEventListener('click', function(){
-  if(!G || !G.started || G.over || G.ctrl.down || G.potions <= 0) return;
-  G.potions--; healMember(G.ctrl, 55); sfx('potion');
-  this.textContent = 'やくそう ×' + G.potions;
-});
+document.getElementById('btnPotion').addEventListener('click', function(){ openPotionPicker(); });
 /* ---------- 必殺技（必殺ゲージ100%で、3人のうち1人の奥義を発動） ---------- */
 function finReady(m){ return G && G.started && !G.over && !G.clear && (m.gauge || 0) >= 100 && !m.down && !(m === G.ctrl && G.guard); }
 document.getElementById('btnFin0').addEventListener('click', function(){
@@ -3314,7 +3386,7 @@ function loop(ts){
   requestAnimationFrame(loop);
   if(!lastTs) lastTs = ts;
   var dt = Math.min(0.05, (ts - lastTs)/1000); lastTs = ts;
-  if(dt > 0){ if(G.started) step(dt); draw(); updateHud(); statusTick(); audioTick(dt); }
+  if(dt > 0){ if(G.started) step(dt); draw(); updateHud(); statusTick(); potionTick(); audioTick(dt); }
 }
 freshGame();
 requestAnimationFrame(loop);
@@ -3322,7 +3394,7 @@ requestAnimationFrame(loop);
 /* テスト用ハンドル */
 var TEX_STATS = {rock:0, earth:0, steps:0};
 window.__BR = { get G(){ return G; }, IMG:IMG, freshGame:freshGame, step:step, enterBoss:enterBoss,
-  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect };
+  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect };
 </script>
 </body>
 </html>
