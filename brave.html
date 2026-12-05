@@ -228,10 +228,50 @@ function makeDarkMap(){
     return cv;
   } catch(e){ return null; }
 }
+/* 噴水広場の地面：明るい石畳をプログラム生成したキャンバス */
+function makePlazaMap(){
+  try {
+    var cv = document.createElement('canvas'); cv.width = MAP_PX_W; cv.height = MAP_PX_H;
+    var c2 = cv.getContext('2d'); if(!c2) return null;
+    c2.fillStyle = '#b3aa99'; c2.fillRect(0, 0, MAP_PX_W, MAP_PX_H);
+    var sx = MAP_PX_W/40, sy = MAP_PX_H/30;
+    for(var gy = 0; gy < 30; gy++) for(var gx = 0; gx < 40; gx++){
+      var h = tileHash(gx*7+3, gy*11+5) % 5;
+      c2.fillStyle = ['#bab19e', '#b0a794', '#beb5a3', '#aca28e', '#b5ac9b'][h < 0 ? -h : h];
+      c2.fillRect(Math.floor(gx*sx), Math.floor(gy*sy), Math.ceil(sx), Math.ceil(sy));
+    }
+    c2.strokeStyle = 'rgba(96,84,62,0.40)'; c2.lineWidth = 1;
+    for(var gx2 = 0; gx2 <= 40; gx2++){ c2.beginPath(); c2.moveTo(gx2*sx, 0); c2.lineTo(gx2*sx, MAP_PX_H); c2.stroke(); }
+    for(var gy2 = 0; gy2 <= 30; gy2++){ c2.beginPath(); c2.moveTo(0, gy2*sy); c2.lineTo(MAP_PX_W, gy2*sy); c2.stroke(); }
+    var seed = 53; function rnd(){ seed = (seed*16807) % 2147483647; return seed/2147483647; }
+    for(var i = 0; i < 4200; i++){
+      c2.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(70,58,40,0.10)';
+      c2.fillRect(rnd()*MAP_PX_W, rnd()*MAP_PX_H, 1 + rnd()*3, 1 + rnd()*2);
+    }
+    /* 小道：南の出入口→噴水、噴水→酒場 */
+    c2.fillStyle = '#c6bfae';
+    c2.fillRect(840 - 58, 616, 116, MAP_PX_H - 616);
+    c2.fillRect(451, 422 - 40, 840 - 451, 80);
+    /* 中央の円形モール（噴水の台座まわり） */
+    c2.fillStyle = '#c2bba9';
+    c2.beginPath(); c2.ellipse(840, 616, 215, 158, 0, 0, Math.PI*2); c2.fill();
+    c2.strokeStyle = 'rgba(160,130,60,0.55)'; c2.lineWidth = 4; c2.stroke();
+    c2.fillStyle = '#bcb4a2';
+    c2.beginPath(); c2.ellipse(840, 616, 150, 110, 0, 0, Math.PI*2); c2.fill();
+    c2.strokeStyle = 'rgba(96,84,62,0.35)'; c2.lineWidth = 2; c2.stroke();
+    c2.strokeStyle = 'rgba(70,58,40,0.30)'; c2.lineWidth = 10; c2.strokeRect(5, 5, MAP_PX_W - 10, MAP_PX_H - 10);
+    cv.__cv = true;
+    return cv;
+  } catch(e){ return null; }
+}
 function groundImg(){
   if(G && G.area === 3){
     if(!IMG.darkmap && !IMG.__darkTried){ IMG.__darkTried = 1; IMG.darkmap = makeDarkMap(); }
     if(IMG.darkmap) return IMG.darkmap;
+  }
+  if(G && G.area === 'plaza'){
+    if(!IMG.plazamap && !IMG.__plazaTried){ IMG.__plazaTried = 1; IMG.plazamap = makePlazaMap(); }
+    if(IMG.plazamap) return IMG.plazamap;
   }
   return IMG.map;
 }
@@ -413,7 +453,7 @@ function getLate(){ var s = loadShared(); return s.wallet.late; }
 
 /* ---------- ゲーム状態 ---------- */
 var WORLD_W = 2080, WORLD_H = 1640, TILE = 40;
-var AREA_W = {1: 3200, 2: 4160, 3: 2880}, AREA_H = {1: 2440, 2: 3240, 3: 2160};
+var AREA_W = {1: 3200, 2: 4160, 3: 2880, plaza: 1600}, AREA_H = {1: 2440, 2: 3240, 3: 2160, plaza: 1200};
 function areaW(){ return AREA_W[G.area] || AREA_W[1]; }
 function areaH(){ return AREA_H[G.area] || AREA_H[1]; }
 var MAP_PX_W = 1680, MAP_PX_H = 1320;
@@ -447,9 +487,15 @@ var GATE2_BACK = {x: 1760, y: AREA_H[2] - 70, r: 52};
 var GATE3 = {x: 2900, y: 66, r: 52};
 var GATE3_BACK = {x: 1440, y: AREA_H[3] - 70, r: 52};
 var CASTLE_DOOR = {x: 1440, y: 190, r: 46};
+/* 噴水広場（将来のオンライン共有スペース：モブなしの安全エリア） */
+var PLAZA_GATE = {x: 480, y: AREA_H[1] - 70, r: 52};
+var PLAZA_BACK = {x: 800, y: AREA_H.plaza - 70, r: 52};
+var FOUNTAIN = {x: 800, y: 560, r: 96};
+var TAVERN_DOOR = {x: 430, y: 384, r: 44};
+var TAVERN_NPC = {id: 'keeper', name: '酒場の店主', x: 280, y: 118, img: 'preset_m_martial'};
 var GYUTAN2_SPOT = {x: 1150, y: 620};
-var AREA_NAMES = {1:'北の森', 2:'門の向こうの荒野', 3:'魔王城周辺'};
-function northGate(){ return (G && G.area === 3) ? null : ((G && G.area === 2) ? GATE2 : GATE); }
+var AREA_NAMES = {1:'北の森', 2:'門の向こうの荒野', 3:'魔王城周辺', plaza:'噴水広場'};
+function northGate(){ return (G && (G.area === 3 || G.area === 'plaza')) ? null : ((G && G.area === 2) ? GATE2 : GATE); }
 function ironDown(){ return !!(G && (G.ironDown || G.clear)); }
 function goArea(n, entry){
   if(G.mode === 'field' && G.areaMobs) G.areaMobs[G.area] = G.mobs;
@@ -462,6 +508,8 @@ function goArea(n, entry){
   var P = party();
   var ex, ey;
   if(n === 3){ ex = GATE3_BACK.x; ey = AREA_H[3] - 140; }
+  else if(n === 'plaza'){ ex = PLAZA_BACK.x; ey = AREA_H.plaza - 140; }
+  else if(n === 1 && entry === 'plaza'){ ex = PLAZA_GATE.x; ey = AREA_H[1] - 140; }
   else if(n === 2 && entry === 'gate3'){ ex = GATE3.x; ey = GATE3.y + 150; }
   else if(n === 2){ ex = GATE2_BACK.x; ey = AREA_H[2] - 140; }
   else { ex = GATE.x; ey = 210; }
@@ -529,6 +577,7 @@ function freshGame(){
   G.sero.stance = 1; G.gyutan.stance = 1; G.playT = 0; G.seroHintPlayT = 0; G.area2PlayT = -1; G.gyutanHintT = 0;
   G.ctrl = G.player;
   G.healCd = 0; G.priestHealCd = 0; G.tauntT = 0; G.tauntCd = 0; G.allyHurtT = -99; G.dressHintT = -9; G.hutHintT = -9; G.monsterJoined = false; G.monster = null;
+  G.tavernMet = false; G.tavernHintT = -9;
   G.area = 1; G.areaMobs = {}; G.travelCd = 0; G.areaBannerT = 0;
   var grad = loadGraduate();
   if(grad){
@@ -721,6 +770,39 @@ var FF_CELLS3 = {};
       var k = (cx+dx)+','+(cy+dy); cnt[k] = (cnt[k]||0)+1; } }
   for(var kk in cnt) if(cnt[kk] >= 3) FF_CELLS3[kk] = 1;
 })();
+/* ---------- 噴水広場（エリア 'plaza'：平坦な石畳、モブなし） ---------- */
+var TCOLS_P = 40, TROWS_P = 30;
+var HMAP_P = [], RAMPS_P = {};
+(function(){ for(var i = 0; i < TCOLS_P*TROWS_P; i++) HMAP_P.push(0); })();
+function plazaBlocked(x, y){
+  if(Math.abs(x - FOUNTAIN.x) < 320 && Math.abs(y - FOUNTAIN.y) < 280) return true;
+  if(x > 220 && x < 640 && y > 100 && y < 420) return true;
+  if(Math.abs(x - PLAZA_BACK.x) < 120 && y > AREA_H.plaza - 190) return true;
+  if(Math.abs(x - TAVERN_DOOR.x) < 90 && Math.abs(y - TAVERN_DOOR.y) < 110) return true;
+  return false;
+}
+var TREES_P = [];
+(function(){ var seed = 29; function rnd(){ seed = (seed*16807) % 2147483647; return seed/2147483647; }
+  for(var i = 0; i < 34; i++){ var x = 50 + rnd()*1500, y = 70 + rnd()*1060;
+    if(plazaBlocked(x, y)) continue;
+    if(Math.abs(x - 800) < 110) continue;
+    TREES_P.push({x: Math.round(x), y: Math.round(y), r: 19 + rnd()*9, kind: null}); }
+})();
+var PROPS_P = [
+  {kind: 'bench', x: 596, y: 452, s: 1}, {kind: 'bench', x: 1004, y: 452, s: 1},
+  {kind: 'bench', x: 596, y: 676, s: 1}, {kind: 'bench', x: 1004, y: 676, s: 1},
+  {kind: 'lamp', x: 636, y: 428, s: 1}, {kind: 'lamp', x: 964, y: 428, s: 1},
+  {kind: 'lamp', x: 636, y: 700, s: 1}, {kind: 'lamp', x: 964, y: 700, s: 1},
+  {kind: 'lamp', x: 668, y: 1010, s: 1}, {kind: 'lamp', x: 932, y: 1010, s: 1}
+];
+(function(){ var seed = 67; function rnd(){ seed = (seed*16807) % 2147483647; return seed/2147483647; }
+  var kinds = ['flower', 'flower', 'mushroom', 'flower'];
+  for(var i = 0; i < 12; i++){ var x = 70 + rnd()*1460, y = 90 + rnd()*1020;
+    if(plazaBlocked(x, y)) continue;
+    if(Math.abs(x - 800) < 100) continue;
+    PROPS_P.push({kind: kinds[i % kinds.length], x: Math.round(x), y: Math.round(y), s: 0.85 + rnd()*0.4}); }
+})();
+var FF_CELLS_P = {};
 /* ---------- 魔王城の内装（広間＋玉座の部屋：小屋と同じ部屋マップ方式） ---------- */
 var CASTLE_W = 600, CASTLE_H = 420, C_OX = 230, C_OY = 185;
 var CASTLE_NPCS = [
@@ -729,8 +811,8 @@ var CASTLE_NPCS = [
 ];
 /* ---------- 地形（高さマップ）：台地・段差・石段 ---------- */
 var TCELL = 40, TCOLS = 80, TROWS = 61, TCOLS2 = 104, TROWS2 = 81;
-function curCols(){ return (G && G.area === 3) ? TCOLS3 : ((G && G.area === 2) ? TCOLS2 : TCOLS); }
-function curRows(){ return (G && G.area === 3) ? TROWS3 : ((G && G.area === 2) ? TROWS2 : TROWS); }
+function curCols(){ return (G && G.area === 'plaza') ? TCOLS_P : ((G && G.area === 3) ? TCOLS3 : ((G && G.area === 2) ? TCOLS2 : TCOLS)); }
+function curRows(){ return (G && G.area === 'plaza') ? TROWS_P : ((G && G.area === 3) ? TROWS3 : ((G && G.area === 2) ? TROWS2 : TROWS)); }
 var HMAP = [], RAMPS = {};
 (function buildTerrain(){
   var x, y;
@@ -773,11 +855,11 @@ var HMAP2 = [], RAMPS2 = {};
   terrace(6,58,16,64, 10,11);     /* 南西の段丘（再拡張） */
   terrace(60,72,70,78, 64,65);    /* 南の段丘（再々拡張） */
 })();
-function curH(){ return (G && G.area === 3) ? HMAP3 : ((G && G.area === 2) ? HMAP2 : HMAP); }
-function curR(){ return (G && G.area === 3) ? RAMPS3 : ((G && G.area === 2) ? RAMPS2 : RAMPS); }
-function curTrees(){ return (G && G.area === 3) ? TREES3 : ((G && G.area === 2) ? TREES2 : TREES); }
-function curProps(){ return (G && G.area === 3) ? PROPS3 : ((G && G.area === 2) ? PROPS2 : PROPS); }
-function curFF(){ return (G && G.area === 3) ? FF_CELLS3 : ((G && G.area === 2) ? FF_CELLS2 : FF_CELLS); }
+function curH(){ return (G && G.area === 'plaza') ? HMAP_P : ((G && G.area === 3) ? HMAP3 : ((G && G.area === 2) ? HMAP2 : HMAP)); }
+function curR(){ return (G && G.area === 'plaza') ? RAMPS_P : ((G && G.area === 3) ? RAMPS3 : ((G && G.area === 2) ? RAMPS2 : RAMPS)); }
+function curTrees(){ return (G && G.area === 'plaza') ? TREES_P : ((G && G.area === 3) ? TREES3 : ((G && G.area === 2) ? TREES2 : TREES)); }
+function curProps(){ return (G && G.area === 'plaza') ? PROPS_P : ((G && G.area === 3) ? PROPS3 : ((G && G.area === 2) ? PROPS2 : PROPS)); }
+function curFF(){ return (G && G.area === 'plaza') ? FF_CELLS_P : ((G && G.area === 3) ? FF_CELLS3 : ((G && G.area === 2) ? FF_CELLS2 : FF_CELLS)); }
 function cellAt(x, y){ var cx = Math.floor(x/TCELL), cy = Math.floor(y/TCELL);
   if(cx<0)cx=0; if(cy<0)cy=0; if(cx>=curCols())cx=curCols()-1; if(cy>=curRows())cy=curRows()-1; return [cx, cy]; }
 function hF(x, y){ var c = cellAt(x, y), r = curR()[c[0]+','+c[1]];
@@ -875,6 +957,13 @@ function collide(x, y, r, px, py){
   if(G && G.area === 3 && !(x > 1396 && x < 1484) && x > 1144 && x < 1736 && y < 196){
     if(px <= 1144) x = 1144; else if(px >= 1736) x = 1736; else y = 196;
   }
+  if(G && G.area === 'plaza'){
+    var fd = Math.hypot(x - FOUNTAIN.x, y - FOUNTAIN.y), fmin = r + FOUNTAIN.r - 14;
+    if(fd < fmin && fd > 0.01){ x = FOUNTAIN.x + (x - FOUNTAIN.x)/fd*fmin; y = FOUNTAIN.y + (y - FOUNTAIN.y)/fd*fmin; }
+    if(!(x > 402 && x < 458) && x > 266 && x < 594 && y > 150 && y < 364){
+      if(px <= 266) x = 266; else if(px >= 594) x = 594; else if(py >= 364) y = 364; else y = 150;
+    }
+  }
   var TRS = curTrees();
   for(var i=0;i<TRS.length;i++){ var t=TRS[i];
     var d=Math.hypot(x-t.x,y-t.y), min=r+t.r*0.55;
@@ -907,6 +996,11 @@ function toWorld(p){
     var caa = cdx/0.5, cbb = cdy/0.25;
     return {x:(caa + cbb)/2, y:(cbb - caa)/2};
   }
+  if(G && G.mode === 'tavern'){
+    var tdx = p.x - T_OX, tdy = p.y - T_OY;
+    var taa = tdx/0.5, tbb = tdy/0.25;
+    return {x:(taa + tbb)/2, y:(tbb - taa)/2};
+  }
   if(G && isoOn()){
     var dx = p.x - G.cam.ox, dy = p.y - G.cam.oy, lift = 0, wx = 0, wy = 0;
     for(var ii=0; ii<3; ii++){
@@ -928,6 +1022,7 @@ function vx(x, y){
   if(G.mode === 'boss') return A_OX + (x - (y === undefined ? x : y)) * A_C;
   if(G.mode === 'hut') return H_OX + (x - (y === undefined ? x : y)) * 0.5;
   if(G.mode === 'castle') return C_OX + (x - (y === undefined ? x : y)) * 0.5;
+  if(G.mode === 'tavern') return T_OX + (x - (y === undefined ? x : y)) * 0.5;
   if(isoOn()) return G.cam.ox + (x - y) * ISO_C;
   return x - G.cam.x;
 }
@@ -935,6 +1030,7 @@ function vy(x, y){
   if(G.mode === 'boss'){ var yy = (y === undefined ? x : y); return A_OY + (x + yy) * A_S; }
   if(G.mode === 'hut'){ var hy = (y === undefined ? x : y); return H_OY + (x + hy) * 0.25; }
   if(G.mode === 'castle'){ var cy2 = (y === undefined ? x : y); return C_OY + (x + cy2) * 0.25; }
+  if(G.mode === 'tavern'){ var ty2 = (y === undefined ? x : y); return T_OY + (x + ty2) * 0.25; }
   if(isoOn()) return G.cam.oy + (x + y) * ISO_S - liftAt(x, y);
   return (y - G.cam.y) * QV - liftAt(x, y);
 }
@@ -1043,6 +1139,10 @@ function tapAt(wx, wy){
         if(Math.hypot(wx - npc.x, wy - npc.y) < 84 && Math.hypot(G.ctrl.x - npc.x, G.ctrl.y - npc.y) < 170){ startCastleDialog(); return; }
       }
     }
+    return;
+  }
+  if(G.mode === 'tavern'){
+    if(Math.hypot(wx - TAVERN_NPC.x, wy - TAVERN_NPC.y) < 84 && Math.hypot(G.ctrl.x - TAVERN_NPC.x, G.ctrl.y - TAVERN_NPC.y) < 170){ startTavernDialog(); }
     return;
   }
   if(G.mode==='boss'){
@@ -1737,6 +1837,12 @@ function stepField(dt){
       goArea(2, 'gate3');
     } else if(G.area === 3 && dist(G.ctrl, CASTLE_DOOR) < 44){
       enterCastle();
+    } else if(G.area === 1 && dist(G.ctrl, PLAZA_GATE) < 48){
+      goArea('plaza');
+    } else if(G.area === 'plaza' && dist(G.ctrl, PLAZA_BACK) < 48){
+      goArea(1, 'plaza');
+    } else if(G.area === 'plaza' && dist(G.ctrl, TAVERN_DOOR) < 44){
+      enterTavern();
     }
   }
   if(G.camLock) return;
@@ -1835,6 +1941,46 @@ function startCastleDialog(){
     {kind:'lateko', name:'魔王らて子', text:'らて子はねぇ　城のまわりが安全になれば\nみんな安心して眠れると思うの♡'},
     {kind:'rateraru', name:'魔王らてらる', text:'ゲスト　城の周辺の掃討を命じる\n星狼とぎゅーたんと共に　この地を平らげよ'}
   ], function(){ G.castleMet = true; });
+}
+/* ---------- 酒場の内装（噴水広場の酒場：小屋・城と同じ部屋マップ方式） ---------- */
+var TAVERN_W = 560, TAVERN_H = 420, T_OX = 230, T_OY = 190;
+function tavernPt(x, y){ return [T_OX + (x - y)*0.5, T_OY + (x + y)*0.25]; }
+function enterTavern(){
+  G.mode = 'tavern';
+  var p = G.ctrl; p.x = TAVERN_W/2; p.y = TAVERN_H - 84; p.tx = p.x; p.ty = p.y; p.focus = null; p.walk = 0;
+  sfx('gate');
+  setMsg('酒場\nカウンターに店主がいる');
+}
+function exitTavern(){
+  G.mode = 'field';
+  var p = G.ctrl; p.x = TAVERN_DOOR.x; p.y = TAVERN_DOOR.y + 54; p.tx = p.x; p.ty = p.y; p.focus = null; p.walk = 0;
+  G.travelCd = 1.5;
+}
+function stepTavern(dt){
+  var p = G.ctrl; if(!p || p.down) return;
+  p.tx = Math.max(30, Math.min(TAVERN_W - 30, p.tx));
+  p.ty = Math.max(112, Math.min(TAVERN_H - 18, p.ty));
+  if(G.steer){ moveToward(p, p.x + G.steer.x*120, p.y + G.steer.y*120, dt, Math.max(0.35, G.steer.mag)); }
+  else if(Math.hypot(p.tx - p.x, p.ty - p.y) > 8) moveToward(p, p.tx, p.ty, dt);
+  else p.walk = 0;
+  p.x = Math.max(34, Math.min(TAVERN_W - 34, p.x));
+  p.y = Math.max(118, Math.min(TAVERN_H - 22, p.y));
+  if(Math.hypot(p.x - TAVERN_NPC.x, p.y - TAVERN_NPC.y) < 130 && G.t - (G.tavernHintT || -9) > 8){ G.tavernHintT = G.t; setMsg('店主がいる\n近づいてタップで話しかけられます'); }
+  if(p.y > TAVERN_H - 48 && Math.abs(p.x - TAVERN_W/2) < 54) exitTavern();
+}
+function startTavernDialog(){
+  if(G.tavernMet){
+    startDialog([
+      {kind:'keeper', name:'酒場の店主', text:'やあ　また来たね\n今日ものんびりしていきな'}
+    ]);
+    return;
+  }
+  G.tavernMet = true;
+  startDialog([
+    {kind:'keeper', name:'酒場の店主', text:'いらっしゃい　噴水広場の酒場へようこそ'},
+    {kind:'keeper', name:'酒場の店主', text:'ここは冒険者みんなの憩いの場所だ\n戦いに疲れたら　いつでも寄っておくれ'},
+    {kind:'keeper', name:'酒場の店主', text:'広場の噴水は　この町の自慢なんだ\nのんびりしていきな'}
+  ]);
 }
 function drawCastlePillar(pt){
   ctx.fillStyle = '#4c465c'; ctx.fillRect(pt[0] - 17, pt[1] - 108, 34, 108);
@@ -1943,6 +2089,110 @@ function drawCastleRoom(){
   ctx.fillText(throne ? '魔王城・玉座の部屋' : '魔王城・広間', W/2, 40);
   ctx.textAlign = 'left';
 }
+function drawTavernNpc(){
+  var n = TAVERN_NPC, pt = tavernPt(n.x, n.y);
+  var im = IMG[n.img];
+  if(imgOk(im)){
+    var SH = 108, SW = SH * (im.naturalWidth || im.width) / (im.naturalHeight || im.height);
+    ctx.drawImage(im, pt[0] - SW/2, pt[1] + 8 - SH, SW, SH);
+  } else {
+    ctx.fillStyle = '#7a4a2a'; ctx.fillRect(pt[0] - 13, pt[1] - 52, 26, 52);
+    circle(pt[0], pt[1] - 62, 10.5, '#f2d8c9');
+  }
+  ctx.fillStyle = '#ffe98a'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(n.name, pt[0], pt[1] - 108);
+  ctx.textAlign = 'left';
+}
+function drawTavernTable(x, y){
+  var pt = tavernPt(x, y);
+  ctx.fillStyle = '#5d4230'; ctx.fillRect(pt[0] - 4, pt[1] - 2, 8, 14);
+  ctx.fillStyle = '#96754f'; ctx.beginPath(); ctx.ellipse(pt[0], pt[1] - 4, 40, 16, 0, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#6e5138'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#e8e2d2'; ctx.beginPath(); ctx.ellipse(pt[0] - 12, pt[1] - 7, 6.5, 3, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#c9a227'; ctx.fillRect(pt[0] + 8, pt[1] - 13, 6, 8);
+  [[-52, 4], [46, 10]].forEach(function(o){
+    ctx.fillStyle = '#7a5a3a'; ctx.fillRect(pt[0] + o[0], pt[1] + o[1] - 12, 17, 5);
+    ctx.fillRect(pt[0] + o[0] + 2, pt[1] + o[1] - 7, 3.5, 9); ctx.fillRect(pt[0] + o[0] + 11, pt[1] + o[1] - 7, 3.5, 9);
+  });
+}
+function drawBarrel(x, y){
+  var pt = tavernPt(x, y);
+  groundShadow(pt[0], pt[1] + 4, 24, 6);
+  ctx.fillStyle = '#7d5a38';
+  ctx.beginPath(); ctx.ellipse(pt[0], pt[1] - 20, 21, 24, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#8f6c46'; ctx.beginPath(); ctx.ellipse(pt[0], pt[1] - 42, 15, 6, 0, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#4a3826'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.ellipse(pt[0], pt[1] - 30, 20, 4.5, 0, 0, Math.PI*2); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(pt[0], pt[1] - 10, 20, 4.5, 0, 0, Math.PI*2); ctx.stroke();
+}
+function drawTavernRoom(){
+  ctx.fillStyle = '#171009'; ctx.fillRect(0, 0, W, H);
+  var CS = 52, gx, gy;
+  for(gy = 0; gy < TAVERN_H/CS + 1; gy++) for(gx = 0; gx < TAVERN_W/CS + 1; gx++){
+    var x0 = gx*CS, y0 = gy*CS;
+    var pT = tavernPt(x0, y0), pR = tavernPt(x0 + CS, y0), pB = tavernPt(x0 + CS, y0 + CS), pL = tavernPt(x0, y0 + CS);
+    ctx.fillStyle = ((gx + gy) % 2 === 0) ? '#96754f' : '#8a6a48';
+    ctx.beginPath(); ctx.moveTo(pT[0], pT[1]); ctx.lineTo(pR[0], pR[1]); ctx.lineTo(pB[0], pB[1]); ctx.lineTo(pL[0], pL[1]); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(70,48,24,0.35)'; ctx.lineWidth = 1; ctx.stroke();
+  }
+  var wallH = 118;
+  var n0 = tavernPt(0, 0), n1 = tavernPt(TAVERN_W, 0), w0 = tavernPt(0, TAVERN_H);
+  ctx.fillStyle = '#77572f';
+  ctx.beginPath(); ctx.moveTo(n0[0], n0[1]); ctx.lineTo(n1[0], n1[1]); ctx.lineTo(n1[0], n1[1] - wallH); ctx.lineTo(n0[0], n0[1] - wallH); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#6b4e2a';
+  ctx.beginPath(); ctx.moveTo(n0[0], n0[1]); ctx.lineTo(w0[0], w0[1]); ctx.lineTo(w0[0], w0[1] - wallH); ctx.lineTo(n0[0], n0[1] - wallH); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(46,32,14,0.5)'; ctx.lineWidth = 1;
+  for(var wl = 1; wl <= 3; wl++){ var wy = n0[1] - wallH * wl/4; ctx.beginPath(); ctx.moveTo(n0[0], wy); ctx.lineTo(n1[0], n1[1] - wallH * wl/4); ctx.stroke(); }
+  /* 棚と酒瓶（北の壁） */
+  var sh1 = tavernPt(96, 0), sh2 = tavernPt(196, 0);
+  ctx.fillStyle = '#5d4230'; ctx.fillRect(sh1[0] - 6, sh1[1] - 66, (sh2[0] - sh1[0]) + 12, 7);
+  for(var bi = 0; bi < 5; bi++){
+    var bx2 = sh1[0] + 8 + bi * ((sh2[0] - sh1[0] - 10)/4);
+    ctx.fillStyle = ['#3f7a4a', '#7a3a3a', '#3a5a8a', '#8a6a2a', '#5a3a6e'][bi];
+    ctx.fillRect(bx2 - 4.5, sh1[1] - 84, 9, 18);
+    ctx.fillRect(bx2 - 1.8, sh1[1] - 90, 3.6, 6);
+  }
+  /* 暖炉（北の壁・東） */
+  var fp = tavernPt(478, 0);
+  ctx.fillStyle = '#4a3a30'; ctx.fillRect(fp[0] - 34, fp[1] - 92, 68, 62);
+  ctx.fillStyle = '#241a14'; ctx.fillRect(fp[0] - 24, fp[1] - 78, 48, 48);
+  var fl = 1 + Math.sin(G.t * 9) * 0.16 + Math.sin(G.t * 23) * 0.07;
+  ctx.fillStyle = 'rgba(255,150,50,0.28)'; ctx.beginPath(); ctx.ellipse(fp[0], fp[1] - 44, 34 * fl, 26 * fl, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#ff9a3c'; ctx.beginPath(); ctx.ellipse(fp[0], fp[1] - 40, 13 * fl, 19 * fl, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#ffd94d'; ctx.beginPath(); ctx.ellipse(fp[0], fp[1] - 36, 6.5 * fl, 11 * fl, 0, 0, 7); ctx.fill();
+  /* 店主（カウンターの向こう） */
+  drawTavernNpc();
+  /* カウンター */
+  var cA = tavernPt(168, 158), cB = tavernPt(392, 158);
+  ctx.fillStyle = '#5d4230'; ctx.fillRect(cA[0] - 8, cA[1] - 34, (cB[0] - cA[0]) + 16, 40);
+  ctx.fillStyle = '#7d5f3e'; ctx.fillRect(cA[0] - 12, cA[1] - 40, (cB[0] - cA[0]) + 24, 9);
+  ctx.fillStyle = '#c9a227'; ctx.fillRect(cA[0] + 26, cA[1] - 47, 7, 8); ctx.fillRect(cA[0] + 44, cA[1] - 47, 7, 8);
+  ctx.fillStyle = '#e8e2d2'; ctx.beginPath(); ctx.ellipse(cB[0] - 26, cB[1] - 42, 8, 3.4, 0, 0, Math.PI*2); ctx.fill();
+  /* テーブルと椅子、樽 */
+  drawTavernTable(140, 286);
+  drawTavernTable(420, 286);
+  drawBarrel(84, 210);
+  drawBarrel(492, 224);
+  drawBarrel(458, 190);
+  /* ラグ */
+  var rc = tavernPt(TAVERN_W/2, TAVERN_H/2 + 52);
+  ctx.fillStyle = 'rgba(122,44,52,0.55)'; ctx.beginPath(); ctx.ellipse(rc[0], rc[1], 92, 40, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,217,77,0.5)'; ctx.lineWidth = 2; ctx.stroke();
+  /* 出口（南の赤いマット） */
+  var d0 = tavernPt(TAVERN_W/2 - 46, TAVERN_H), d1 = tavernPt(TAVERN_W/2 + 46, TAVERN_H), d2 = tavernPt(TAVERN_W/2 + 46, TAVERN_H - 38), d3 = tavernPt(TAVERN_W/2 - 46, TAVERN_H - 38);
+  ctx.fillStyle = '#a33a3d';
+  ctx.beginPath(); ctx.moveTo(d0[0], d0[1]); ctx.lineTo(d1[0], d1[1]); ctx.lineTo(d2[0], d2[1]); ctx.lineTo(d3[0], d3[1]); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,220,120,' + (0.55 + Math.sin(G.t * 3) * 0.3).toFixed(2) + ')'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+  var dl = tavernPt(TAVERN_W/2, TAVERN_H);
+  ctx.fillText('出る', dl[0], dl[1] + 22);
+  /* 主人公 */
+  drawChibi(G.ctrl);
+  /* 部屋名 */
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('酒場', W/2, 40);
+  ctx.textAlign = 'left';
+}
 function drawCastleExt(){
   var bx = vx(CASTLE_DOOR.x, CASTLE_DOOR.y), by = vy(CASTLE_DOOR.x, CASTLE_DOOR.y);
   groundShadow(bx, by + 10, 300, 16);
@@ -1969,6 +2219,101 @@ function drawCastleExt(){
   ctx.strokeStyle = '#d4af37'; ctx.lineWidth = 3; ctx.stroke();
   ctx.fillStyle = '#ffe98a'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center';
   ctx.fillText('魔王城', bx, by - 282);
+  ctx.textAlign = 'left';
+}
+/* 噴水（広場の中心：石の縁＋水面＋吹き上がる水のアニメーション） */
+function drawFountain(){
+  var bx = vx(FOUNTAIN.x, FOUNTAIN.y), by = vy(FOUNTAIN.x, FOUNTAIN.y);
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  ctx.beginPath(); ctx.ellipse(bx, by + 12, 108, 20, 0, 0, Math.PI*2); ctx.fill();
+  /* 水面 */
+  ctx.fillStyle = '#79c2e8';
+  ctx.beginPath(); ctx.ellipse(bx, by, 84, 42, 0, 0, Math.PI*2); ctx.fill();
+  var sh = (G.t*26) % 60;
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2;
+  for(var wi = 0; wi < 3; wi++){
+    var wr = 14 + ((sh + wi*20) % 60);
+    ctx.globalAlpha = Math.max(0, 0.55 - wr/110);
+    ctx.beginPath(); ctx.ellipse(bx, by, wr, wr*0.5, 0, 0, Math.PI*2); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.beginPath(); ctx.ellipse(bx - 26, by - 8, 22, 8, -0.3, 0, Math.PI*2); ctx.fill();
+  /* 石の縁 */
+  ctx.strokeStyle = '#8f8a80'; ctx.lineWidth = 11;
+  ctx.beginPath(); ctx.ellipse(bx, by, 96, 48, 0, 0, Math.PI*2); ctx.stroke();
+  ctx.strokeStyle = '#b0aba0'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.ellipse(bx, by - 3, 96, 48, 0, 0, Math.PI*2); ctx.stroke();
+  ctx.strokeStyle = 'rgba(70,64,54,0.5)'; ctx.lineWidth = 1.5;
+  for(var si = 0; si < 8; si++){
+    var sa = si/8 * Math.PI*2;
+    ctx.beginPath();
+    ctx.moveTo(bx + Math.cos(sa)*90, by + Math.sin(sa)*45);
+    ctx.lineTo(bx + Math.cos(sa)*102, by + Math.sin(sa)*51);
+    ctx.stroke();
+  }
+  /* 中央の柱と受け皿 */
+  ctx.fillStyle = '#98938a'; ctx.fillRect(bx - 7, by - 52, 14, 40);
+  ctx.fillStyle = '#a8a39a'; ctx.beginPath(); ctx.ellipse(bx, by - 52, 30, 11, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#79c2e8'; ctx.beginPath(); ctx.ellipse(bx, by - 53, 24, 8, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#98938a'; ctx.fillRect(bx - 3.5, by - 76, 7, 22);
+  circle(bx, by - 79, 5.5, '#b0aba0');
+  /* 吹き上がる水：中心の噴き上げ＋受け皿から落ちる水滴 */
+  var jet = 26 + Math.sin(G.t*5)*3;
+  var grd = ctx.createLinearGradient(0, by - 79, 0, by - 79 - jet);
+  grd.addColorStop(0, 'rgba(190,228,250,0.95)'); grd.addColorStop(1, 'rgba(190,228,250,0.05)');
+  ctx.fillStyle = grd;
+  ctx.beginPath(); ctx.ellipse(bx, by - 79 - jet/2, 4.5, jet/2, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = 'rgba(215,238,252,0.9)';
+  for(var di = 0; di < 16; di++){
+    var ph = (G.t*0.85 + di*0.173) % 1;
+    var dir = (di % 2 === 0) ? -1 : 1;
+    var dx = dir * (8 + ph * (30 + (di % 3)*9));
+    var dy = -79 - jet + ph*ph * (jet + 24);
+    ctx.globalAlpha = 0.9 - ph*0.45;
+    ctx.beginPath(); ctx.arc(bx + dx, by + dy, 2.3 - ph*0.7, 0, Math.PI*2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = 'rgba(215,238,252,0.75)';
+  for(var fi = 0; fi < 10; fi++){
+    var fp2 = (G.t*1.15 + fi*0.291) % 1;
+    var fx = bx + ((fi % 5) - 2) * 9 + Math.sin(fi*7)*3;
+    var fy = by - 50 + fp2 * 44;
+    ctx.globalAlpha = 0.75 - fp2*0.4;
+    ctx.beginPath(); ctx.arc(fx, fy, 1.8, 0, Math.PI*2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+/* 酒場の外観（広場の北西） */
+function drawTavernExt(){
+  var bx = vx(TAVERN_DOOR.x, TAVERN_DOOR.y), by = vy(TAVERN_DOOR.x, TAVERN_DOOR.y);
+  groundShadow(bx, by + 10, 168, 13);
+  ctx.fillStyle = '#6e5138'; ctx.fillRect(bx - 150, by - 108, 300, 108);
+  ctx.fillStyle = '#7d5f42'; ctx.fillRect(bx - 150, by - 108, 300, 10);
+  ctx.strokeStyle = 'rgba(46,32,18,0.45)'; ctx.lineWidth = 1;
+  for(var wy = 0; wy < 3; wy++){ ctx.beginPath(); ctx.moveTo(bx - 150, by - 78 + wy*26); ctx.lineTo(bx + 150, by - 78 + wy*26); ctx.stroke(); }
+  ctx.fillStyle = '#4a3826'; ctx.fillRect(bx - 158, by - 116, 316, 12);
+  ctx.fillStyle = '#5d3a2e';
+  ctx.beginPath(); ctx.moveTo(bx - 168, by - 116); ctx.lineTo(bx, by - 168); ctx.lineTo(bx + 168, by - 116); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#6e4636';
+  ctx.beginPath(); ctx.moveTo(bx - 168, by - 116); ctx.lineTo(bx, by - 168); ctx.lineTo(bx + 168, by - 116); ctx.lineTo(bx + 150, by - 116); ctx.lineTo(bx, by - 152); ctx.lineTo(bx - 150, by - 116); ctx.closePath(); ctx.fill();
+  /* 窓（暖かい明かり） */
+  [-104, 104].forEach(function(off){
+    ctx.fillStyle = '#ffd94d'; ctx.fillRect(bx + off - 17, by - 84, 34, 30);
+    ctx.fillStyle = 'rgba(255,160,60,0.35)'; ctx.fillRect(bx + off - 22, by - 89, 44, 40);
+    ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 3; ctx.strokeRect(bx + off - 17, by - 84, 34, 30);
+    ctx.beginPath(); ctx.moveTo(bx + off, by - 84); ctx.lineTo(bx + off, by - 54); ctx.stroke();
+  });
+  /* ドア */
+  ctx.fillStyle = '#2e2015';
+  ctx.beginPath(); ctx.moveTo(bx - 24, by); ctx.lineTo(bx - 24, by - 62); ctx.quadraticCurveTo(bx, by - 80, bx + 24, by - 62); ctx.lineTo(bx + 24, by); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#8a6a48'; ctx.lineWidth = 3; ctx.stroke();
+  circle(bx + 14, by - 30, 3, '#ffd94d');
+  /* 看板 */
+  ctx.fillStyle = '#3a2a1a'; ctx.fillRect(bx - 52, by - 148, 104, 30);
+  ctx.strokeStyle = '#c9a86a'; ctx.lineWidth = 2; ctx.strokeRect(bx - 52, by - 148, 104, 30);
+  ctx.fillStyle = '#ffe98a'; ctx.font = 'bold 17px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('酒場', bx, by - 126);
   ctx.textAlign = 'left';
 }
 function enterBoss(kind){
@@ -2805,6 +3150,7 @@ function step(dt){
   if(G.mode === 'field') stepField(dt);
   else if(G.mode === 'hut') stepHut(dt);
   else if(G.mode === 'castle') stepCastle(dt);
+  else if(G.mode === 'tavern') stepTavern(dt);
   else { stepPlayerBoss(dt); party().forEach(function(m){ if(m !== G.ctrl) stepCompanion(m, dt, ANCHORS[m.kind]); }); stepBossEntity(dt); stepProjectiles(dt); }
   if(G.healCd > 0) G.healCd -= dt;
   if(G.priestHealCd > 0) G.priestHealCd -= dt;
@@ -3337,6 +3683,26 @@ function drawTree(t){
 }
 function drawProp(p){
   var x = vx(p.x, p.y), y = vy(p.x, p.y);
+  if(p.kind === 'bench'){
+    groundShadow(x, y + 3, 30*p.s, 5);
+    ctx.fillStyle = '#6e5136'; ctx.fillRect(x - 26*p.s, y - 2, 5, 8); ctx.fillRect(x + 21*p.s, y - 2, 5, 8);
+    ctx.fillStyle = '#8a6a48'; ctx.fillRect(x - 30*p.s, y - 8, 60*p.s, 6);
+    ctx.fillStyle = '#7d5f3e'; ctx.fillRect(x - 30*p.s, y - 18, 60*p.s, 5); ctx.fillRect(x - 30*p.s, y - 25, 60*p.s, 4);
+    ctx.fillStyle = '#6e5136'; ctx.fillRect(x - 28*p.s, y - 25, 4, 17); ctx.fillRect(x + 24*p.s, y - 25, 4, 17);
+    return;
+  }
+  if(p.kind === 'lamp'){
+    groundShadow(x, y + 3, 12*p.s, 4);
+    ctx.fillStyle = '#2e2a33'; ctx.fillRect(x - 2.5*p.s, y - 52*p.s, 5*p.s, 52*p.s);
+    ctx.fillStyle = '#3a3542'; ctx.fillRect(x - 8*p.s, y - 2, 16*p.s, 4);
+    var gl = 0.75 + Math.sin(G.t*2.4 + p.x)*0.25;
+    ctx.fillStyle = 'rgba(255,205,92,' + (0.30*gl).toFixed(2) + ')';
+    ctx.beginPath(); ctx.arc(x, y - 58*p.s, 13*p.s, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#ffd94d'; ctx.fillRect(x - 5*p.s, y - 64*p.s, 10*p.s, 12*p.s);
+    ctx.strokeStyle = '#2e2a33'; ctx.lineWidth = 1.5; ctx.strokeRect(x - 5*p.s, y - 64*p.s, 10*p.s, 12*p.s);
+    ctx.fillStyle = '#2e2a33'; ctx.beginPath(); ctx.moveTo(x - 7*p.s, y - 64*p.s); ctx.lineTo(x, y - 70*p.s); ctx.lineTo(x + 7*p.s, y - 64*p.s); ctx.closePath(); ctx.fill();
+    return;
+  }
   if(p.kind === 'pillar'){
     groundShadow(x, y+3, 20*p.s, 5);
     ctx.fillStyle = '#5a5663'; ctx.fillRect(x-13*p.s, y-4, 26*p.s, 6);
@@ -3505,7 +3871,7 @@ function drawField(){
   if(isoOn()){
     drawIsoGround();
     if(imgOk(IMG.flower_patch)){
-      var FP = (G.area === 2) ? [[900,1100],[2400,1900]] : (G.area === 3 ? [] : [[900,1200],[1750,1500]]);
+      var FP = (G.area === 2) ? [[900,1100],[2400,1900]] : (G.area === 3 ? [] : (G.area === 'plaza' ? [[330,880],[1270,880],[180,640],[1420,640]] : [[900,1200],[1750,1500]]));
       for(var fpi = 0; fpi < FP.length; fpi++){
         var fpx = vx(FP[fpi][0], FP[fpi][1]), fpy = vy(FP[fpi][0], FP[fpi][1]);
         if(fpx > -190 && fpx < W + 190 && fpy > -120 && fpy < H + 120) ctx.drawImage(IMG.flower_patch, fpx - 95, fpy - 48, 190, 96);
@@ -3531,6 +3897,18 @@ function drawField(){
     if(G.area === 3 && dist(G.ctrl, CASTLE_DOOR) < 130 && Math.floor(G.t*2)%2===0){
       ctx.strokeStyle = 'rgba(255,217,77,0.85)'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.ellipse(vx(CASTLE_DOOR.x, CASTLE_DOOR.y), vy(CASTLE_DOOR.x, CASTLE_DOOR.y), CASTLE_DOOR.r+8, (CASTLE_DOOR.r+8)*0.5, 0, 0, Math.PI*2); ctx.stroke();
+    }
+    if(G.area === 1 && dist(G.ctrl, PLAZA_GATE) < 130 && Math.floor(G.t*2)%2===0){
+      ctx.strokeStyle = 'rgba(140,220,160,0.85)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(vx(PLAZA_GATE.x, PLAZA_GATE.y), vy(PLAZA_GATE.x, PLAZA_GATE.y), PLAZA_GATE.r+8, (PLAZA_GATE.r+8)*0.5, 0, 0, Math.PI*2); ctx.stroke();
+    }
+    if(G.area === 'plaza' && dist(G.ctrl, PLAZA_BACK) < 130 && Math.floor(G.t*2)%2===0){
+      ctx.strokeStyle = 'rgba(150,200,255,0.8)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(vx(PLAZA_BACK.x, PLAZA_BACK.y), vy(PLAZA_BACK.x, PLAZA_BACK.y), PLAZA_BACK.r+8, (PLAZA_BACK.r+8)*0.5, 0, 0, Math.PI*2); ctx.stroke();
+    }
+    if(G.area === 'plaza' && dist(G.ctrl, TAVERN_DOOR) < 130 && Math.floor(G.t*2)%2===0){
+      ctx.strokeStyle = 'rgba(255,217,77,0.85)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(vx(TAVERN_DOOR.x, TAVERN_DOOR.y), vy(TAVERN_DOOR.x, TAVERN_DOOR.y), TAVERN_DOOR.r+8, (TAVERN_DOOR.r+8)*0.5, 0, 0, Math.PI*2); ctx.stroke();
     }
     drawCircleZoneIso();
   } else {
@@ -3632,6 +4010,12 @@ function drawField(){
   if(G.area === 3){
     draws.push({y:skey(GATE3_BACK.x, GATE3_BACK.y), f:function(){ drawGateAt(GATE3_BACK, '荒野への門'); }});
     draws.push({y:skey(CASTLE_DOOR.x, CASTLE_DOOR.y), f:drawCastleExt});
+  }
+  if(G.area === 1) draws.push({y:skey(PLAZA_GATE.x, PLAZA_GATE.y), f:function(){ drawGateAt(PLAZA_GATE, '噴水広場'); }});
+  if(G.area === 'plaza'){
+    draws.push({y:skey(PLAZA_BACK.x, PLAZA_BACK.y), f:function(){ drawGateAt(PLAZA_BACK, '北の森'); }});
+    draws.push({y:skey(TAVERN_DOOR.x, TAVERN_DOOR.y), f:drawTavernExt});
+    draws.push({y:skey(FOUNTAIN.x, FOUNTAIN.y), f:drawFountain});
   }
   G.mobs.forEach(function(mo){ draws.push({y:skey(mo.x, mo.y), f:function(){ drawMob(mo); }}); });
   party().forEach(function(mb){ draws.push({y:skey(mb.x, mb.y), f:function(){ drawChibi(mb); }}); });
@@ -3852,7 +4236,7 @@ function draw(){
   if(!G) return;
   ctx.save();
   if(G.shake > 0) ctx.translate((Math.random()*2-1)*5*G.shake*3, (Math.random()*2-1)*5*G.shake*3);
-  if(G.mode === 'field') drawField(); else if(G.mode === 'hut') drawHutRoom(); else if(G.mode === 'castle') drawCastleRoom(); else drawBoss();
+  if(G.mode === 'field') drawField(); else if(G.mode === 'hut') drawHutRoom(); else if(G.mode === 'castle') drawCastleRoom(); else if(G.mode === 'tavern') drawTavernRoom(); else drawBoss();
   ctx.restore();
   drawCutin();
   if(G.mode === 'field' && (G.over || G.clear)){
@@ -4049,7 +4433,7 @@ requestAnimationFrame(loop);
 /* テスト用ハンドル */
 var TEX_STATS = {rock:0, earth:0, steps:0};
 window.__BR = { get G(){ return G; }, IMG:IMG, freshGame:freshGame, step:step, enterBoss:enterBoss,
-  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack };
+  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, PLAZA_GATE:PLAZA_GATE, PLAZA_BACK:PLAZA_BACK, TAVERN_DOOR:TAVERN_DOOR, FOUNTAIN:FOUNTAIN, TAVERN_NPC:TAVERN_NPC, TAVERN_W:TAVERN_W, TAVERN_H:TAVERN_H, enterTavern:enterTavern, exitTavern:exitTavern, startTavernDialog:startTavernDialog, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack };
 </script>
 </body>
 </html>
