@@ -108,6 +108,20 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
 #presetGrid .prImg{width:auto;height:104px;object-fit:contain}
 #presetGrid .prName{font-weight:800;font-size:14px}
 #presetGrid .prStat{font-size:10.5px;color:#cbb8ec}
+#customRow{flex:0 0 auto;margin-top:10px;border-top:1px solid rgba(255,217,77,.25);padding-top:10px}
+#btnCustomUse{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;padding:10px 6px;margin-bottom:8px;background:rgba(44,33,69,.9);color:#f3e9ff;box-shadow:none;text-shadow:0 1px 3px rgba(0,0,0,.85)}
+#btnCustomUse.cur{background:rgba(84,66,32,.9);outline:2px solid #ffd94d}
+#btnCustomUse .prImg{width:auto;height:104px;object-fit:contain}
+#btnCustomUse .prName{font-weight:800;font-size:14px}
+#btnCustomUse .prStat{font-size:10.5px;color:#cbb8ec}
+#btnCustomReg{width:100%;padding:10px 6px;font-weight:800}
+#customMsg{font-size:12px;margin-top:8px;line-height:1.6;color:#f3e9ff;min-height:1em}
+#customClassRow{margin-top:8px}
+#customClassRow .ccAsk{font-size:12.5px;margin-bottom:8px}
+#customClassBtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#customClassBtns .prBtn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;background:rgba(44,33,69,.9);color:#f3e9ff;box-shadow:none;text-shadow:0 1px 3px rgba(0,0,0,.85)}
+#customClassBtns .prName{font-weight:800;font-size:14px}
+#customClassBtns .prStat{font-size:10.5px;color:#cbb8ec}
 </style>
 </head>
 <body>
@@ -166,6 +180,16 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
   </div>
   <p class="prAsk">見た目と職業をえらんでください　性別は見た目のみで、能力は職業で決まります</p>
   <div id="presetGrid"></div>
+  <div id="customRow">
+    <button type="button" id="btnCustomUse" style="display:none"></button>
+    <button type="button" id="btnCustomReg">生成したキャラで冒険</button>
+    <div id="customMsg"></div>
+    <div id="customClassRow" style="display:none">
+      <div class="ccAsk">職業をえらんでください</div>
+      <div id="customClassBtns"></div>
+    </div>
+    <input type="file" id="customFile" accept="image/png" style="display:none">
+  </div>
 </div>
 </div>
 <div class="row">
@@ -2590,7 +2614,7 @@ var PRESETS = [
   {id:'f_mage', cls:'mage', label:'魔法使い（女）'},
   {id:'f_priest', cls:'priest', label:'僧侶（女）'}
 ];
-function presetDef(id){ for(var i=0;i<PRESETS.length;i++) if(PRESETS[i].id === id) return PRESETS[i]; return null; }
+function presetDef(id){ if(id === 'custom') return customDef(); for(var i=0;i<PRESETS.length;i++) if(PRESETS[i].id === id) return PRESETS[i]; return null; }
 function loadPresetId(){ try{ var v = JSON.parse(localStorage.getItem(PRESET_KEY) || 'null'); if(v && presetDef(v.id)) return v.id; }catch(e){} return null; }
 function savePresetId(id){ try{ localStorage.setItem(PRESET_KEY, JSON.stringify({id:id})); }catch(e){} }
 function classDefaultWeapon(cls){ return CLASSES[cls].ranged ? 'kazeyumi' : 'maken'; }
@@ -2600,6 +2624,7 @@ function applyPreset(id, keepRatio){
   var cd = CLASSES[def.cls];
   var ratio = keepRatio && p.maxhp ? (p.hp / p.maxhp) : 1;
   p.preset = def.id; p.cls = def.cls;
+  if(def.id === 'custom') ensureCustomImg();
   p.maxhp = cd.hp;
   p.hp = p.down ? 0 : Math.max(1, Math.round(cd.hp * ratio));
   p.mpow = cd.mpow; p.def = cd.def;
@@ -2625,6 +2650,7 @@ function openPresetPicker(mode){
   var title = document.getElementById('presetTitle');
   if(title) title.textContent = (presetPicker.mode === 'start') ? '主人公をえらぶ' : '着替え';
   renderPresetGrid();
+  renderCustomRow();
   ov.style.display = 'flex';
 }
 function closePresetPicker(){
@@ -2655,6 +2681,173 @@ function selectPreset(id){
   closePresetPicker();
   if(wasStart) startAdventure();
   else { setMsg('主人公は ' + def.label + ' になった'); if(statusState.open) renderStatus(); }
+}
+/* ---------- 生成キャラ（ゲストっち生成）の持ち込み：サーバー署名の照合つき ----------
+   照合はツールサーバー /api/petgen/verify が行い、署名が合った画像だけを登録できる。
+   登録後は表示用に縮小したコピーを localStorage に保存する（照合は元ファイルで済んでいる） */
+var CUSTOM_KEY = 'braveCustomChibiV1';
+var PETGEN_VERIFY_URL = 'https://tools.trailer-project.com/api/petgen/verify';
+var customReg = {pendingImg:null, busy:false};
+function customSave(){
+  try{
+    var v = JSON.parse(localStorage.getItem(CUSTOM_KEY) || 'null');
+    if(v && typeof v.img === 'string' && v.img.indexOf('data:image/') === 0 && CLASSES[v.cls]) return v;
+  }catch(e){}
+  return null;
+}
+function customDef(){
+  var v = customSave();
+  return v ? {id:'custom', cls:v.cls, label:'生成したキャラ'} : null;
+}
+function ensureCustomImg(){
+  var v = customSave(); if(!v) return;
+  if(!IMG.custom_chibi || IMG.custom_chibi.__for !== v.img){
+    loadImg('custom_chibi', v.img);
+    if(IMG.custom_chibi) IMG.custom_chibi.__for = v.img;
+  }
+}
+function setCustomMsg(t){
+  var m = document.getElementById('customMsg'); if(m) m.textContent = t;
+}
+function hideCustomClassRow(){
+  var row = document.getElementById('customClassRow');
+  if(row) row.style.display = 'none';
+}
+function renderCustomRow(){
+  customReg.pendingImg = null;
+  hideCustomClassRow();
+  var v = customSave();
+  var useBtn = document.getElementById('btnCustomUse');
+  var regBtn = document.getElementById('btnCustomReg');
+  var cur = (G && G.player) ? G.player.preset : null;
+  if(useBtn){
+    if(v){
+      var cd = CLASSES[v.cls];
+      useBtn.style.display = '';
+      useBtn.className = (cur === 'custom') ? 'cur' : '';
+      useBtn.innerHTML = '<img class="prImg" src="' + v.img + '" alt="">'
+        + '<span class="prName">生成したキャラ</span>'
+        + '<span class="prStat">HP ' + cd.hp + '／' + (cd.ranged ? '遠距離' : '近距離') + '／防御 ' + cd.def + '／魔力 ' + cd.mpow + '（' + cd.name + '）</span>';
+    } else {
+      useBtn.style.display = 'none';
+    }
+  }
+  if(regBtn) regBtn.textContent = v ? '別の画像で登録し直す' : '生成したキャラで冒険';
+  setCustomMsg(v ? '' : 'ゲストっち生成で作った画像そのままを選んでください');
+}
+function showCustomClassRow(){
+  var btns = document.getElementById('customClassBtns');
+  if(btns){
+    btns.innerHTML = ['warrior','martial','mage','priest'].map(function(k){
+      var cd = CLASSES[k];
+      return '<button type="button" class="prBtn" data-cls="' + k + '">'
+        + '<span class="prName">' + cd.name + '</span>'
+        + '<span class="prStat">HP ' + cd.hp + '／' + (cd.ranged ? '遠距離' : '近距離') + '／防御 ' + cd.def + '／魔力 ' + cd.mpow + '</span>'
+        + '</button>';
+    }).join('');
+  }
+  var row = document.getElementById('customClassRow');
+  if(row) row.style.display = '';
+}
+function verifyPetgenImage(buf){
+  if(typeof fetch !== 'function') return Promise.resolve('error');
+  return fetch(PETGEN_VERIFY_URL, {method:'POST', headers:{'Content-Type':'image/png'}, body:buf}).then(function(r){
+    if(!r.ok) return 'error';
+    return r.json().then(function(j){ return (j && j.ok) ? 'ok' : 'ng'; }, function(){ return 'ng'; });
+  }).catch(function(){ return 'error'; });
+}
+function customThumbFromFile(file){
+  return new Promise(function(resolve){
+    var url = null;
+    try{ url = URL.createObjectURL(file); }catch(e){}
+    if(!url){ resolve(null); return; }
+    var im = new Image();
+    im.onload = function(){
+      var out = null;
+      try{
+        var w = im.naturalWidth || 0, h = im.naturalHeight || 0;
+        if(w > 0 && h > 0){
+          var s = Math.min(1, 256 / h);
+          var cw = Math.max(1, Math.round(w * s)), ch = Math.max(1, Math.round(h * s));
+          var c = document.createElement('canvas'); c.width = cw; c.height = ch;
+          var cx = c.getContext('2d');
+          if(cx){
+            cx.drawImage(im, 0, 0, cw, ch);
+            try{ out = c.toDataURL('image/webp', 0.92); }catch(e){ out = null; }
+            if(!out || out.indexOf('data:image/webp') !== 0){ try{ out = c.toDataURL('image/png'); }catch(e){ out = null; } }
+            if(out && out.indexOf('data:image/') !== 0) out = null;
+          }
+        }
+      }catch(e){ out = null; }
+      try{ URL.revokeObjectURL(url); }catch(e){}
+      resolve(out);
+    };
+    im.onerror = function(){ try{ URL.revokeObjectURL(url); }catch(e){} resolve(null); };
+    im.src = url;
+  });
+}
+function onCustomFile(file){
+  if(!file || customReg.busy) return;
+  customReg.busy = true; customReg.pendingImg = null;
+  hideCustomClassRow();
+  setCustomMsg('照合中です');
+  var readP;
+  if(typeof file.arrayBuffer === 'function') readP = file.arrayBuffer();
+  else readP = new Promise(function(res, rej){
+    var fr = new FileReader();
+    fr.onload = function(){ res(fr.result); };
+    fr.onerror = function(){ rej(new Error('read')); };
+    fr.readAsArrayBuffer(file);
+  });
+  readP.then(function(buf){
+    return verifyPetgenImage(buf);
+  }).then(function(vr){
+    if(vr === 'error'){
+      customReg.busy = false;
+      setCustomMsg('サーバーに繋がらないため登録できません　時間を置いて試してください');
+      return;
+    }
+    if(vr !== 'ok'){
+      customReg.busy = false;
+      setCustomMsg('この画像は登録できません　ゲストっち生成で作った画像そのままを使ってください');
+      return;
+    }
+    customThumbFromFile(file).then(function(thumb){
+      customReg.busy = false;
+      if(!thumb){ setCustomMsg('画像の読み込みに失敗しました'); return; }
+      customReg.pendingImg = thumb;
+      setCustomMsg('照合できました　職業をえらんでください');
+      showCustomClassRow();
+    });
+  }).catch(function(){
+    customReg.busy = false;
+    setCustomMsg('サーバーに繋がらないため登録できません　時間を置いて試してください');
+  });
+}
+function applyCustomSelection(){
+  var v = customSave(); if(!v) return false;
+  ensureCustomImg();
+  var wasStart = presetPicker.mode === 'start';
+  savePresetId('custom');
+  applyPreset('custom', true);
+  sfx('join');
+  closePresetPicker();
+  if(wasStart) startAdventure();
+  else { setMsg('主人公は 生成したキャラ になった'); if(statusState.open) renderStatus(); }
+  return true;
+}
+function selectCustomChibi(){ applyCustomSelection(); }
+function registerCustomChibi(dataUrl, cls){
+  if(!dataUrl || !CLASSES[cls]) return false;
+  try{ localStorage.setItem(CUSTOM_KEY, JSON.stringify({img:dataUrl, cls:cls})); }catch(e){}
+  if(!customSave()){ setCustomMsg('保存できませんでした'); return false; }
+  customReg.pendingImg = null;
+  hideCustomClassRow();
+  return applyCustomSelection();
+}
+function chooseCustomClass(cls){
+  if(!customReg.pendingImg || !CLASSES[cls]) return;
+  registerCustomChibi(customReg.pendingImg, cls);
 }
 var WEAPONS = {
   player:[
@@ -2695,6 +2888,7 @@ function equipWeapon(kind, id){
 var statusState = {open:false, char:'player', last:0, sig:'', icons:{}};
 function statusIcon(m){
   try{
+    if(m.kind === 'player' && m.preset === 'custom'){ var csv = customSave(); if(csv) return csv.img; }
     if(m.kind === 'player' && m.preset && IMG['preset_' + m.preset] && IMG['preset_' + m.preset].src) return IMG['preset_' + m.preset].src;
     if(m.kind === 'sero' && IMG.seroChibi && IMG.seroChibi.src) return IMG.seroChibi.src;
     if(m.kind === 'gyutan' && IMG.gyutanChibi && IMG.gyutanChibi.src) return IMG.gyutanChibi.src;
@@ -2910,6 +3104,20 @@ document.getElementById('presetGrid').addEventListener('click', function(e){
 });
 document.getElementById('btnPresetClose').addEventListener('click', closePresetPicker);
 document.getElementById('btnPresetClose').addEventListener('pointerdown', function(e){ e.preventDefault(); closePresetPicker(); });
+document.getElementById('btnCustomReg').addEventListener('click', function(){
+  var fi = document.getElementById('customFile');
+  if(fi){ try{ fi.value = ''; }catch(e){} if(fi.click) fi.click(); }
+});
+document.getElementById('btnCustomUse').addEventListener('click', function(){ selectCustomChibi(); });
+document.getElementById('customFile').addEventListener('change', function(){
+  var f = (this.files && this.files[0]) || null;
+  if(f) onCustomFile(f);
+});
+document.getElementById('customClassBtns').addEventListener('click', function(e){
+  var t = e.target;
+  while(t && !(t.dataset && t.dataset.cls)) t = t.parentNode;
+  if(t) chooseCustomClass(t.dataset.cls);
+});
 
 (function(){
   var gb = document.getElementById('btnGuard');
@@ -3386,7 +3594,7 @@ function drawMonsterShape(m, x, y){
   }
 }
 function chibiSprite(m){
-  if(m.kind === 'player') return IMG['preset_' + (m.preset || 'm_warrior')] || null;
+  if(m.kind === 'player'){ if(m.preset === 'custom') return IMG.custom_chibi || null; return IMG['preset_' + (m.preset || 'm_warrior')] || null; }
   var base = m.kind === 'sero' ? 'sero' : m.kind === 'gyutan' ? 'gyutan' : null;
   if(!base) return null;
   var suf = m.dir4 === 'back' ? 'Back' : m.dir4 === 'left' ? 'Left' : m.dir4 === 'right' ? 'Right' : 'Chibi';
@@ -4433,7 +4641,7 @@ requestAnimationFrame(loop);
 /* テスト用ハンドル */
 var TEX_STATS = {rock:0, earth:0, steps:0};
 window.__BR = { get G(){ return G; }, IMG:IMG, freshGame:freshGame, step:step, enterBoss:enterBoss,
-  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, PLAZA_GATE:PLAZA_GATE, PLAZA_BACK:PLAZA_BACK, TAVERN_DOOR:TAVERN_DOOR, FOUNTAIN:FOUNTAIN, TAVERN_NPC:TAVERN_NPC, TAVERN_W:TAVERN_W, TAVERN_H:TAVERN_H, enterTavern:enterTavern, exitTavern:exitTavern, startTavernDialog:startTavernDialog, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack };
+  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, PLAZA_GATE:PLAZA_GATE, PLAZA_BACK:PLAZA_BACK, TAVERN_DOOR:TAVERN_DOOR, FOUNTAIN:FOUNTAIN, TAVERN_NPC:TAVERN_NPC, TAVERN_W:TAVERN_W, TAVERN_H:TAVERN_H, enterTavern:enterTavern, exitTavern:exitTavern, startTavernDialog:startTavernDialog, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, customSave:customSave, customDef:customDef, selectCustomChibi:selectCustomChibi, registerCustomChibi:registerCustomChibi, chooseCustomClass:chooseCustomClass, verifyPetgenImage:verifyPetgenImage, onCustomFile:onCustomFile, customReg:customReg, CUSTOM_KEY:CUSTOM_KEY, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack };
 </script>
 </body>
 </html>
