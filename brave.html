@@ -525,6 +525,9 @@ function goArea(n, entry){
   if(G.mode === 'field' && G.areaMobs) G.areaMobs[G.area] = G.mobs;
   G.areaMobs = G.areaMobs || {};
   G.area = n;
+  var rejoinLine = null;
+  if(n === 'plaza') leavePartyForPlaza();
+  else if(n === 1 && entry === 'plaza') rejoinLine = rejoinPartyFromPlaza();
   if(!G.areaMobs[n]){ G.mobs = []; G.areaMobs[n] = G.mobs; if(n === 2) spawnStage3Mobs(); else if(n === 3) spawnCastleMobs(); }
   else G.mobs = G.areaMobs[n];
   G.circle = null; G.steer = null; G.playerMove = null; G.travelCd = 1.0; G.areaBannerT = 2.4;
@@ -544,6 +547,7 @@ function goArea(n, entry){
   if(n === 2 && !G.joined.gyutan){ G.gyutan.x = GYUTAN2_SPOT.x; G.gyutan.y = GYUTAN2_SPOT.y; G.gyutan.tx = G.gyutan.x; G.gyutan.ty = G.gyutan.y; }
   sfx('gate');
   setMsg(AREA_NAMES[n] + 'に出た');
+  if(rejoinLine) setMsg(rejoinLine);
 }
 function loadGraduate(){
   try{
@@ -595,13 +599,14 @@ function freshGame(){
     potions:3,
     slashCd:0, reading:0, readingCd:0, circle:null, circleCd:0, sweepCd:0,
     rewindCharge:1, rewind:null,
-    boss:null, focusTarget:null, steer:null, camLock:false, joined:{sero:false, gyutan:false}, stage:1, gateHintT:-9, ironDown:false, castleRoom:'hall', castleMet:false, castleHintT:-9,
+    boss:null, focusTarget:null, steer:null, camLock:false, joined:{sero:false, gyutan:false}, away:{sero:false, gyutan:false}, stage:1, gateHintT:-9, ironDown:false, castleRoom:'hall', castleMet:false, castleHintT:-9,
     msgTimer:0, introStep:0, shake:0
   };
   G.sero.stance = 1; G.gyutan.stance = 1; G.playT = 0; G.seroHintPlayT = 0; G.area2PlayT = -1; G.gyutanHintT = 0;
   G.ctrl = G.player;
   G.healCd = 0; G.priestHealCd = 0; G.tauntT = 0; G.tauntCd = 0; G.allyHurtT = -99; G.dressHintT = -9; G.hutHintT = -9; G.monsterJoined = false; G.monster = null;
   G.tavernMet = false; G.tavernHintT = -9;
+  G.animals = makePlazaAnimals();
   G.area = 1; G.areaMobs = {}; G.travelCd = 0; G.areaBannerT = 0;
   var grad = loadGraduate();
   if(grad){
@@ -620,10 +625,37 @@ function freshGame(){
 }
 function party(){
   var out = [G.player];
-  if(G.joined.sero) out.push(G.sero);
-  if(G.joined.gyutan) out.push(G.gyutan);
+  if(G.joined.sero && !(G.away && G.away.sero)) out.push(G.sero);
+  if(G.joined.gyutan && !(G.away && G.away.gyutan)) out.push(G.gyutan);
   if(G.monsterJoined && G.monster) out.push(G.monster);
   return out;
+}
+/* ---------- 噴水広場・酒場での仲間の席外し（魔王様の決定設定） ----------
+   広場と酒場は素の自分で過ごす場所。加入済みの星狼・ぎゅーたんは入場時に
+   理由を言って席を外し、エリア1へ戻ると再合流する。離脱はエリア遷移で
+   判定するだけ（セーブ形式には影響しない）。卒業モンスターは対象外 */
+var LEAVE_REASONS = ['魔王様に呼ばれた', '用事を思い出した', 'ボンボンドロップシールの発売日だった', '大事な約束を思い出した', '行きつけの店が開く時間だった'];
+function leavePartyForPlaza(){
+  var lines = [];
+  ['sero','gyutan'].forEach(function(kind){
+    if(!G.joined[kind] || (G.away && G.away[kind])) return;
+    G.away[kind] = true;
+    var m = G[kind];
+    if(G.ctrl === m){ G.ctrl = G.player; G.player.tx = G.player.x; G.player.ty = G.player.y; }
+    var reason = LEAVE_REASONS[Math.floor(Math.random()*LEAVE_REASONS.length)];
+    lines.push({kind:kind, name:m.name, text: reason + '\n' + (kind === 'sero' ? 'すまない、ここで失礼する' : 'ごめんね、ここで失礼するね')});
+  });
+  if(lines.length) startDialog(lines);
+  return lines.length;
+}
+function rejoinPartyFromPlaza(){
+  var back = [];
+  ['sero','gyutan'].forEach(function(kind){
+    if(G.joined[kind] && G.away && G.away[kind]){ G.away[kind] = false; back.push(kind); }
+  });
+  if(!back.length) return null;
+  var kind = back[Math.floor(Math.random()*back.length)];
+  return kind === 'sero' ? '星狼「戻ったぞ　待たせたな」' : 'ぎゅーたん「ただいま！　お待たせ」';
 }
 function startDialog(lines, onDone){
   G.dialog = {lines:lines, i:0, ch:0, onDone:onDone || null};
@@ -827,6 +859,179 @@ var PROPS_P = [
     PROPS_P.push({kind: kinds[i % kinds.length], x: Math.round(x), y: Math.round(y), s: 0.85 + rnd()*0.4}); }
 })();
 var FF_CELLS_P = {};
+/* ---------- 噴水広場の動物たち（暮らしの要素：戦闘・会話の対象外） ----------
+   犬と猫は広場をのんびり歩き回るだけ。鳥はベンチや街灯にとまり、
+   プレイヤーや仲間が近づくと飛び去り、しばらくすると別の場所に戻る */
+var BIRD_PERCHES = [
+  {x:596, y:452, h:30}, {x:1004, y:452, h:30}, {x:1150, y:820, h:0}, {x:668, y:1010, h:56}
+];
+function makePlazaAnimals(){
+  var list = [
+    {kind:'dog', v:0, x:260, y:900, tx:260, ty:900, waitT:1.2, walk:0, face:1, speed:44, seed:1.7, stuckT:0},
+    {kind:'dog', v:1, x:1300, y:950, tx:1300, ty:950, waitT:2.6, walk:0, face:-1, speed:39, seed:4.2, stuckT:0},
+    {kind:'cat', v:0, x:1180, y:250, tx:1180, ty:250, waitT:0.6, walk:0, face:1, speed:35, seed:2.9, stuckT:0},
+    {kind:'cat', v:1, x:350, y:1080, tx:350, ty:1080, waitT:3.1, walk:0, face:-1, speed:37, seed:5.6, stuckT:0}
+  ];
+  for(var i=0;i<3;i++){ var p = BIRD_PERCHES[i];
+    list.push({kind:'bird', state:'sit', mode:'in', perch:p, perchH:p.h, x:p.x, y:p.y, tx:p.x, ty:p.y, lift:0, walk:0, face:(i === 1 ? -1 : 1), seed:2.2 + i*1.9, awayT:0});
+  }
+  return list;
+}
+function pickAnimalTarget(a){
+  for(var tries=0; tries<10; tries++){
+    var x = 90 + Math.random()*1420, y = 110 + Math.random()*980;
+    if(plazaBlocked(x, y)) continue;
+    if(Math.hypot(x - FOUNTAIN.x, y - FOUNTAIN.y) < 200) continue;
+    var bad = false;
+    for(var i=0;i<PROPS_P.length;i++){ var p = PROPS_P[i];
+      if((p.kind === 'bench' || p.kind === 'lamp') && Math.hypot(x - p.x, y - p.y) < 54){ bad = true; break; } }
+    if(bad) continue;
+    a.tx = x; a.ty = y; return;
+  }
+  a.tx = a.x; a.ty = a.y;
+}
+function animalResolve(a){
+  /* 酒場の建物（ドア回廊を含む）には入らない */
+  if(a.x > 258 && a.x < 602 && a.y > 142 && a.y < 372){
+    var dl = a.x - 258, dr = 602 - a.x, du = a.y - 142, db = 372 - a.y;
+    var mn = Math.min(dl, dr, du, db);
+    if(mn === dl) a.x = 258; else if(mn === dr) a.x = 602; else if(mn === du) a.y = 142; else a.y = 372;
+  }
+}
+function stepBird(a, dt){
+  if(a.state === 'away'){
+    a.awayT -= dt;
+    if(a.awayT <= 0) birdRespawn(a);
+    return;
+  }
+  if(a.state === 'fly'){
+    var dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy);
+    if(d < 14){
+      if(a.mode === 'in'){ a.state = 'sit'; a.x = a.tx; a.y = a.ty; a.lift = 0; }
+      else { a.state = 'away'; a.awayT = 5 + Math.random()*6; }
+      return;
+    }
+    var step = Math.min(d, 300*dt);
+    a.x += dx/d*step; a.y += dy/d*step;
+    a.face = dx >= 0 ? 1 : -1;
+    var targetLift = a.mode === 'in' ? Math.max(0, Math.min(130, d*0.55)) : 130;
+    a.lift += (targetLift - a.lift) * Math.min(1, dt*3.2);
+    a.walk += dt*10;
+    return;
+  }
+  /* 止まっている鳥：プレイヤーか仲間が近づくと飛び去る */
+  a.lift = 0;
+  var P = party();
+  for(var i=0;i<P.length;i++){ var m = P[i];
+    if(m && !m.down && Math.hypot(m.x - a.x, m.y - a.y) < 95){
+      var ang = Math.atan2(a.y - m.y, a.x - m.x);
+      a.mode = 'out'; a.state = 'fly';
+      a.tx = a.x + Math.cos(ang)*760; a.ty = a.y + Math.sin(ang)*760 - 260;
+      a.face = Math.cos(ang) >= 0 ? 1 : -1;
+      return;
+    }
+  }
+}
+function birdRespawn(a){
+  var pick = null;
+  for(var t=0;t<6;t++){ var c = BIRD_PERCHES[Math.floor(Math.random()*BIRD_PERCHES.length)];
+    if(Math.hypot(c.x - G.player.x, c.y - G.player.y) > 240){ pick = c; break; } }
+  if(!pick) pick = BIRD_PERCHES[0];
+  a.perch = pick; a.perchH = pick.h;
+  a.x = pick.x - 300; a.y = pick.y - 260; a.tx = pick.x; a.ty = pick.y;
+  a.mode = 'in'; a.state = 'fly'; a.lift = 130;
+}
+function stepPlazaAnimals(dt){
+  if(!G.animals) G.animals = makePlazaAnimals();
+  for(var i=0;i<G.animals.length;i++){ var a = G.animals[i];
+    if(a.kind === 'bird'){ stepBird(a, dt); continue; }
+    if(a.waitT > 0){ a.waitT -= dt; a.walk = 0; if(a.waitT <= 0) pickAnimalTarget(a); continue; }
+    var dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy);
+    if(d < 9){ a.waitT = 1.6 + Math.random()*3.6; a.walk = 0; continue; }
+    var ox = a.x, oy = a.y;
+    var step = Math.min(d, a.speed*dt);
+    var c = collide(a.x + dx/d*step, a.y + dy/d*step, 12, a.x, a.y);
+    a.x = c.x; a.y = c.y; animalResolve(a);
+    a.face = dx >= 0 ? 1 : -1; a.walk += dt*7;
+    if(Math.hypot(a.x - ox, a.y - oy) < a.speed*dt*0.25){
+      a.stuckT = (a.stuckT || 0) + dt;
+      if(a.stuckT > 1.1){ a.stuckT = 0; pickAnimalTarget(a); }
+    } else a.stuckT = 0;
+    if(Math.hypot(a.tx - a.x, a.ty - a.y) < 9){ a.waitT = 1.6 + Math.random()*3.6; a.walk = 0; }
+  }
+}
+function drawDog(a, x, y){
+  var f = a.face || 1;
+  var pal = a.v === 1 ? ['#e6e0d2', '#b9ac93', '#a87f4e'] : ['#c49a68', '#a87f4e', '#f0e4cf'];
+  var moving = a.walk > 0;
+  var bob = moving ? Math.abs(Math.sin(a.walk*2.2))*1.8 : Math.sin(G.t*2.2 + a.seed)*0.6;
+  groundShadow(x, y + 3, 17, 4.5);
+  var by = y - 15 - bob;
+  var sw = moving ? Math.sin(a.walk*4.4)*2.6 : 0;
+  ctx.fillStyle = pal[1];
+  ctx.fillRect(x - 11, by + 9, 4.5, 7 + sw*0.5);
+  ctx.fillRect(x + 7, by + 9, 4.5, 7 - sw*0.5);
+  ctx.save(); ctx.translate(x - f*13, by + 1); ctx.rotate(f * (-0.45 + Math.sin(G.t*7 + a.seed)*0.25));
+  ctx.fillStyle = pal[1]; ctx.fillRect(0, -2, -f*9, 4); ctx.restore();
+  ctx.fillStyle = pal[0]; ctx.fillRect(x - 14, by, 28, 11);
+  if(a.v === 1){ ctx.fillStyle = pal[2]; ctx.fillRect(x - 4, by, 10, 11); }
+  var hx = x + f*14;
+  ctx.fillStyle = pal[0]; ctx.fillRect(hx - 6.5, by - 8, 13, 11);
+  ctx.fillStyle = pal[1]; ctx.fillRect(hx - f*2 - 3, by - 10.5, 6, 8);
+  ctx.fillStyle = pal[2]; ctx.fillRect(hx + f*3 - 2.5, by - 0.5, 5, 4);
+  ctx.fillStyle = '#2c2118'; ctx.fillRect(hx + f*3.4 - 1, by - 4.6, 2.2, 2.2);
+  ctx.fillRect(hx + f*6 - 1, by - 2.4, 2.4, 2.2);
+}
+function drawCat(a, x, y){
+  var f = a.face || 1;
+  var pal = a.v === 1 ? ['#a8adb5', '#868c95', '#eef0f2'] : ['#e2a054', '#c07f36', '#f7ead2'];
+  var moving = a.walk > 0;
+  var bob = moving ? Math.abs(Math.sin(a.walk*2.4))*1.4 : Math.sin(G.t*1.8 + a.seed)*0.5;
+  groundShadow(x, y + 3, 14, 4);
+  var by = y - 12 - bob;
+  var sw = moving ? Math.sin(a.walk*4.8)*2.2 : 0;
+  ctx.fillStyle = pal[1];
+  ctx.fillRect(x - 8, by + 7, 3.6, 6 + sw*0.5);
+  ctx.fillRect(x + 5, by + 7, 3.6, 6 - sw*0.5);
+  ctx.strokeStyle = pal[0]; ctx.lineWidth = 3.4;
+  ctx.beginPath(); ctx.moveTo(x - f*10, by + 3);
+  ctx.quadraticCurveTo(x - f*16, by - 2, x - f*15, by - 12 + Math.sin(G.t*3 + a.seed)*1.6); ctx.stroke();
+  ctx.fillStyle = pal[0]; ctx.fillRect(x - 11, by, 22, 9);
+  if(a.v === 0){ ctx.fillStyle = pal[1]; ctx.fillRect(x - 6, by, 3, 9); ctx.fillRect(x + 1, by, 3, 9); }
+  var hx = x + f*11;
+  ctx.fillStyle = pal[0]; ctx.beginPath(); ctx.arc(hx, by - 3, 6.4, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(hx - 5.5, by - 7); ctx.lineTo(hx - 4, by - 12.5); ctx.lineTo(hx - 1, by - 8); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(hx + 1, by - 8); ctx.lineTo(hx + 4, by - 12.5); ctx.lineTo(hx + 5.5, by - 7); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#2c2118'; ctx.fillRect(hx + f*2.4 - 1, by - 4.4, 2, 2);
+}
+function drawBird(a, x, y){
+  var lift = a.lift || 0;
+  ctx.fillStyle = 'rgba(0,0,0,' + (0.22 - Math.min(0.16, lift*0.0012)).toFixed(2) + ')';
+  ctx.beginPath(); ctx.ellipse(x, y + 3, Math.max(4, 9 - lift*0.03), 3, 0, 0, Math.PI*2); ctx.fill();
+  var flying = a.state === 'fly';
+  var by = y - 8 - (a.perchH || 0) - lift + (flying ? 0 : Math.sin(G.t*3 + a.seed)*0.8);
+  var f = a.face || 1;
+  var flap = flying ? Math.sin(G.t*26 + a.seed)*5 : 0;
+  ctx.fillStyle = '#c9ccd4';
+  if(flying){
+    ctx.beginPath(); ctx.moveTo(x - 2, by - 2); ctx.lineTo(x - 11, by - 4 - flap); ctx.lineTo(x - 3, by + 2); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x + 2, by - 2); ctx.lineTo(x + 11, by - 4 + flap); ctx.lineTo(x + 3, by + 2); ctx.closePath(); ctx.fill();
+  } else {
+    ctx.beginPath(); ctx.moveTo(x - f, by - 3); ctx.lineTo(x - f*8, by + 1); ctx.lineTo(x - f, by + 3); ctx.closePath(); ctx.fill();
+  }
+  ctx.fillStyle = '#a9adb8'; ctx.fillRect(x - f*9 - 2, by - 1, 5, 3);
+  ctx.fillStyle = '#eef0f4'; ctx.beginPath(); ctx.ellipse(x, by, 7.5, 5.4, 0, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(x + f*6, by - 4, 3.8, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#2c2118'; ctx.fillRect(x + f*6.8 - 0.9, by - 5, 1.8, 1.8);
+  ctx.fillStyle = '#e8a13a'; ctx.beginPath(); ctx.moveTo(x + f*9.4, by - 4.6); ctx.lineTo(x + f*12.4, by - 3.4); ctx.lineTo(x + f*9.4, by - 2.4); ctx.closePath(); ctx.fill();
+}
+function drawAnimal(a){
+  if(a.state === 'away') return;
+  var x = vx(a.x, a.y), y = vy(a.x, a.y);
+  if(a.kind === 'dog') drawDog(a, x, y);
+  else if(a.kind === 'cat') drawCat(a, x, y);
+  else drawBird(a, x, y);
+}
 /* ---------- 魔王城の内装（広間＋玉座の部屋：小屋と同じ部屋マップ方式） ---------- */
 var CASTLE_W = 600, CASTLE_H = 420, C_OX = 230, C_OY = 185;
 /* h は元絵の「キャラが占める高さ」の違いを吸収するための個別の描画高：
@@ -1834,6 +2039,7 @@ function stepField(dt){
   if(G.area === 2 && !G.joined.gyutan) stepUnjoined(G.gyutan, GYUTAN2_SPOT, dt);
   party().forEach(function(m){ if(m !== G.ctrl) stepCompanion(m, dt, ANCHORS[m.kind]); });
   stepMobs(dt);
+  if(G.area === 'plaza') stepPlazaAnimals(dt);
   stepProjectiles(dt);
   if(G.area === 1 && G.monster && !G.monsterJoined && dist(G.ctrl, G.monster) < 64) joinMonster();
   else if(G.area === 1 && !G.monster && G.t - G.hutHintT > 6 && dist(G.ctrl, MON_SPOT) < 76){ G.hutHintT = G.t; setMsg('魔王城の小屋\n魔王っちで卒業させた子が、ここで仲間になる'); }
@@ -1973,6 +2179,7 @@ function startCastleDialog(){
 var TAVERN_W = 560, TAVERN_H = 420, T_OX = 230, T_OY = 190;
 function tavernPt(x, y){ return [T_OX + (x - y)*0.5, T_OY + (x + y)*0.25]; }
 function enterTavern(){
+  leavePartyForPlaza();
   G.mode = 'tavern';
   var p = G.ctrl; p.x = TAVERN_W/2; p.y = TAVERN_H - 84; p.tx = p.x; p.ty = p.y; p.focus = null; p.walk = 0;
   sfx('gate');
@@ -3500,7 +3707,7 @@ function step(dt){
 }
 function seroHealTick(){
   var s = G.sero;
-  if(!s || !G.joined.sero || s.down || G.healCd > 0 || G.over || G.clear) return;
+  if(!s || !G.joined.sero || (G.away && G.away.sero) || s.down || G.healCd > 0 || G.over || G.clear) return;
   var tgt = null, worst = 0.55;
   party().forEach(function(m){ if(!m.down && m.hp/m.maxhp < worst){ worst = m.hp/m.maxhp; tgt = m; } });
   if(!tgt) return;
@@ -4364,6 +4571,7 @@ function drawField(){
     draws.push({y:skey(FOUNTAIN.x, FOUNTAIN.y), f:drawFountain});
   }
   G.mobs.forEach(function(mo){ draws.push({y:skey(mo.x, mo.y), f:function(){ drawMob(mo); }}); });
+  if(G.area === 'plaza' && G.animals){ G.animals.forEach(function(an){ (function(aa){ draws.push({y:skey(aa.x, aa.y), f:function(){ drawAnimal(aa); }}); })(an); }); }
   party().forEach(function(mb){ draws.push({y:skey(mb.x, mb.y), f:function(){ drawChibi(mb); }}); });
   if(G.area === 1) draws.push({y:skey(MON_SPOT.x - 92, MON_SPOT.y - 6), f:function(){ drawHut(); }});
   if(G.area === 1 && G.monster && !G.monsterJoined) draws.push({y:skey(G.monster.x, G.monster.y), f:function(){ drawChibi(G.monster); }});
@@ -4770,8 +4978,8 @@ function updateHud(){
   var f0b = document.getElementById('btnFin0');
   var f0label = '主人公：' + ((FINISHERS[G.player.cls] || FINISHERS.warrior).name);
   if(f0b.textContent !== f0label) f0b.textContent = f0label;
-  document.getElementById('btnFin1').style.display = G.joined.sero ? '' : 'none';
-  document.getElementById('btnFin2').style.display = G.joined.gyutan ? '' : 'none';
+  document.getElementById('btnFin1').style.display = (G.joined.sero && !(G.away && G.away.sero)) ? '' : 'none';
+  document.getElementById('btnFin2').style.display = (G.joined.gyutan && !(G.away && G.away.gyutan)) ? '' : 'none';
   ['btnFin0','btnFin1','btnFin2'].forEach(function(id, ix){
     var fb = document.getElementById(id);
     var mem = [G.player, G.sero, G.gyutan][ix];
@@ -4806,7 +5014,7 @@ requestAnimationFrame(loop);
 /* テスト用ハンドル */
 var TEX_STATS = {rock:0, earth:0, steps:0};
 window.__BR = { get G(){ return G; }, IMG:IMG, freshGame:freshGame, step:step, enterBoss:enterBoss,
-  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, PLAZA_GATE:PLAZA_GATE, PLAZA_BACK:PLAZA_BACK, TAVERN_DOOR:TAVERN_DOOR, FOUNTAIN:FOUNTAIN, TAVERN_NPC:TAVERN_NPC, TAVERN_W:TAVERN_W, TAVERN_H:TAVERN_H, enterTavern:enterTavern, exitTavern:exitTavern, startTavernDialog:startTavernDialog, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, customSave:customSave, customDef:customDef, selectCustomChibi:selectCustomChibi, registerCustomChibi:registerCustomChibi, chooseCustomClass:chooseCustomClass, verifyPetgenImage:verifyPetgenImage, onCustomFile:onCustomFile, customReg:customReg, CUSTOM_KEY:CUSTOM_KEY, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack, FINISHERS:FINISHERS, stepFinSeq:stepFinSeq, bossBodyRed:bossBodyRed, bossAtkMul:bossAtkMul, bossStateLabels:bossStateLabels, readingOrder:readingOrder, drawBossOverlay:drawBossOverlay };
+  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, PLAZA_GATE:PLAZA_GATE, PLAZA_BACK:PLAZA_BACK, TAVERN_DOOR:TAVERN_DOOR, FOUNTAIN:FOUNTAIN, TAVERN_NPC:TAVERN_NPC, TAVERN_W:TAVERN_W, TAVERN_H:TAVERN_H, enterTavern:enterTavern, exitTavern:exitTavern, startTavernDialog:startTavernDialog, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, customSave:customSave, customDef:customDef, selectCustomChibi:selectCustomChibi, registerCustomChibi:registerCustomChibi, chooseCustomClass:chooseCustomClass, verifyPetgenImage:verifyPetgenImage, onCustomFile:onCustomFile, customReg:customReg, CUSTOM_KEY:CUSTOM_KEY, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack, FINISHERS:FINISHERS, stepFinSeq:stepFinSeq, bossBodyRed:bossBodyRed, bossAtkMul:bossAtkMul, bossStateLabels:bossStateLabels, readingOrder:readingOrder, drawBossOverlay:drawBossOverlay, LEAVE_REASONS:LEAVE_REASONS, leavePartyForPlaza:leavePartyForPlaza, rejoinPartyFromPlaza:rejoinPartyFromPlaza, stepPlazaAnimals:stepPlazaAnimals, makePlazaAnimals:makePlazaAnimals, BIRD_PERCHES:BIRD_PERCHES };
 </script>
 </body>
 </html>
