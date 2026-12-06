@@ -591,7 +591,7 @@ function freshGame(){
     player: newMember('player','ゲスト', 1280, AREA_H[1]-180, 130, 11, 48, 0.55, 158),
     sero:   newMember('sero','星狼', SERO_SPOT.x, SERO_SPOT.y, 95, 8, 250, 0.9, 150),
     gyutan: newMember('gyutan','ぎゅーたん', GYUTAN_SPOT.x, GYUTAN_SPOT.y, 150, 13, 54, 0.7, 150),
-    mobs:[], parts:[], floats:[], fx:[], projs:[], hitstop:0, slashSeq:null, starSeq:null,
+    mobs:[], parts:[], floats:[], fx:[], projs:[], hitstop:0, slashSeq:null, starSeq:null, finSeq:null,
     potions:3,
     slashCd:0, reading:0, readingCd:0, circle:null, circleCd:0, sweepCd:0,
     rewindCharge:1, rewind:null,
@@ -2607,6 +2607,13 @@ var CLASSES = {
   mage:{name:'魔法使い', hp:115, def:1, mpow:20, atkB:6, ranged:true},
   priest:{name:'僧侶', hp:100, def:0, mpow:16, atkB:1, ranged:true}
 };
+/* 主人公の必殺技は職業ごとに変わる（カスタムキャラも登録時の職業に従う） */
+var FINISHERS = {
+  warrior:{name:'断空落とし', desc:'魔剣が空から落ちて大ダメージ　周囲の敵にも衝撃'},
+  martial:{name:'疾風連撃', desc:'怒涛の6連撃　会心も乗る'},
+  mage:{name:'爆裂隕石', desc:'燃える隕石が大爆発　広い範囲の敵にダメージ'},
+  priest:{name:'聖光の裁き', desc:'聖なる光で敵にダメージ　仲間全員を回復する'}
+};
 var PRESETS = [
   {id:'m_warrior', cls:'warrior', label:'戦士（男）'},
   {id:'m_martial', cls:'martial', label:'武闘家（男）'},
@@ -2934,7 +2941,8 @@ function skillsInfo(m){
     out.push({name:'魔剣連斬', tag:'特技', desc:'近くの敵に3連続の斬撃（ボタンで発動）', state:cdText(G.slashCd)});
     out.push({name:'ガード', tag:'特技', desc:'ボタンを押している間、受けるダメージが1/10になる', state:'長押しで発動'});
     out.push({name:'やくそう', tag:'道具', desc:'使う相手を選んでHPを55回復する', state:'残り' + G.potions + '個'});
-    out.push({name:'断空落とし', tag:'必殺', desc:'必殺ゲージが100%で放てる大技', state:'ゲージ ' + Math.floor(m.gauge) + '%'});
+    var fin = FINISHERS[m.cls] || FINISHERS.warrior;
+    out.push({name:fin.name, tag:'必殺', desc:fin.desc, state:'ゲージ ' + Math.floor(m.gauge) + '%'});
   } else if(m.kind === 'sero'){
     out.push({name:'星読み', tag:'魔法', desc:'20秒間、味方の会心率が上がる', state:(G.reading > 0 ? '発動中 あと' + Math.ceil(G.reading) + '秒' : cdText(G.readingCd))});
     out.push({name:'回復魔法', tag:'魔法', desc:'仲間のHPが55%未満になると自動で回復する', state:(G.healCd > 0 ? 'あと' + Math.ceil(G.healCd) + '秒' : '待機中')});
@@ -3178,9 +3186,70 @@ document.getElementById('btnFin0').addEventListener('click', function(){
   if(!finReady(G.player)) return;
   var p = G.player, t = null;
   if(G.mode === 'boss'){ t = currentFocusPoint(); if(!t) return; }
-  p.gauge = 0; G.shake = 0.4; G.hitstop = 0.12;
-  addFx('cutin', 0, 0, {text:'断空落とし', dur:0.75});
-  p.animT = 0; p.bubble = '断空落とし'; p.bubbleT = 1.5;
+  var fin = FINISHERS[p.cls] || FINISHERS.warrior;
+  p.gauge = 0;
+  addFx('cutin', 0, 0, {text:fin.name, dur:0.75});
+  p.animT = 0; p.bubble = fin.name; p.bubbleT = 1.5;
+  if(p.cls === 'martial'){
+    /* 武闘家：疾風連撃（6連撃のシーケンス。1撃ごとに会心判定） */
+    G.shake = 0.25; G.hitstop = 0.06;
+    var mtgt = null;
+    if(G.mode !== 'boss') mtgt = (p.focus && G.mobs.indexOf(p.focus) >= 0) ? p.focus : nearestMob(p.x, p.y, 240);
+    G.finSeq = {left:6, t:0, mode:G.mode, target:mtgt};
+    setMsg('ゲストの必殺技「疾風連撃」　怒涛の連撃が炸裂した');
+    return;
+  }
+  if(p.cls === 'mage'){
+    /* 魔法使い：爆裂隕石（着弾点と周囲130に範囲ダメージ） */
+    G.shake = 0.5; G.hitstop = 0.12;
+    var mx, my;
+    if(G.mode === 'boss'){
+      mx = t.x; my = t.y; p.animX = mx; p.animY = my; p.face = mx >= p.x ? 1 : -1;
+      bossHit(t, 320, p);
+    } else {
+      var mt = (p.focus && G.mobs.indexOf(p.focus) >= 0) ? p.focus : nearestMob(p.x, p.y, 240);
+      mx = mt ? mt.x : p.x + p.face*70; my = mt ? mt.y : p.y;
+      p.animX = mx; p.animY = my; if(mt) p.face = mt.x >= p.x ? 1 : -1;
+      if(mt) hitEnemy(mt, 170, p);
+      for(var i=G.mobs.length-1;i>=0;i--){ var mm = G.mobs[i];
+        if(mm !== mt && Math.hypot(mm.x-mx, mm.y-my) < 130) hitEnemy(mm, 120, p); }
+    }
+    addFx('starfall', mx, my, {x2:mx-80, y2:my-200, col:'#ff9a5c', dur:0.35});
+    addFx('blast', mx, my, {col:'#ff7a3c', r:130, dur:0.5});
+    addFx('ring', mx, my, {col:'#ffc46b', r:130, dur:0.4});
+    addBurstFx(mx, my - 8, '#ffc46b', 44);
+    addPart(mx, my, '#ff9a5c', 18);
+    setMsg('ゲストの必殺技「爆裂隕石」　燃える隕石が大爆発した');
+    return;
+  }
+  if(p.cls === 'priest'){
+    /* 僧侶：聖光の裁き（控えめな光ダメージ＋仲間全員を回復） */
+    G.shake = 0.3; G.hitstop = 0.08;
+    var hx, hy;
+    if(G.mode === 'boss'){
+      hx = t.x; hy = t.y; p.animX = hx; p.animY = hy; p.face = hx >= p.x ? 1 : -1;
+      bossHit(t, 180, p);
+    } else {
+      var ht = (p.focus && G.mobs.indexOf(p.focus) >= 0) ? p.focus : nearestMob(p.x, p.y, 240);
+      hx = ht ? ht.x : p.x + p.face*60; hy = ht ? ht.y : p.y;
+      p.animX = hx; p.animY = hy; if(ht) p.face = ht.x >= p.x ? 1 : -1;
+      if(ht) hitEnemy(ht, 90, p);
+      for(var j=G.mobs.length-1;j>=0;j--){ var hm = G.mobs[j];
+        if(hm !== ht && Math.hypot(hm.x-hx, hm.y-hy) < 110) hitEnemy(hm, 45, p); }
+    }
+    addFx('starfall', hx, hy, {x2:p.x, y2:p.y - 6, col:'#fff3b0', dur:0.35});
+    addFx('ring', p.x, p.y, {col:'#ffe98a', r:110, dur:0.45});
+    party().forEach(function(m){
+      if(m.down) return;
+      healMember(m, Math.round(m.maxhp * 0.30) + (p.mpow || 0));
+      addFx('sparkle', m.x, m.y - 10, {col:'#fff3b0', r:36, dur:0.5});
+    });
+    sfx('heal');
+    setMsg('ゲストの必殺技「聖光の裁き」　聖なる光が敵を焼き、仲間を癒した');
+    return;
+  }
+  /* 戦士：断空落とし（従来どおり） */
+  G.shake = 0.4; G.hitstop = 0.12;
   if(G.mode === 'boss'){
     p.animX = t.x; p.animY = t.y; p.face = t.x >= p.x ? 1 : -1;
     addFx('swordfall', t.x, t.y, {dur:0.5});
@@ -3198,6 +3267,37 @@ document.getElementById('btnFin0').addEventListener('click', function(){
     setMsg('ゲストの必殺技「断空落とし」　魔剣が空から落ちた');
   }
 });
+/* 武闘家の必殺技シーケンス（stepSlashSeq／stepStarSeqと同じ流儀） */
+function stepFinSeq(dt){
+  var sq = G.finSeq; if(!sq) return;
+  sq.t -= dt;
+  if(sq.t > 0) return;
+  var p = G.player;
+  if(p.down || G.over || G.clear){ G.finSeq = null; return; }
+  sq.left--; sq.t = 0.09;
+  p.animT = 0;
+  var cmul = rollCritMul(p), crit = !!cmul;
+  if(sq.mode === 'boss'){
+    var t = currentFocusPoint(); if(!t){ G.finSeq = null; return; }
+    p.animX = t.x; p.animY = t.y; p.face = t.x >= p.x ? 1 : -1;
+    var bang = (sq.left % 2 ? -0.7 : 0.5); if(p.face < 0) bang = Math.PI - bang;
+    addFlashFx(t.x, t.y - 10, bang, '#ffc46b', 60);
+    addBurstFx(t.x, t.y - 10, '#ffb35c', 18);
+    bossHit(t, Math.round(55 * (cmul || 1)), p);
+    if(crit) addFloat(t.x, t.y - 44, '会心', '#ffd94d');
+  } else {
+    var tgt = (sq.target && sq.target.hp > 0 && G.mobs.indexOf(sq.target) >= 0) ? sq.target : nearestMob(p.x, p.y, 260);
+    if(!tgt){ G.finSeq = null; return; }
+    sq.target = tgt;
+    p.animX = tgt.x; p.animY = tgt.y; p.face = tgt.x >= p.x ? 1 : -1;
+    var fang = (sq.left % 2 ? -0.7 : 0.5); if(p.face < 0) fang = Math.PI - fang;
+    addFlashFx(tgt.x, tgt.y - 8, fang, '#ffc46b', 58);
+    addBurstFx(tgt.x, tgt.y - 8, '#ffb35c', 16);
+    hitEnemy(tgt, Math.round(30 * (cmul || 1)), p);
+    if(crit) addFloat(tgt.x, tgt.y - 38, '会心', '#ffd94d');
+  }
+  if(sq.left <= 0){ G.finSeq = null; addBurstFx(p.animX, p.animY - 8, '#ffd94d', 26); G.shake = Math.max(G.shake, 0.18); }
+}
 document.getElementById('btnFin1').addEventListener('click', function(){
   if(!finReady(G.sero)) return;
   G.sero.gauge = 0;
@@ -3356,6 +3456,7 @@ function step(dt){
   if(G.over || G.clear) return;
   stepSlashSeq(dt);
   stepStarSeq(dt);
+  stepFinSeq(dt);
   stepSkills(dt);
   stepRewind(dt);
   if(G.mode === 'field') stepField(dt);
@@ -3757,6 +3858,21 @@ function drawFx(){
         var r1 = f.r*(0.35+0.75*pr), r2 = f.r*(0.75+0.85*pr);
         ctx.beginPath(); ctx.moveTo(X+Math.cos(a2)*r1, Y+Math.sin(a2)*r1*QV);
         ctx.lineTo(X+Math.cos(a2)*r2, Y+Math.sin(a2)*r2*QV); ctx.stroke(); }
+      ctx.restore();
+    } else if(f.kind === 'blast'){
+      ctx.save();
+      var brad = f.r * (0.35 + 0.75*pr);
+      ctx.globalAlpha = (1-pr)*0.55; ctx.fillStyle = f.col;
+      ctx.beginPath(); ctx.ellipse(X, Y, brad, brad*QV, 0, 0, Math.PI*2); ctx.fill();
+      ctx.globalAlpha = (1-pr)*0.8; ctx.fillStyle = '#ffc46b';
+      ctx.beginPath(); ctx.ellipse(X, Y, brad*0.62, brad*0.62*QV, 0, 0, Math.PI*2); ctx.fill();
+      ctx.globalAlpha = Math.max(0, 1-pr*1.6); ctx.fillStyle = '#fff6d8';
+      ctx.beginPath(); ctx.ellipse(X, Y, brad*0.34, brad*0.34*QV, 0, 0, Math.PI*2); ctx.fill();
+      ctx.globalAlpha = (1-pr)*0.9; ctx.strokeStyle = '#ffe9a8'; ctx.lineWidth = 2.4;
+      for(var bs=0; bs<10; bs++){ var ba = bs/10*Math.PI*2 + f.x*0.3;
+        var br1 = brad*0.5, br2 = brad*(0.9 + 0.25*Math.sin(bs*2.7));
+        ctx.beginPath(); ctx.moveTo(X+Math.cos(ba)*br1, Y+Math.sin(ba)*br1*QV);
+        ctx.lineTo(X+Math.cos(ba)*br2, Y+Math.sin(ba)*br2*QV); ctx.stroke(); }
       ctx.restore();
     } else if(f.kind === 'flash'){
       var fl = f.r*(0.55+0.65*pr), fx2 = Math.cos(f.ang), fy2 = Math.sin(f.ang);
@@ -4608,6 +4724,9 @@ function drawScreenHud(){
 /* ---------- HUD ---------- */
 function updateHud(){
   if(!G) return;
+  var f0b = document.getElementById('btnFin0');
+  var f0label = '主人公：' + ((FINISHERS[G.player.cls] || FINISHERS.warrior).name);
+  if(f0b.textContent !== f0label) f0b.textContent = f0label;
   document.getElementById('btnFin1').style.display = G.joined.sero ? '' : 'none';
   document.getElementById('btnFin2').style.display = G.joined.gyutan ? '' : 'none';
   ['btnFin0','btnFin1','btnFin2'].forEach(function(id, ix){
@@ -4644,7 +4763,7 @@ requestAnimationFrame(loop);
 /* テスト用ハンドル */
 var TEX_STATS = {rock:0, earth:0, steps:0};
 window.__BR = { get G(){ return G; }, IMG:IMG, freshGame:freshGame, step:step, enterBoss:enterBoss,
-  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, PLAZA_GATE:PLAZA_GATE, PLAZA_BACK:PLAZA_BACK, TAVERN_DOOR:TAVERN_DOOR, FOUNTAIN:FOUNTAIN, TAVERN_NPC:TAVERN_NPC, TAVERN_W:TAVERN_W, TAVERN_H:TAVERN_H, enterTavern:enterTavern, exitTavern:exitTavern, startTavernDialog:startTavernDialog, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, customSave:customSave, customDef:customDef, selectCustomChibi:selectCustomChibi, registerCustomChibi:registerCustomChibi, chooseCustomClass:chooseCustomClass, verifyPetgenImage:verifyPetgenImage, onCustomFile:onCustomFile, customReg:customReg, CUSTOM_KEY:CUSTOM_KEY, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack };
+  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, PLAZA_GATE:PLAZA_GATE, PLAZA_BACK:PLAZA_BACK, TAVERN_DOOR:TAVERN_DOOR, FOUNTAIN:FOUNTAIN, TAVERN_NPC:TAVERN_NPC, TAVERN_W:TAVERN_W, TAVERN_H:TAVERN_H, enterTavern:enterTavern, exitTavern:exitTavern, startTavernDialog:startTavernDialog, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, customSave:customSave, customDef:customDef, selectCustomChibi:selectCustomChibi, registerCustomChibi:registerCustomChibi, chooseCustomClass:chooseCustomClass, verifyPetgenImage:verifyPetgenImage, onCustomFile:onCustomFile, customReg:customReg, CUSTOM_KEY:CUSTOM_KEY, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack, FINISHERS:FINISHERS, stepFinSeq:stepFinSeq };
 </script>
 </body>
 </html>
