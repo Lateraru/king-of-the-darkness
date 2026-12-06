@@ -2920,14 +2920,20 @@ function selectPreset(id){
 }
 /* ---------- 生成キャラ（ゲストっち生成）の持ち込み：サーバー署名の照合つき ----------
    照合はツールサーバー /api/petgen/verify が行い、署名が合った画像だけを登録できる。
+   照合結果の kind が front なら正面のみ、sheet3 なら [正面|横|後ろ] のシートを
+   3等分にスライスして登録し、主人公が方向を向けるようにする（左は横の反転）。
    登録後は表示用に縮小したコピーを localStorage に保存する（照合は元ファイルで済んでいる） */
 var CUSTOM_KEY = 'braveCustomChibiV1';
 var PETGEN_VERIFY_URL = 'https://tools.trailer-project.com/api/petgen/verify';
-var customReg = {pendingImg:null, busy:false};
+var customReg = {pendingImg:null, pendingSheet:null, busy:false};
 function customSave(){
   try{
     var v = JSON.parse(localStorage.getItem(CUSTOM_KEY) || 'null');
-    if(v && typeof v.img === 'string' && v.img.indexOf('data:image/') === 0 && CLASSES[v.cls]) return v;
+    if(v && typeof v.img === 'string' && v.img.indexOf('data:image/') === 0 && CLASSES[v.cls]){
+      if(typeof v.side !== 'string' || v.side.indexOf('data:image/') !== 0) v.side = null;
+      if(typeof v.back !== 'string' || v.back.indexOf('data:image/') !== 0) v.back = null;
+      return v;
+    }
   }catch(e){}
   return null;
 }
@@ -2941,6 +2947,18 @@ function ensureCustomImg(){
     loadImg('custom_chibi', v.img);
     if(IMG.custom_chibi) IMG.custom_chibi.__for = v.img;
   }
+  if(v.side){
+    if(!IMG.custom_side || IMG.custom_side.__for !== v.side){
+      loadImg('custom_side', v.side);
+      if(IMG.custom_side) IMG.custom_side.__for = v.side;
+    }
+  } else if(IMG.custom_side){ IMG.custom_side = null; }
+  if(v.back){
+    if(!IMG.custom_back || IMG.custom_back.__for !== v.back){
+      loadImg('custom_back', v.back);
+      if(IMG.custom_back) IMG.custom_back.__for = v.back;
+    }
+  } else if(IMG.custom_back){ IMG.custom_back = null; }
 }
 function setCustomMsg(t){
   var m = document.getElementById('customMsg'); if(m) m.textContent = t;
@@ -2951,6 +2969,7 @@ function hideCustomClassRow(){
 }
 function renderCustomRow(){
   customReg.pendingImg = null;
+  customReg.pendingSheet = null;
   hideCustomClassRow();
   var v = customSave();
   var useBtn = document.getElementById('btnCustomUse');
@@ -2963,7 +2982,7 @@ function renderCustomRow(){
       useBtn.className = (cur === 'custom') ? 'cur' : '';
       useBtn.innerHTML = '<img class="prImg" src="' + v.img + '" alt="">'
         + '<span class="prName">生成したキャラ</span>'
-        + '<span class="prStat">HP ' + cd.hp + '／' + (cd.ranged ? '遠距離' : '近距離') + '／防御 ' + cd.def + '／魔力 ' + cd.mpow + '（' + cd.name + '）</span>';
+        + '<span class="prStat">HP ' + cd.hp + '／' + (cd.ranged ? '遠距離' : '近距離') + '／防御 ' + cd.def + '／魔力 ' + cd.mpow + '（' + cd.name + '）' + (v.side ? '／3方向対応' : '') + '</span>';
     } else {
       useBtn.style.display = 'none';
     }
@@ -2985,12 +3004,18 @@ function showCustomClassRow(){
   var row = document.getElementById('customClassRow');
   if(row) row.style.display = '';
 }
-function verifyPetgenImage(buf){
-  if(typeof fetch !== 'function') return Promise.resolve('error');
+function verifyPetgenFull(buf){
+  if(typeof fetch !== 'function') return Promise.resolve({res:'error', kind:null});
   return fetch(PETGEN_VERIFY_URL, {method:'POST', headers:{'Content-Type':'image/png'}, body:buf}).then(function(r){
-    if(!r.ok) return 'error';
-    return r.json().then(function(j){ return (j && j.ok) ? 'ok' : 'ng'; }, function(){ return 'ng'; });
-  }).catch(function(){ return 'error'; });
+    if(!r.ok) return {res:'error', kind:null};
+    return r.json().then(function(j){
+      if(j && j.ok) return {res:'ok', kind:(j.kind === 'sheet3') ? 'sheet3' : 'front'};
+      return {res:'ng', kind:null};
+    }, function(){ return {res:'ng', kind:null}; });
+  }).catch(function(){ return {res:'error', kind:null}; });
+}
+function verifyPetgenImage(buf){
+  return verifyPetgenFull(buf).then(function(v){ return v.res; });
 }
 function customThumbFromFile(file){
   return new Promise(function(resolve){
@@ -3022,9 +3047,51 @@ function customThumbFromFile(file){
     im.src = url;
   });
 }
+function customCellThumb(im, sx, sw, sh){
+  try{
+    var s = Math.min(1, 256 / sh);
+    var cw = Math.max(1, Math.round(sw * s)), ch = Math.max(1, Math.round(sh * s));
+    var c = document.createElement('canvas'); c.width = cw; c.height = ch;
+    var cx = c.getContext('2d');
+    if(!cx) return null;
+    cx.drawImage(im, sx, 0, sw, sh, 0, 0, cw, ch);
+    var out = null;
+    try{ out = c.toDataURL('image/webp', 0.92); }catch(e){ out = null; }
+    if(!out || out.indexOf('data:image/webp') !== 0){ try{ out = c.toDataURL('image/png'); }catch(e){ out = null; } }
+    if(out && out.indexOf('data:image/') !== 0) out = null;
+    return out;
+  }catch(e){ return null; }
+}
+function customSheetFromFile(file){
+  /* シート画像（[正面|横|後ろ] の3セル横並び）を3等分にスライスして
+     {img:正面, side:横, back:後ろ} の表示用コピーを返す */
+  return new Promise(function(resolve){
+    var url = null;
+    try{ url = URL.createObjectURL(file); }catch(e){}
+    if(!url){ resolve(null); return; }
+    var im = new Image();
+    im.onload = function(){
+      var out = null;
+      try{
+        var w = im.naturalWidth || 0, h = im.naturalHeight || 0;
+        if(w >= 3 && h > 0){
+          var cw = Math.floor(w / 3);
+          var f = customCellThumb(im, 0, cw, h);
+          var s = customCellThumb(im, cw, cw, h);
+          var b = customCellThumb(im, cw * 2, w - cw * 2, h);
+          if(f && s && b) out = {img:f, side:s, back:b};
+        }
+      }catch(e){ out = null; }
+      try{ URL.revokeObjectURL(url); }catch(e){}
+      resolve(out);
+    };
+    im.onerror = function(){ try{ URL.revokeObjectURL(url); }catch(e){} resolve(null); };
+    im.src = url;
+  });
+}
 function onCustomFile(file){
   if(!file || customReg.busy) return;
-  customReg.busy = true; customReg.pendingImg = null;
+  customReg.busy = true; customReg.pendingImg = null; customReg.pendingSheet = null;
   hideCustomClassRow();
   setCustomMsg('照合中です');
   var readP;
@@ -3036,16 +3103,27 @@ function onCustomFile(file){
     fr.readAsArrayBuffer(file);
   });
   readP.then(function(buf){
-    return verifyPetgenImage(buf);
-  }).then(function(vr){
-    if(vr === 'error'){
+    return verifyPetgenFull(buf);
+  }).then(function(v){
+    if(v.res === 'error'){
       customReg.busy = false;
       setCustomMsg('サーバーに繋がらないため登録できません　時間を置いて試してください');
       return;
     }
-    if(vr !== 'ok'){
+    if(v.res !== 'ok'){
       customReg.busy = false;
       setCustomMsg('この画像は登録できません　ゲストっち生成で作った画像そのままを使ってください');
+      return;
+    }
+    if(v.kind === 'sheet3'){
+      customSheetFromFile(file).then(function(sheet){
+        customReg.busy = false;
+        if(!sheet){ setCustomMsg('画像の読み込みに失敗しました'); return; }
+        customReg.pendingImg = sheet.img;
+        customReg.pendingSheet = sheet;
+        setCustomMsg('照合できました　職業をえらんでください');
+        showCustomClassRow();
+      });
       return;
     }
     customThumbFromFile(file).then(function(thumb){
@@ -3073,17 +3151,22 @@ function applyCustomSelection(){
   return true;
 }
 function selectCustomChibi(){ applyCustomSelection(); }
-function registerCustomChibi(dataUrl, cls){
-  if(!dataUrl || !CLASSES[cls]) return false;
-  try{ localStorage.setItem(CUSTOM_KEY, JSON.stringify({img:dataUrl, cls:cls})); }catch(e){}
+function registerCustomChibi(data, cls){
+  if(!data || !CLASSES[cls]) return false;
+  var rec = null;
+  if(typeof data === 'string') rec = {img:data, cls:cls};
+  else if(typeof data.img === 'string' && data.img) rec = {img:data.img, side:data.side || null, back:data.back || null, cls:cls};
+  if(!rec) return false;
+  try{ localStorage.setItem(CUSTOM_KEY, JSON.stringify(rec)); }catch(e){}
   if(!customSave()){ setCustomMsg('保存できませんでした'); return false; }
   customReg.pendingImg = null;
+  customReg.pendingSheet = null;
   hideCustomClassRow();
   return applyCustomSelection();
 }
 function chooseCustomClass(cls){
   if(!customReg.pendingImg || !CLASSES[cls]) return;
-  registerCustomChibi(customReg.pendingImg, cls);
+  registerCustomChibi(customReg.pendingSheet || customReg.pendingImg, cls);
 }
 var WEAPONS = {
   player:[
@@ -3923,8 +4006,20 @@ function drawMonsterShape(m, x, y){
     ctx.fillText('★', x + 13, cy - 16);
   }
 }
+function customFlipX(m, spr){
+  /* カスタムキャラの横向きは右向き用。左を向いた時は左右反転して描く */
+  return !!(m && m.kind === 'player' && m.preset === 'custom' && m.dir4 === 'left'
+    && spr && IMG.custom_side && spr === IMG.custom_side);
+}
 function chibiSprite(m){
-  if(m.kind === 'player'){ if(m.preset === 'custom') return IMG.custom_chibi || null; return IMG['preset_' + (m.preset || 'm_warrior')] || null; }
+  if(m.kind === 'player'){
+    if(m.preset === 'custom'){
+      if(m.dir4 === 'back' && IMG.custom_back) return IMG.custom_back;
+      if((m.dir4 === 'left' || m.dir4 === 'right') && IMG.custom_side) return IMG.custom_side;
+      return IMG.custom_chibi || null;
+    }
+    return IMG['preset_' + (m.preset || 'm_warrior')] || null;
+  }
   var base = m.kind === 'sero' ? 'sero' : m.kind === 'gyutan' ? 'gyutan' : null;
   if(!base) return null;
   var suf = m.dir4 === 'back' ? 'Back' : m.dir4 === 'left' ? 'Left' : m.dir4 === 'right' ? 'Right' : 'Chibi';
@@ -3957,6 +4052,7 @@ function drawChibi(m){
     var SHc = 66, SWc = SHc * sprC.naturalWidth / sprC.naturalHeight;
     ctx.save();
     if(m.down){ ctx.translate(x, y+8); ctx.rotate(Math.PI/2.3); ctx.translate(-x, -y-8); ctx.globalAlpha = 0.6; }
+    if(customFlipX(m, sprC)){ ctx.translate(x, 0); ctx.scale(-1, 1); ctx.translate(-x, 0); }
     ctx.drawImage(sprC, x - SWc/2, y + 19 - SHc, SWc, SHc);
     ctx.restore();
     if(m.kind === 'sero' && m.animT < 0.3 && !m.down){ var cp2 = 1 - m.animT/0.3;
@@ -5014,7 +5110,7 @@ requestAnimationFrame(loop);
 /* テスト用ハンドル */
 var TEX_STATS = {rock:0, earth:0, steps:0};
 window.__BR = { get G(){ return G; }, IMG:IMG, freshGame:freshGame, step:step, enterBoss:enterBoss,
-  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, PLAZA_GATE:PLAZA_GATE, PLAZA_BACK:PLAZA_BACK, TAVERN_DOOR:TAVERN_DOOR, FOUNTAIN:FOUNTAIN, TAVERN_NPC:TAVERN_NPC, TAVERN_W:TAVERN_W, TAVERN_H:TAVERN_H, enterTavern:enterTavern, exitTavern:exitTavern, startTavernDialog:startTavernDialog, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, customSave:customSave, customDef:customDef, selectCustomChibi:selectCustomChibi, registerCustomChibi:registerCustomChibi, chooseCustomClass:chooseCustomClass, verifyPetgenImage:verifyPetgenImage, onCustomFile:onCustomFile, customReg:customReg, CUSTOM_KEY:CUSTOM_KEY, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack, FINISHERS:FINISHERS, stepFinSeq:stepFinSeq, bossBodyRed:bossBodyRed, bossAtkMul:bossAtkMul, bossStateLabels:bossStateLabels, readingOrder:readingOrder, drawBossOverlay:drawBossOverlay, LEAVE_REASONS:LEAVE_REASONS, leavePartyForPlaza:leavePartyForPlaza, rejoinPartyFromPlaza:rejoinPartyFromPlaza, stepPlazaAnimals:stepPlazaAnimals, makePlazaAnimals:makePlazaAnimals, BIRD_PERCHES:BIRD_PERCHES };
+  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, PLAZA_GATE:PLAZA_GATE, PLAZA_BACK:PLAZA_BACK, TAVERN_DOOR:TAVERN_DOOR, FOUNTAIN:FOUNTAIN, TAVERN_NPC:TAVERN_NPC, TAVERN_W:TAVERN_W, TAVERN_H:TAVERN_H, enterTavern:enterTavern, exitTavern:exitTavern, startTavernDialog:startTavernDialog, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, customSave:customSave, customDef:customDef, selectCustomChibi:selectCustomChibi, registerCustomChibi:registerCustomChibi, chooseCustomClass:chooseCustomClass, verifyPetgenImage:verifyPetgenImage, verifyPetgenFull:verifyPetgenFull, customSheetFromFile:customSheetFromFile, customFlipX:customFlipX, onCustomFile:onCustomFile, customReg:customReg, CUSTOM_KEY:CUSTOM_KEY, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack, FINISHERS:FINISHERS, stepFinSeq:stepFinSeq, bossBodyRed:bossBodyRed, bossAtkMul:bossAtkMul, bossStateLabels:bossStateLabels, readingOrder:readingOrder, drawBossOverlay:drawBossOverlay, LEAVE_REASONS:LEAVE_REASONS, leavePartyForPlaza:leavePartyForPlaza, rejoinPartyFromPlaza:rejoinPartyFromPlaza, stepPlazaAnimals:stepPlazaAnimals, makePlazaAnimals:makePlazaAnimals, BIRD_PERCHES:BIRD_PERCHES };
 </script>
 </body>
 </html>
