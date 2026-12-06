@@ -692,7 +692,7 @@ var PLAZA_GATE = {x: 480, y: AREA_H[1] - 70, r: 52};
 var PLAZA_BACK = {x: 800, y: AREA_H.plaza - 70, r: 52};
 var FOUNTAIN = {x: 800, y: 560, r: 96};
 var TAVERN_DOOR = {x: 430, y: 384, r: 44};
-var TAVERN_NPC = {id: 'keeper', name: '酒場の店主', x: 280, y: 118, img: 'preset_m_martial'};
+var TAVERN_NPC = {id: 'keeper', name: '酒場の店主', x: 280, y: 118, img: 'preset_m_martial', h: 66};
 /* 広場の商店（東の商店街と南東の宿屋）。ドアに近づくと購入パネルが開く（内装マップなし）
    建物の当たり判定は酒場と同じ形：ドア中心 x±164、y はドア-234〜ドア-20、ドア回廊は x±28 を空ける */
 var PLAZA_BUILDINGS = [
@@ -1266,12 +1266,13 @@ function drawAnimal(a){
 }
 /* ---------- 魔王城の内装（広間＋玉座の部屋：小屋と同じ部屋マップ方式） ---------- */
 var CASTLE_W = 600, CASTLE_H = 420, C_OX = 230, C_OY = 185;
-/* h は元絵の「キャラが占める高さ」の違いを吸収するための個別の描画高：
-   らてらるの元絵はキャラ部分がフレーム高の約172/200、らて子は約197/200しかないため、
-   同じ描画高にするとらて子だけ大きく見える。両者ともキャラ実寸が約112pxになるよう揃えた */
+/* h は元絵の「キャラが占める高さ」の違いを吸収するための個別の描画高（record 221で再測定）：
+   内装のプレイヤーは drawChibi の描画高66px × 元絵のキャラ占有率約0.99 でキャラ実高は約65px。
+   らてらるの元絵はキャラ部分がフレーム高の171/200、らて子は196/200なので、
+   両者ともキャラ実高がプレイヤーと同じ約65pxになるよう h を決めた（旧仕様の実高約112pxは廃止） */
 var CASTLE_NPCS = [
-  {id: 'rateraru', name: '魔王らてらる', x: 196, y: 108, img: 'npc_rateraru', h: 130},
-  {id: 'lateko', name: '魔王らて子', x: 404, y: 108, img: 'npc_lateko', h: 114}
+  {id: 'rateraru', name: '魔王らてらる', x: 196, y: 108, img: 'npc_rateraru', h: 76},
+  {id: 'lateko', name: '魔王らて子', x: 404, y: 108, img: 'npc_lateko', h: 66}
 ];
 /* ---------- 地形（高さマップ）：台地・段差・石段 ---------- */
 var TCELL = 40, TCOLS = 80, TROWS = 61, TCOLS2 = 104, TROWS2 = 81;
@@ -2081,7 +2082,7 @@ function npcAutoSlash(m){
   if(!tgt) return;
   G.slashCd = 8;
   addPart(m.x, m.y, '#a8d8ff', 8);
-  G.slashSeq = {left:3, t:0, mode:G.mode, target:(G.mode === 'boss' ? null : tgt)};
+  G.slashSeq = {left:3, t:0, mode:G.mode, target:(G.mode === 'boss' ? null : tgt), ranged:playerSkillDef().ranged};
 }
 function monsterFollow(m, dt, fd){
   var ax = G.ctrl.x - G.ctrl.face*10, ay = G.ctrl.y + 44;
@@ -2311,18 +2312,18 @@ function stepField(dt){
       } else if(ironDown()){
         if(G.t - (G.gateHintT || -9) > 5){ G.gateHintT = G.t; addFloat(GATE2.x, GATE2.y - 30, '鉄の巨人は倒れたまま動かない', '#ffd94d'); }
       } else enterBoss('iron');
-    } else if(G.area === 2 && dist(G.ctrl, GATE2_BACK) < 48){
+    } else if(G.area === 2 && dist(G.ctrl, GATE2_BACK) < 64){
       goArea(1);
     } else if(G.area === 2 && dist(G.ctrl, GATE3) < 48){
       if(ironDown()) goArea(3);
       else if(G.t - (G.gateHintT || -9) > 5){ G.gateHintT = G.t; setMsg('魔王城への門は固く閉ざされている\n鉄の巨人を倒すと開くという'); addFloat(GATE3.x, GATE3.y - 30, '鉄の巨人を倒すと開く', '#ffd94d'); }
-    } else if(G.area === 3 && dist(G.ctrl, GATE3_BACK) < 48){
+    } else if(G.area === 3 && dist(G.ctrl, GATE3_BACK) < 64){
       goArea(2, 'gate3');
     } else if(G.area === 3 && dist(G.ctrl, CASTLE_DOOR) < 44){
       enterCastle();
     } else if(G.area === 1 && dist(G.ctrl, PLAZA_GATE) < 48){
       goArea('plaza');
-    } else if(G.area === 'plaza' && dist(G.ctrl, PLAZA_BACK) < 48){
+    } else if(G.area === 'plaza' && dist(G.ctrl, PLAZA_BACK) < 64){
       goArea(1, 'plaza');
     } else if(G.area === 'plaza' && dist(G.ctrl, TAVERN_DOOR) < 44){
       enterTavern();
@@ -2384,15 +2385,30 @@ function stepHut(dt){
 }
 /* ---------- 魔王城の内装（広間＋玉座の部屋） ---------- */
 function castlePt(x, y){ return [C_OX + (x - y)*0.5, C_OY + (x + y)*0.25]; }
+function castlePlaceParty(px, py){
+  party().forEach(function(m){
+    if(m === G.ctrl) return;
+    var off = ANCHORS[m.kind] || {x:0, y:56};
+    m.x = Math.max(40, Math.min(CASTLE_W - 40, px + off.x));
+    m.y = Math.max(124, Math.min(CASTLE_H - 26, py + off.y));
+    m.tx = m.x; m.ty = m.y; m.focus = null;
+  });
+}
 function enterCastle(){
   G.mode = 'castle'; G.castleRoom = 'hall';
   var p = G.ctrl; p.x = CASTLE_W/2; p.y = CASTLE_H - 84; p.tx = p.x; p.ty = p.y; p.focus = null; p.walk = 0;
+  castlePlaceParty(p.x, p.y);
   sfx('gate');
   setMsg('魔王城\n広間の北のドアの先が玉座の部屋');
 }
 function exitCastle(){
   G.mode = 'field';
   var p = G.ctrl; p.x = CASTLE_DOOR.x; p.y = CASTLE_DOOR.y + 54; p.tx = p.x; p.ty = p.y; p.focus = null; p.walk = 0;
+  party().forEach(function(m){
+    if(m === G.ctrl) return;
+    var off = ANCHORS[m.kind] || {x:0, y:56};
+    m.x = p.x + off.x; m.y = p.y + off.y; m.tx = m.x; m.ty = m.y; m.focus = null;
+  });
   G.travelCd = 1.5;
 }
 function stepCastle(dt){
@@ -2408,11 +2424,13 @@ function stepCastle(dt){
     if(p.y > CASTLE_H - 48 && Math.abs(p.x - CASTLE_W/2) < 54){ exitCastle(); return; }
     if(p.y < 130 && Math.abs(p.x - CASTLE_W/2) < 46){
       G.castleRoom = 'throne'; p.x = CASTLE_W/2; p.y = CASTLE_H - 84; p.tx = p.x; p.ty = p.y; p.walk = 0;
+      castlePlaceParty(p.x, p.y);
       sfx('gate'); setMsg('魔王の玉座の部屋');
     }
   } else {
     if(p.y > CASTLE_H - 48 && Math.abs(p.x - CASTLE_W/2) < 54){
       G.castleRoom = 'hall'; p.x = CASTLE_W/2; p.y = 148; p.tx = p.x; p.ty = p.y; p.walk = 0;
+      castlePlaceParty(p.x, p.y);
       sfx('gate'); setMsg('魔王城・広間');
       return;
     }
@@ -2420,6 +2438,15 @@ function stepCastle(dt){
     for(var ni = 0; ni < CASTLE_NPCS.length; ni++) if(Math.hypot(p.x - CASTLE_NPCS[ni].x, p.y - CASTLE_NPCS[ni].y) < 120) nearNpc = true;
     if(nearNpc && G.t - (G.castleHintT || -9) > 8){ G.castleHintT = G.t; setMsg('魔王様とらて子様がいる\n近づいてタップで話しかけられます'); }
   }
+  /* 合流済みの仲間も城内を付いてくる（広場の離脱中は party() に入らないので対象外） */
+  party().forEach(function(m){
+    if(m === G.ctrl || m.down) return;
+    var off = ANCHORS[m.kind] || {x:0, y:56};
+    var ax = p.x + off.x, ay = p.y + off.y;
+    if(Math.hypot(m.x - ax, m.y - ay) > 26) moveToward(m, ax, ay, dt); else m.walk = 0;
+    m.x = Math.max(34, Math.min(CASTLE_W - 34, m.x));
+    m.y = Math.max(118, Math.min(CASTLE_H - 22, m.y));
+  });
 }
 function startCastleDialog(){
   if(G.castleMet){
@@ -2516,10 +2543,43 @@ function drawThrone(){
   ctx.fillStyle = '#c04df0'; ctx.beginPath(); ctx.arc(tp[0], tp[1] - 96, 7, 0, Math.PI*2); ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.arc(tp[0] - 2, tp[1] - 98, 2.4, 0, Math.PI*2); ctx.fill();
 }
+/* NPCスプライトの四角い背景除去：らてらるの元絵はフレーム全体に半透明（α約113〜129）の
+   四角い背景が残っていて、そのまま描くと四角いマスに見えた。ふちからたどれる
+   α150以下のピクセルだけを透明化し、キャラ本体（αが高い部分と内側の半透明部）は残す */
+function cleanAlphaBorder(data, w, h){
+  var seen = new Uint8Array(w*h), stack = [];
+  function push(i){ if(!seen[i] && data[i*4 + 3] <= 150){ seen[i] = 1; stack.push(i); } }
+  var x, y, i;
+  for(x = 0; x < w; x++){ push(x); push((h - 1)*w + x); }
+  for(y = 0; y < h; y++){ push(y*w); push(y*w + w - 1); }
+  while(stack.length){
+    i = stack.pop(); data[i*4 + 3] = 0;
+    var ix = i % w, iy = (i / w)|0;
+    if(ix > 0) push(i - 1); if(ix < w - 1) push(i + 1);
+    if(iy > 0) push(i - w); if(iy < h - 1) push(i + w);
+  }
+  return data;
+}
+function npcCleanImg(im){
+  if(!im) return im;
+  if(im.__clean !== undefined) return im.__clean || im;
+  try{
+    if(!im.complete || !im.naturalWidth) return im;
+    var cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
+    var c2 = cv.getContext('2d'); if(!c2){ im.__clean = null; return im; }
+    c2.drawImage(im, 0, 0);
+    var idd = c2.getImageData(0, 0, cv.width, cv.height);
+    cleanAlphaBorder(idd.data, cv.width, cv.height);
+    c2.putImageData(idd, 0, 0);
+    cv.__cv = true;
+    im.__clean = cv;
+    return cv;
+  }catch(e){ try{ im.__clean = null; }catch(e2){} return im; }
+}
 function drawCastleNpc(n){
   var pt = castlePt(n.x, n.y);
   groundShadow(pt[0], pt[1] + 8, 30, 7);
-  var im = IMG[n.img];
+  var im = npcCleanImg(IMG[n.img]);
   if(imgOk(im)){
     var SH = n.h || 132, SW = SH * (im.naturalWidth || im.width) / (im.naturalHeight || im.height);
     ctx.drawImage(im, pt[0] - SW/2, pt[1] + 10 - SH, SW, SH);
@@ -2580,7 +2640,7 @@ function drawCastleRoom(){
   ctx.fillStyle = '#ffe98a'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
   ctx.fillText(throne ? '広間へ' : '出る', m[0], m[1] + 4);
   ctx.textAlign = 'left';
-  if(G.ctrl) drawChibi(G.ctrl);
+  if(G.ctrl) party().slice().sort(function(a, b){ return a.y - b.y; }).forEach(function(mb){ drawChibi(mb); });
   ctx.fillStyle = '#ffe98a'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
   ctx.fillText(throne ? '魔王城・玉座の部屋' : '魔王城・広間', W/2, 40);
   ctx.textAlign = 'left';
@@ -2588,15 +2648,16 @@ function drawCastleRoom(){
 function drawTavernNpc(){
   var n = TAVERN_NPC, pt = tavernPt(n.x, n.y);
   var im = IMG[n.img];
+  var SH = n.h || 66;
   if(imgOk(im)){
-    var SH = 108, SW = SH * (im.naturalWidth || im.width) / (im.naturalHeight || im.height);
+    var SW = SH * (im.naturalWidth || im.width) / (im.naturalHeight || im.height);
     ctx.drawImage(im, pt[0] - SW/2, pt[1] + 8 - SH, SW, SH);
   } else {
     ctx.fillStyle = '#7a4a2a'; ctx.fillRect(pt[0] - 13, pt[1] - 52, 26, 52);
     circle(pt[0], pt[1] - 62, 10.5, '#f2d8c9');
   }
   ctx.fillStyle = '#ffe98a'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText(n.name, pt[0], pt[1] - 108);
+  ctx.fillText(n.name, pt[0], pt[1] - SH - 4);
   ctx.textAlign = 'left';
 }
 function drawTavernTable(x, y){
@@ -3102,14 +3163,15 @@ function castCtrlSkill(){
   if(c.kind === 'player'){
     if(G.slashCd > 0) return;
     var p = G.player, tgt = null;
+    var skd = playerSkillDef();
     if(G.mode !== 'boss'){
-      tgt = (p.focus && G.mobs.indexOf(p.focus) >= 0) ? p.focus : nearestMob(p.x, p.y, 230);
+      tgt = (p.focus && G.mobs.indexOf(p.focus) >= 0) ? p.focus : nearestMob(p.x, p.y, skd.ranged ? 330 : 230);
       if(!tgt) return;
     }
     G.slashCd = 8;
     addPart(p.x, p.y, '#a8d8ff', 8);
-    G.slashSeq = {left:3, t:0, mode:G.mode, target:tgt};
-    setMsg('ゲスト「魔剣連斬」');
+    G.slashSeq = {left:3, t:0, mode:G.mode, target:tgt, ranged:skd.ranged};
+    setMsg('ゲスト「' + skd.name + '」');
   } else if(c.kind === 'sero'){
     if(G.reading > 0 || G.readingCd > 0) return;
     startReading();
@@ -3483,6 +3545,23 @@ var WEAPONS = {
 var EQUIP_SAVE = (function(){ try{ return JSON.parse(localStorage.getItem('braveEquipV1') || '{}') || {}; }catch(e){ return {}; } })();
 function allWeapons(kind){ return (WEAPONS[kind] || []).concat(kind === 'player' ? SHOP_WEAPONS : []); }
 function weaponOf(m){ var list = allWeapons(m.kind); for(var i=0;i<list.length;i++) if(list[i].id === m.equip) return list[i]; return (WEAPONS[m.kind] || [])[0] || list[0] || null; }
+/* 魔法系クラス（魔法使い・僧侶）の遠距離武器は「弓と矢」ではなく魔力の弾を放つ杖として表示する。
+   アイテムIDと性能は共通で、表示名と説明だけをクラスで切り替える（物理系は従来どおり弓） */
+var MAGIC_WEAPON_NAMES = {
+  kazeyumi:{name:'風の杖', desc:'遠距離・魔力の弾を放って戦う'},
+  seirei:{name:'精霊の杖', desc:'遠距離・精霊の加護を受けた杖　魔力の弾を放つ'},
+  tensho:{name:'天翔の杖', desc:'遠距離・空を翔ける魔力の弾を放つ杖'}
+};
+function isMagicRanged(m){ return !!(m && m.kind === 'player' && m.cls && CLASSES[m.cls] && CLASSES[m.cls].ranged); }
+function weaponDispName(w, m){ if(w && w.ranged && isMagicRanged(m) && MAGIC_WEAPON_NAMES[w.id]) return MAGIC_WEAPON_NAMES[w.id].name; return w ? w.name : ''; }
+function weaponDispDesc(w, m){ if(w && w.ranged && isMagicRanged(m) && MAGIC_WEAPON_NAMES[w.id]) return MAGIC_WEAPON_NAMES[w.id].desc; return w ? w.desc : ''; }
+/* 攻撃ボタン（特技）は常に「現在装備中の武器」から決まる：遠距離なら遠距離の連射、近距離なら魔剣連斬 */
+function skillDefFor(m){
+  var w = weaponOf(m);
+  if(w && w.ranged){ var dn = weaponDispName(w, m); return {ranged:true, name:dn + '連弾', desc:'近くの敵に3連続の遠距離攻撃を放つ（ボタンで発動）'}; }
+  return {ranged:false, name:'魔剣連斬', desc:'近くの敵に3連続の斬撃（ボタンで発動）'};
+}
+function playerSkillDef(){ return skillDefFor(G.player); }
 function isShopWeapon(id){ for(var i=0;i<SHOP_WEAPONS.length;i++) if(SHOP_WEAPONS[i].id === id) return true; return false; }
 function applyWeapon(m){ var w = weaponOf(m); if(!w) return; m.atk = w.atk + ((m.kind === 'player' && CLASSES[m.cls]) ? CLASSES[m.cls].atkB : 0); m.range = w.range; m.interval = w.interval; m.ranged = !!w.ranged; if(m.cd > m.interval) m.cd = m.interval; }
 function memberByKind(kind){ if(!G) return null; if(kind === 'player') return G.player; if(kind === 'sero') return G.sero; if(kind === 'gyutan') return G.gyutan; if(kind === 'monster') return G.monster; return null; }
@@ -3500,7 +3579,7 @@ function equipWeapon(kind, id){
   try{ localStorage.setItem('braveEquipV1', JSON.stringify(EQUIP_SAVE)); }catch(e){}
   sfx('coin');
   var w = weaponOf(m);
-  setMsg(m.name + 'は ' + (w ? w.name : '') + ' を装備した');
+  setMsg(m.name + 'は ' + (w ? weaponDispName(w, m) : '') + ' を装備した');
   renderStatus();
 }
 var statusState = {open:false, char:'player', last:0, sig:'', icons:{}};
@@ -3541,12 +3620,13 @@ function skillsInfo(m){
     return out;
   }
   var w = weaponOf(m);
-  if(w) out.push({name:w.name + 'の攻撃', tag:'通常', desc:w.desc, state:(w.ranged ? '遠距離' : '近距離') + '／攻撃 ' + (m.kind === 'player' ? m.atk : w.atk)});
+  if(w) out.push({name:weaponDispName(w, m) + 'の攻撃', tag:'通常', desc:weaponDispDesc(w, m), state:(w.ranged ? '遠距離' : '近距離') + '／攻撃 ' + (m.kind === 'player' ? m.atk : w.atk)});
   if(m.kind === 'player'){
     if(m.cls === 'warrior') out.push({name:'挑発', tag:'スキル', desc:'味方が狙われたり傷つくと自動で発動　6秒間、敵とボスは優先して自分を狙う', state:(G.tauntT > 0 ? '発動中 あと' + Math.ceil(G.tauntT) + '秒' : cdText(G.tauntCd || 0))});
     if(m.cls === 'martial') out.push({name:'会心', tag:'性質', desc:'攻撃の25%で会心（ダメージ1.6倍）', state:'常時'});
     if(m.cls === 'priest') out.push({name:'回復魔法', tag:'魔法', desc:'仲間のHPが60%未満になると自動で回復する', state:(G.priestHealCd > 0 ? 'あと' + Math.ceil(G.priestHealCd) + '秒' : '待機中')});
-    out.push({name:'魔剣連斬', tag:'特技', desc:'近くの敵に3連続の斬撃（ボタンで発動）', state:cdText(G.slashCd)});
+    var skd = skillDefFor(m);
+    out.push({name:skd.name, tag:'特技', desc:skd.desc, state:cdText(G.slashCd)});
     out.push({name:'ガード', tag:'特技', desc:'ボタンを押している間、受けるダメージが1/10になる', state:'長押しで発動'});
     out.push({name:'やくそう', tag:'道具', desc:'使う相手を選んでHPを55回復する', state:'残り' + G.potions + '個'});
     var fin = FINISHERS[m.cls] || FINISHERS.warrior;
@@ -3608,13 +3688,15 @@ function renderStatus(){
     h += '<div class="stSec">装備（押すと即切り替え）</div>';
     allWeapons(m.kind).forEach(function(wp){
       if(m.kind === 'player' && isShopWeapon(wp.id) && SHOP_SAVE.weapons.indexOf(wp.id) < 0) return;
+      /* プリセットキャラは、その職業で使えない距離タイプの武器を一覧に出さない
+         （星狼・ぎゅーたんは武器切替のため両タイプを従来どおり出す） */
+      if(m.kind === 'player' && CLASSES[m.cls] && !!wp.ranged !== CLASSES[m.cls].ranged) return;
       var cur = w && wp.id === w.id;
-      var dis = (m.kind === 'player' && CLASSES[m.cls] && !!wp.ranged !== CLASSES[m.cls].ranged);
       var atkDisp = (m.kind === 'player' && CLASSES[m.cls]) ? (wp.atk + CLASSES[m.cls].atkB) : wp.atk;
-      h += '<button type="button" class="wpn' + (cur ? ' cur' : '') + '" data-kind="' + m.kind + '" data-wid="' + wp.id + '"' + (dis ? ' disabled' : '') + '>'
-        + '<span class="wName">' + wp.name + '</span><span class="wTag' + (wp.ranged ? '' : ' melee') + '">' + (wp.ranged ? '遠距離' : '近距離') + '</span>'
+      h += '<button type="button" class="wpn' + (cur ? ' cur' : '') + '" data-kind="' + m.kind + '" data-wid="' + wp.id + '">'
+        + '<span class="wName">' + weaponDispName(wp, m) + '</span><span class="wTag' + (wp.ranged ? '' : ' melee') + '">' + (wp.ranged ? '遠距離' : '近距離') + '</span>'
         + (cur ? '<span class="wEq">装備中</span>' : '')
-        + '<br>攻撃 ' + atkDisp + '／間隔 ' + wp.interval + '秒<br>' + (dis ? 'この職業では装備できない<br>' : '') + wp.desc + '</button>';
+        + '<br>攻撃 ' + atkDisp + '／間隔 ' + wp.interval + '秒<br>' + weaponDispDesc(wp, m) + '</button>';
     });
   }
   if(m.kind === 'player' || m.kind === 'sero' || m.kind === 'gyutan'){
@@ -3818,19 +3900,25 @@ function stepSlashSeq(dt){
   if(sq.mode === 'boss'){
     var t = currentFocusPoint(); if(!t){ G.slashSeq = null; return; }
     p.animX = t.x; p.animY = t.y; p.face = t.x >= p.x ? 1 : -1;
-    var bang = (sq.left % 2 ? -0.7 : 0.5); if(p.face < 0) bang = Math.PI - bang;
-    addFlashFx(t.x, t.y - 10, bang, '#cfe8ff', 58);
-    addBurstFx(t.x, t.y - 10, '#eaf6ff', 18);
-    bossHit(t, p.atk, p);
+    if(sq.ranged){ fireProjectile(p, t, true); }
+    else {
+      var bang = (sq.left % 2 ? -0.7 : 0.5); if(p.face < 0) bang = Math.PI - bang;
+      addFlashFx(t.x, t.y - 10, bang, '#cfe8ff', 58);
+      addBurstFx(t.x, t.y - 10, '#eaf6ff', 18);
+      bossHit(t, p.atk, p);
+    }
   } else {
     var tgt = (sq.target && G.mobs.indexOf(sq.target) >= 0) ? sq.target : nearestMob(p.x, p.y, 240);
     if(!tgt){ G.slashSeq = null; return; }
     sq.target = tgt;
     p.animX = tgt.x; p.animY = tgt.y; p.face = tgt.x >= p.x ? 1 : -1;
-    var fang = (sq.left % 2 ? -0.7 : 0.5); if(p.face < 0) fang = Math.PI - fang;
-    addFlashFx(tgt.x, tgt.y - 8, fang, '#cfe8ff', 56);
-    addBurstFx(tgt.x, tgt.y - 8, '#eaf6ff', 18);
-    hitEnemy(tgt, p.atk, p);
+    if(sq.ranged){ fireProjectile(p, tgt, false); }
+    else {
+      var fang = (sq.left % 2 ? -0.7 : 0.5); if(p.face < 0) fang = Math.PI - fang;
+      addFlashFx(tgt.x, tgt.y - 8, fang, '#cfe8ff', 56);
+      addBurstFx(tgt.x, tgt.y - 8, '#eaf6ff', 18);
+      hitEnemy(tgt, p.atk, p);
+    }
   }
   if(sq.left <= 0) G.slashSeq = null;
 }
@@ -5038,6 +5126,7 @@ function drawField(){
   var NGd = northGate();
   if(NGd) draws.push({y:skey(NGd.x, NGd.y), f:drawGate});
   if(G.area === 2) draws.push({y:skey(GATE3.x, GATE3.y), f:function(){ drawGateAt(GATE3, ironDown() ? '魔王城への門' : '魔王城への門（封印）'); }});
+  if(G.area === 2) draws.push({y:skey(GATE2_BACK.x, GATE2_BACK.y), f:function(){ drawGateAt(GATE2_BACK, '始まりの野原'); }});
   if(G.area === 3){
     draws.push({y:skey(GATE3_BACK.x, GATE3_BACK.y), f:function(){ drawGateAt(GATE3_BACK, '荒野への門'); }});
     draws.push({y:skey(CASTLE_DOOR.x, CASTLE_DOOR.y), f:drawCastleExt});
@@ -5490,8 +5579,9 @@ function updateHud(){
     slB.disabled = G.gyutan.down || !!G.circle || G.circleCd > 0;
     slB.textContent = G.circle ? '守護陣 展開中' : (G.circleCd > 0 ? '守護陣（あと' + Math.ceil(G.circleCd) + '秒）' : '守護陣');
   } else {
+    var skn = playerSkillDef().name;
     slB.disabled = G.slashCd > 0 || G.player.down;
-    slB.textContent = G.slashCd > 0 ? '魔剣連斬（' + Math.ceil(G.slashCd) + '）' : '魔剣連斬';
+    slB.textContent = G.slashCd > 0 ? skn + '（' + Math.ceil(G.slashCd) + '）' : skn;
   }
 }
 
@@ -5583,7 +5673,7 @@ function renderShop(){
     SHOP_WEAPONS.forEach(function(w){
       var owned = SHOP_SAVE.weapons.indexOf(w.id) >= 0;
       var cur = G.player.equip === w.id;
-      h += '<div class="shRow"><div class="shMain"><span class="shName">' + w.name + '</span><span class="wTag' + (w.ranged ? '' : ' melee') + '">' + (w.ranged ? '遠距離' : '近距離') + '</span><br>攻撃 ' + w.atk + '／間隔 ' + w.interval + '秒<br>' + w.desc + '</div>'
+      h += '<div class="shRow"><div class="shMain"><span class="shName">' + weaponDispName(w, G.player) + '</span><span class="wTag' + (w.ranged ? '' : ' melee') + '">' + (w.ranged ? '遠距離' : '近距離') + '</span><br>攻撃 ' + w.atk + '／間隔 ' + w.interval + '秒<br>' + weaponDispDesc(w, G.player) + '</div>'
         + (owned ? '<span class="shOwned">' + (cur ? '装備中' : '購入済み') + '</span>' : '<button type="button" class="shBuy" data-buyw="' + w.id + '"' + (late < w.price ? ' disabled' : '') + '>' + w.price + 'ラテ</button>')
         + '</div>';
     });
@@ -5629,7 +5719,7 @@ function buyWeapon(id){
   if(!w || SHOP_SAVE.weapons.indexOf(id) >= 0) return;
   if(!spendLate(w.price)){ setMsg('ラテが足りません'); renderShop(); return; }
   SHOP_SAVE.weapons.push(id); saveShop();
-  sfx('coin'); setMsg(w.name + 'を買った　ステータス画面で装備できます');
+  sfx('coin'); setMsg(weaponDispName(w, G.player) + 'を買った　ステータス画面で装備できます');
   renderShop();
 }
 function buyArmor(kind, id){
@@ -6431,7 +6521,7 @@ function mpPeerDrawList(draws){
 /* テスト用ハンドル */
 var TEX_STATS = {rock:0, earth:0, steps:0};
 window.__BR = { get G(){ return G; }, IMG:IMG, freshGame:freshGame, step:step, enterBoss:enterBoss,
-  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, PLAZA_GATE:PLAZA_GATE, PLAZA_BACK:PLAZA_BACK, TAVERN_DOOR:TAVERN_DOOR, FOUNTAIN:FOUNTAIN, TAVERN_NPC:TAVERN_NPC, TAVERN_W:TAVERN_W, TAVERN_H:TAVERN_H, enterTavern:enterTavern, exitTavern:exitTavern, startTavernDialog:startTavernDialog, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, customSave:customSave, customDef:customDef, selectCustomChibi:selectCustomChibi, registerCustomChibi:registerCustomChibi, chooseCustomClass:chooseCustomClass, verifyPetgenImage:verifyPetgenImage, verifyPetgenFull:verifyPetgenFull, customSheetFromFile:customSheetFromFile, customFlipX:customFlipX, presetFlipX:presetFlipX, onCustomFile:onCustomFile, customReg:customReg, CUSTOM_KEY:CUSTOM_KEY, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack, FINISHERS:FINISHERS, stepFinSeq:stepFinSeq, bossBodyRed:bossBodyRed, bossAtkMul:bossAtkMul, bossStateLabels:bossStateLabels, readingOrder:readingOrder, drawBossOverlay:drawBossOverlay, LEAVE_REASONS:LEAVE_REASONS, leavePartyForPlaza:leavePartyForPlaza, rejoinPartyFromPlaza:rejoinPartyFromPlaza, REJOIN_LINES:REJOIN_LINES, spendLate:spendLate, getLate:getLate, AREA_W:AREA_W, AREA_H:AREA_H, PLAZA_BUILDINGS:PLAZA_BUILDINGS, ONLINE_GATE:ONLINE_GATE, shopDoor:shopDoor, shopState:shopState, openShop:openShop, closeShop:closeShop, renderShop:renderShop, buyItem:buyItem, buyWeapon:buyWeapon, buyArmor:buyArmor, SHOP_WEAPONS:SHOP_WEAPONS, ARMORS:ARMORS, SHOP_SAVE:SHOP_SAVE, armorOf:armorOf, applyArmor:applyArmor, equipArmor:equipArmor, allWeapons:allWeapons, isShopWeapon:isShopWeapon, POTION_MAX:POTION_MAX, ANTIDOTE_MAX:ANTIDOTE_MAX, applyPoison:applyPoison, stepPoison:stepPoison, useAntidoteOn:useAntidoteOn, anyPoisoned:anyPoisoned, innState:innState, openInn:openInn, closeInn:closeInn, makeTransferCode:makeTransferCode, applyTransferCode:applyTransferCode, TRANSFER_KEYS:TRANSFER_KEYS, areaHudName:areaHudName, AREA_HUD_NAMES:AREA_HUD_NAMES, stepPlazaAnimals:stepPlazaAnimals, makePlazaAnimals:makePlazaAnimals, BIRD_PERCHES:BIRD_PERCHES, MP:MP, mpTick:mpTick, mpCurArea:mpCurArea, mpConnect:mpConnect, mpJoin:mpJoin, mpLeave:mpLeave, mpSendChat:mpSendChat, mpOpenPrompt:mpOpenPrompt, mpClosePrompt:mpClosePrompt, mpCancelPrompt:mpCancelPrompt, mpHandleMsg:mpHandleMsg, mpAddPeer:mpAddPeer, mpPeerList:mpPeerList, drawPeer:drawPeer, mpMyAvatar:mpMyAvatar, MP_PRESETS:MP_PRESETS, mpSendPreset:mpSendPreset, MP_CUSTOM:MP_CUSTOM, get MP_ORDER(){ return MP_ORDER; }, MP_ORDER_KEY:MP_ORDER_KEY, MP_CUSTOM_MAX:MP_CUSTOM_MAX, MP_CUSTOM_LEN:MP_CUSTOM_LEN, MP_CUSTOM_KEY:MP_CUSTOM_KEY, mpCustomSaveAt:mpCustomSaveAt, mpCustomDeleteAt:mpCustomDeleteAt, mpToggleCustomPanel:mpToggleCustomPanel, get MP_CUSTOM_OPEN(){ return MP_CUSTOM_OPEN; }, RD:RD, enterRaid:enterRaid, exitRaid:exitRaid, raidRevive:raidRevive, RAID_EXIT:RAID_EXIT, mpFinCast:mpFinCast, raidOnState:raidOnState, stepRaidSync:stepRaidSync, drawRaidBoss:drawRaidBoss, raidTetherLimit:raidTetherLimit };
+  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, PLAZA_GATE:PLAZA_GATE, PLAZA_BACK:PLAZA_BACK, TAVERN_DOOR:TAVERN_DOOR, FOUNTAIN:FOUNTAIN, TAVERN_NPC:TAVERN_NPC, TAVERN_W:TAVERN_W, TAVERN_H:TAVERN_H, enterTavern:enterTavern, exitTavern:exitTavern, startTavernDialog:startTavernDialog, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, customSave:customSave, customDef:customDef, selectCustomChibi:selectCustomChibi, registerCustomChibi:registerCustomChibi, chooseCustomClass:chooseCustomClass, verifyPetgenImage:verifyPetgenImage, verifyPetgenFull:verifyPetgenFull, customSheetFromFile:customSheetFromFile, customFlipX:customFlipX, presetFlipX:presetFlipX, onCustomFile:onCustomFile, customReg:customReg, CUSTOM_KEY:CUSTOM_KEY, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack, FINISHERS:FINISHERS, stepFinSeq:stepFinSeq, bossBodyRed:bossBodyRed, bossAtkMul:bossAtkMul, bossStateLabels:bossStateLabels, readingOrder:readingOrder, drawBossOverlay:drawBossOverlay, LEAVE_REASONS:LEAVE_REASONS, leavePartyForPlaza:leavePartyForPlaza, rejoinPartyFromPlaza:rejoinPartyFromPlaza, REJOIN_LINES:REJOIN_LINES, spendLate:spendLate, getLate:getLate, AREA_W:AREA_W, AREA_H:AREA_H, PLAZA_BUILDINGS:PLAZA_BUILDINGS, ONLINE_GATE:ONLINE_GATE, shopDoor:shopDoor, shopState:shopState, openShop:openShop, closeShop:closeShop, renderShop:renderShop, buyItem:buyItem, buyWeapon:buyWeapon, buyArmor:buyArmor, SHOP_WEAPONS:SHOP_WEAPONS, ARMORS:ARMORS, SHOP_SAVE:SHOP_SAVE, armorOf:armorOf, applyArmor:applyArmor, equipArmor:equipArmor, allWeapons:allWeapons, isShopWeapon:isShopWeapon, POTION_MAX:POTION_MAX, ANTIDOTE_MAX:ANTIDOTE_MAX, applyPoison:applyPoison, stepPoison:stepPoison, useAntidoteOn:useAntidoteOn, anyPoisoned:anyPoisoned, innState:innState, openInn:openInn, closeInn:closeInn, makeTransferCode:makeTransferCode, applyTransferCode:applyTransferCode, TRANSFER_KEYS:TRANSFER_KEYS, areaHudName:areaHudName, AREA_HUD_NAMES:AREA_HUD_NAMES, stepPlazaAnimals:stepPlazaAnimals, makePlazaAnimals:makePlazaAnimals, BIRD_PERCHES:BIRD_PERCHES, MP:MP, mpTick:mpTick, mpCurArea:mpCurArea, mpConnect:mpConnect, mpJoin:mpJoin, mpLeave:mpLeave, mpSendChat:mpSendChat, mpOpenPrompt:mpOpenPrompt, mpClosePrompt:mpClosePrompt, mpCancelPrompt:mpCancelPrompt, mpHandleMsg:mpHandleMsg, mpAddPeer:mpAddPeer, mpPeerList:mpPeerList, drawPeer:drawPeer, mpMyAvatar:mpMyAvatar, MP_PRESETS:MP_PRESETS, mpSendPreset:mpSendPreset, MP_CUSTOM:MP_CUSTOM, get MP_ORDER(){ return MP_ORDER; }, MP_ORDER_KEY:MP_ORDER_KEY, MP_CUSTOM_MAX:MP_CUSTOM_MAX, MP_CUSTOM_LEN:MP_CUSTOM_LEN, MP_CUSTOM_KEY:MP_CUSTOM_KEY, mpCustomSaveAt:mpCustomSaveAt, mpCustomDeleteAt:mpCustomDeleteAt, mpToggleCustomPanel:mpToggleCustomPanel, get MP_CUSTOM_OPEN(){ return MP_CUSTOM_OPEN; }, RD:RD, enterRaid:enterRaid, exitRaid:exitRaid, raidRevive:raidRevive, RAID_EXIT:RAID_EXIT, weaponDispName:weaponDispName, weaponDispDesc:weaponDispDesc, skillDefFor:skillDefFor, playerSkillDef:playerSkillDef, MAGIC_WEAPON_NAMES:MAGIC_WEAPON_NAMES, cleanAlphaBorder:cleanAlphaBorder, npcCleanImg:npcCleanImg, castlePlaceParty:castlePlaceParty, mpFinCast:mpFinCast, raidOnState:raidOnState, stepRaidSync:stepRaidSync, drawRaidBoss:drawRaidBoss, raidTetherLimit:raidTetherLimit };
 </script>
 </body>
 </html>
