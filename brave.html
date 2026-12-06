@@ -97,6 +97,10 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
 #potionOv .poBtn .stIco{width:30px;height:30px;object-fit:contain}
 #potionOv .poBtn .poHp{margin-left:auto;color:#a5e893;font-size:12px;white-space:nowrap}
 #potionOv .poBtn:disabled{opacity:.45}
+#potionOv .poTabs{display:flex;gap:6px;margin-bottom:8px}
+#potionOv .poTabs button{flex:1;padding:8px 6px;font-size:13px;background:rgba(58,44,88,.82);color:#e6d4ff;box-shadow:none}
+#potionOv .poTabs button.on{background:#ffd94d;color:#3a2a00}
+#potionOv .poTabs button:disabled{opacity:.45}
 #presetOv{position:absolute;inset:8px;background:rgba(20,14,34,.93);border:1px solid rgba(255,217,77,.35);border-radius:10px;display:none;z-index:9;padding:12px;color:#f3e9ff;text-align:left;flex-direction:column;text-shadow:0 1px 3px rgba(0,0,0,.85)}
 #presetOv .stHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;flex:0 0 auto}
 #presetOv .stTitle{font-size:17px;font-weight:800;color:#ffd94d}
@@ -130,6 +134,30 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
 #mpOv .mpRow{display:flex;gap:8px;margin-top:16px}
 #mpOv .mpRow button{flex:1;padding:11px 6px;font-weight:800}
 #mpMsg{font-size:12px;margin-top:10px;line-height:1.6;color:#ffb3b3;min-height:1em}
+#shopOv{position:absolute;inset:8px;background:rgba(20,14,34,.93);border:1px solid rgba(255,217,77,.35);border-radius:10px;display:none;z-index:8;padding:12px;color:#f3e9ff;text-align:left;flex-direction:column;text-shadow:0 1px 3px rgba(0,0,0,.85)}
+#shopOv .stHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;flex:0 0 auto}
+#shopOv .stTitle{font-size:17px;font-weight:800;color:#ffd94d}
+#btnShopClose{flex:0 0 auto;padding:7px 12px;font-size:12px}
+#shopOv .shLate{font-size:13px;font-weight:700;color:#ffe9a8;margin-bottom:8px;flex:0 0 auto}
+#shopScroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain}
+#shopBody .shRow{display:flex;align-items:center;gap:8px;margin:5px 0;padding:9px 10px;background:rgba(44,33,69,.9);border-radius:10px;font-size:12.5px;line-height:1.55}
+#shopBody .shMain{flex:1;min-width:0}
+#shopBody .shName{font-weight:800;font-size:13.5px}
+#shopBody .wTag{display:inline-block;background:#7a4fd0;border-radius:6px;padding:0 6px;font-size:10.5px;margin-left:6px}
+#shopBody .wTag.melee{background:#b0622f}
+#shopBody .shBuy{flex:0 0 auto;padding:9px 10px;font-size:12.5px}
+#shopBody .shOwned{flex:0 0 auto;color:#ffd94d;font-weight:800;font-size:12px;white-space:nowrap}
+#shopBody .shDis{font-size:11px;color:#f0b98a;margin:-2px 2px 6px}
+#shopBody .shSec{font-weight:800;color:#ffd94d;margin:12px 0 4px;font-size:13px}
+#shopBody .shNote{font-size:11px;color:#cbb8ec;line-height:1.6}
+#innOv{position:absolute;inset:8px;background:rgba(20,14,34,.93);border:1px solid rgba(255,217,77,.35);border-radius:10px;display:none;z-index:8;padding:12px;color:#f3e9ff;text-align:left;flex-direction:column;text-shadow:0 1px 3px rgba(0,0,0,.85);overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+#innOv .stHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;flex:0 0 auto}
+#innOv .stTitle{font-size:17px;font-weight:800;color:#ffd94d}
+#btnInnClose{flex:0 0 auto;padding:7px 12px;font-size:12px}
+#innOv .inAsk{font-size:12.5px;line-height:1.7;margin:2px 0 10px}
+#innOv textarea{width:100%;box-sizing:border-box;margin:6px 0;padding:9px;font-size:12px;border-radius:6px;border:1px solid rgba(255,217,77,.4);background:rgba(10,6,20,.85);color:#fff;font-family:inherit}
+#innOv>button{flex:0 0 auto}
+#innMsg{font-size:12px;margin-top:8px;line-height:1.6;color:#ffe9a8;min-height:1em}
 #mpBar{margin-top:8px;background:rgba(20,14,34,.88);border:1px solid rgba(255,217,77,.25);border-radius:8px;padding:8px}
 #mpLog{font-size:11.5px;line-height:1.55;color:#d9ccf5;white-space:pre-line;margin-bottom:6px}
 #mpLog:empty{display:none}
@@ -181,10 +209,14 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
 </div>
 <div id="potionOv">
   <div class="stHead">
-    <div class="stTitle">やくそう</div>
+    <div class="stTitle" id="potionTitle">やくそう</div>
     <button id="btnPotionClose" type="button">キャンセル</button>
   </div>
-  <p class="poAsk">誰に使いますか？</p>
+  <div class="poTabs">
+    <button type="button" id="potTabHeal">やくそう</button>
+    <button type="button" id="potTabCure">毒消し草</button>
+  </div>
+  <p class="poAsk" id="potionAsk">誰に使いますか？</p>
   <div id="potionList"></div>
 </div>
 <div id="presetOv">
@@ -215,6 +247,28 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
     <button type="button" id="btnMpCancel">やめておく</button>
   </div>
   <div id="mpMsg"></div>
+</div>
+<div id="shopOv">
+  <div class="stHead">
+    <div class="stTitle" id="shopTitle">道具屋</div>
+    <button id="btnShopClose" type="button">閉じる</button>
+  </div>
+  <div class="shLate" id="shopLate">所持ラテ 0</div>
+  <div id="shopScroll">
+    <div id="shopBody"></div>
+  </div>
+</div>
+<div id="innOv">
+  <div class="stHead">
+    <div class="stTitle">宿屋</div>
+    <button id="btnInnClose" type="button">閉じる</button>
+  </div>
+  <p class="inAsk">ここは冒険の記録を持ち運ぶための宿屋です<br>今のブラウザの記録をコードにして出すことと、コードから記録を戻すことができます<br>コードを読み込むと、今の記録はコードの内容に上書きされます</p>
+  <button type="button" id="btnInnMake">引き継ぎコードを出す</button>
+  <textarea id="innOut" readonly rows="3" placeholder="ここにコードが出ます"></textarea>
+  <textarea id="innIn" rows="3" placeholder="読み込むコードをここに貼ってください"></textarea>
+  <button type="button" id="btnInnLoad">コードを読み込む</button>
+  <div id="innMsg"></div>
 </div>
 </div>
 <div id="mpBar" style="display:none">
@@ -291,6 +345,9 @@ function makePlazaMap(){
   try {
     var cv = document.createElement('canvas'); cv.width = MAP_PX_W; cv.height = MAP_PX_H;
     var c2 = cv.getContext('2d'); if(!c2) return null;
+    var PW = AREA_W.plaza, PH = AREA_H.plaza;
+    function px(x){ return x/PW*MAP_PX_W; }
+    function py(y){ return y/PH*MAP_PX_H; }
     c2.fillStyle = '#b3aa99'; c2.fillRect(0, 0, MAP_PX_W, MAP_PX_H);
     var sx = MAP_PX_W/40, sy = MAP_PX_H/30;
     for(var gy = 0; gy < 30; gy++) for(var gx = 0; gx < 40; gx++){
@@ -306,17 +363,24 @@ function makePlazaMap(){
       c2.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(70,58,40,0.10)';
       c2.fillRect(rnd()*MAP_PX_W, rnd()*MAP_PX_H, 1 + rnd()*3, 1 + rnd()*2);
     }
-    /* 小道：南の出入口→噴水、噴水→酒場 */
+    /* 小道：南の出入口→噴水、噴水→酒場、噴水→東の商店街、商店街→宿屋 */
     c2.fillStyle = '#c6bfae';
-    c2.fillRect(840 - 58, 616, 116, MAP_PX_H - 616);
-    c2.fillRect(451, 422 - 40, 840 - 451, 80);
+    c2.fillRect(px(800) - px(58), py(560), px(116), MAP_PX_H - py(560));
+    c2.fillRect(px(430), py(430) - py(40), px(800) - px(430), py(80));
+    c2.fillRect(px(800), py(560) - py(40), px(2400) - px(800), py(80));
+    c2.fillRect(px(1400), py(470) - py(36), px(1000), py(72));
+    c2.fillRect(px(1880) - px(58), py(560), px(116), py(1180) - py(560));
     /* 中央の円形モール（噴水の台座まわり） */
     c2.fillStyle = '#c2bba9';
-    c2.beginPath(); c2.ellipse(840, 616, 215, 158, 0, 0, Math.PI*2); c2.fill();
+    c2.beginPath(); c2.ellipse(px(800), py(560), px(215), py(158), 0, 0, Math.PI*2); c2.fill();
     c2.strokeStyle = 'rgba(160,130,60,0.55)'; c2.lineWidth = 4; c2.stroke();
     c2.fillStyle = '#bcb4a2';
-    c2.beginPath(); c2.ellipse(840, 616, 150, 110, 0, 0, Math.PI*2); c2.fill();
+    c2.beginPath(); c2.ellipse(px(800), py(560), px(150), py(110), 0, 0, Math.PI*2); c2.fill();
     c2.strokeStyle = 'rgba(96,84,62,0.35)'; c2.lineWidth = 2; c2.stroke();
+    /* 東の商店街の円形モール */
+    c2.fillStyle = '#c2bba9';
+    c2.beginPath(); c2.ellipse(px(1880), py(560), px(190), py(130), 0, 0, Math.PI*2); c2.fill();
+    c2.strokeStyle = 'rgba(160,130,60,0.55)'; c2.lineWidth = 4; c2.stroke();
     c2.strokeStyle = 'rgba(70,58,40,0.30)'; c2.lineWidth = 10; c2.strokeRect(5, 5, MAP_PX_W - 10, MAP_PX_H - 10);
     cv.__cv = true;
     return cv;
@@ -524,10 +588,19 @@ function addLate(n){
   return grant;
 }
 function getLate(){ var s = loadShared(); return s.wallet.late; }
+function spendLate(n){
+  if(!n || n < 0) return false;
+  var s = loadShared();
+  if(s.wallet.late < n) return false;
+  s.wallet.late -= n; s.updatedAt = Date.now();
+  try{ localStorage.setItem(SAVE_KEY, JSON.stringify(s)); }catch(e){}
+  if(typeof G !== 'undefined' && G) G.late = s.wallet.late;
+  return true;
+}
 
 /* ---------- ゲーム状態 ---------- */
 var WORLD_W = 2080, WORLD_H = 1640, TILE = 40;
-var AREA_W = {1: 3200, 2: 4160, 3: 2880, plaza: 1600}, AREA_H = {1: 2440, 2: 3240, 3: 2160, plaza: 1200};
+var AREA_W = {1: 3200, 2: 4160, 3: 2880, plaza: 2400}, AREA_H = {1: 2440, 2: 3240, 3: 2160, plaza: 1600};
 function areaW(){ return AREA_W[G.area] || AREA_W[1]; }
 function areaH(){ return AREA_H[G.area] || AREA_H[1]; }
 var MAP_PX_W = 1680, MAP_PX_H = 1320;
@@ -567,6 +640,17 @@ var PLAZA_BACK = {x: 800, y: AREA_H.plaza - 70, r: 52};
 var FOUNTAIN = {x: 800, y: 560, r: 96};
 var TAVERN_DOOR = {x: 430, y: 384, r: 44};
 var TAVERN_NPC = {id: 'keeper', name: '酒場の店主', x: 280, y: 118, img: 'preset_m_martial'};
+/* 広場の商店（東の商店街と南東の宿屋）。ドアに近づくと購入パネルが開く（内装マップなし）
+   建物の当たり判定は酒場と同じ形：ドア中心 x±164、y はドア-234〜ドア-20、ドア回廊は x±28 を空ける */
+var PLAZA_BUILDINGS = [
+  {type:'items',  name:'道具屋', door:{x:1560, y:470, r:44}, wall:'#4d6b4f', roof:'#2e4a34', sign:'#ffe98a'},
+  {type:'weapons',name:'武器屋', door:{x:1880, y:470, r:44}, wall:'#6b4d3a', roof:'#4a2e22', sign:'#ffe98a'},
+  {type:'armor',  name:'防具屋', door:{x:2200, y:470, r:44}, wall:'#4a5570', roof:'#2c3550', sign:'#ffe98a'},
+  {type:'inn',    name:'宿屋',   door:{x:1880, y:1180, r:44}, wall:'#75604a', roof:'#54402c', sign:'#ffe98a'}
+];
+function shopDoor(type){ for(var i=0;i<PLAZA_BUILDINGS.length;i++) if(PLAZA_BUILDINGS[i].type === type) return PLAZA_BUILDINGS[i].door; return null; }
+/* オンライン挑戦用ゲートの予定地（北東）：今回は場所の確保と案内表示のみ */
+var ONLINE_GATE = {x: 2200, y: 66, r: 52};
 var GYUTAN2_SPOT = {x: 1150, y: 620};
 var AREA_NAMES = {1:'北の森', 2:'門の向こうの荒野', 3:'魔王城周辺', plaza:'噴水広場'};
 /* 画面左下に常時出すエリア名（内装モードは部屋名、ボス戦中はそのフィールド側の名前） */
@@ -645,7 +729,7 @@ var G = null;
 function newMember(kind, name, x, y, hp, atk, range, interval, speed){
   return {kind:kind, name:name, x:x, y:y, hp:hp, maxhp:hp, gauge:0, mp:30, maxmp:30,
     atk:atk, range:range, interval:interval, speed:speed, cd:0, down:false,
-    tx:x, ty:y, face:1, walk:0, invuln:0, focus:null, stance:1, animT:9, animX:0, animY:0, bubble:'', bubbleT:0, equip:null, ranged:false};
+    tx:x, ty:y, face:1, walk:0, invuln:0, focus:null, stance:1, animT:9, animX:0, animY:0, bubble:'', bubbleT:0, equip:null, ranged:false, poisonT:0, poisonTick:0, armorRed:0};
 }
 function freshGame(){
   G = {
@@ -655,7 +739,7 @@ function freshGame(){
     sero:   newMember('sero','星狼', SERO_SPOT.x, SERO_SPOT.y, 95, 8, 250, 0.9, 150),
     gyutan: newMember('gyutan','ぎゅーたん', GYUTAN_SPOT.x, GYUTAN_SPOT.y, 150, 13, 54, 0.7, 150),
     mobs:[], parts:[], floats:[], fx:[], projs:[], hitstop:0, slashSeq:null, starSeq:null, finSeq:null,
-    potions:3,
+    potions:3, antidotes:0, shopCd:0,
     slashCd:0, reading:0, readingCd:0, circle:null, circleCd:0, sweepCd:0,
     rewindCharge:1, rewind:null,
     boss:null, focusTarget:null, steer:null, camLock:false, joined:{sero:false, gyutan:false}, away:{sero:false, gyutan:false}, stage:1, gateHintT:-9, ironDown:false, castleRoom:'hall', castleMet:false, castleHintT:-9,
@@ -675,10 +759,10 @@ function freshGame(){
     G.monster.temper = grad.temper; G.monster.rare = grad.rare; G.monster.variant = grad.variant;
   }
   spawnFieldMobs();
-  ['player','sero','gyutan'].forEach(function(k){ var mm = G[k]; mm.equip = EQUIP_SAVE[k] || WEAPONS[k][0].id; applyWeapon(mm); });
+  ['player','sero','gyutan'].forEach(function(k){ var mm = G[k]; mm.equip = EQUIP_SAVE[k] || WEAPONS[k][0].id; applyWeapon(mm); applyArmor(mm); });
   if(G.monster) G.monster.ranged = false;
   applyPreset(loadPresetId() || 'm_warrior', false);
-  closeStatus(); closePotionPicker();
+  closeStatus(); closePotionPicker(); closeShop(); closeInn();
   G.areaMobs[1] = G.mobs;
   setMsg('魔王らてらる「よく来たな、ゲスト\n北の森に巨人が出た\nまずは森で待つ星狼と合流してほしい」');
 }
@@ -891,7 +975,7 @@ var FF_CELLS3 = {};
   for(var kk in cnt) if(cnt[kk] >= 3) FF_CELLS3[kk] = 1;
 })();
 /* ---------- 噴水広場（エリア 'plaza'：平坦な石畳、モブなし） ---------- */
-var TCOLS_P = 40, TROWS_P = 30;
+var TCOLS_P = 60, TROWS_P = 40;
 var HMAP_P = [], RAMPS_P = {};
 (function(){ for(var i = 0; i < TCOLS_P*TROWS_P; i++) HMAP_P.push(0); })();
 function plazaBlocked(x, y){
@@ -899,13 +983,17 @@ function plazaBlocked(x, y){
   if(x > 220 && x < 640 && y > 100 && y < 420) return true;
   if(Math.abs(x - PLAZA_BACK.x) < 120 && y > AREA_H.plaza - 190) return true;
   if(Math.abs(x - TAVERN_DOOR.x) < 90 && Math.abs(y - TAVERN_DOOR.y) < 110) return true;
+  for(var i=0;i<PLAZA_BUILDINGS.length;i++){ var d = PLAZA_BUILDINGS[i].door;
+    if(x > d.x - 190 && x < d.x + 190 && y > d.y - 260 && y < d.y + 60) return true; }
+  if(Math.abs(x - ONLINE_GATE.x) < 130 && y < 200) return true;
+  if(x > 1380 && y > 380 && y < 780) return true;
   return false;
 }
 var TREES_P = [];
 (function(){ var seed = 29; function rnd(){ seed = (seed*16807) % 2147483647; return seed/2147483647; }
-  for(var i = 0; i < 34; i++){ var x = 50 + rnd()*1500, y = 70 + rnd()*1060;
+  for(var i = 0; i < 52; i++){ var x = 50 + rnd()*2300, y = 70 + rnd()*1460;
     if(plazaBlocked(x, y)) continue;
-    if(Math.abs(x - 800) < 110) continue;
+    if(Math.abs(x - 800) < 110 && y > 900) continue;
     TREES_P.push({x: Math.round(x), y: Math.round(y), r: 19 + rnd()*9, kind: null}); }
 })();
 var PROPS_P = [
@@ -913,11 +1001,15 @@ var PROPS_P = [
   {kind: 'bench', x: 596, y: 676, s: 1}, {kind: 'bench', x: 1004, y: 676, s: 1},
   {kind: 'lamp', x: 636, y: 428, s: 1}, {kind: 'lamp', x: 964, y: 428, s: 1},
   {kind: 'lamp', x: 636, y: 700, s: 1}, {kind: 'lamp', x: 964, y: 700, s: 1},
-  {kind: 'lamp', x: 668, y: 1010, s: 1}, {kind: 'lamp', x: 932, y: 1010, s: 1}
+  {kind: 'lamp', x: 668, y: 1010, s: 1}, {kind: 'lamp', x: 932, y: 1010, s: 1},
+  {kind: 'bench', x: 1700, y: 640, s: 1}, {kind: 'bench', x: 2060, y: 640, s: 1},
+  {kind: 'lamp', x: 1560, y: 660, s: 1}, {kind: 'lamp', x: 1880, y: 660, s: 1}, {kind: 'lamp', x: 2200, y: 660, s: 1},
+  {kind: 'lamp', x: 1740, y: 1010, s: 1}, {kind: 'lamp', x: 2020, y: 1010, s: 1},
+  {kind: 'bench', x: 1720, y: 1330, s: 1}, {kind: 'bench', x: 2040, y: 1330, s: 1}
 ];
 (function(){ var seed = 67; function rnd(){ seed = (seed*16807) % 2147483647; return seed/2147483647; }
   var kinds = ['flower', 'flower', 'mushroom', 'flower'];
-  for(var i = 0; i < 12; i++){ var x = 70 + rnd()*1460, y = 90 + rnd()*1020;
+  for(var i = 0; i < 18; i++){ var x = 70 + rnd()*2260, y = 90 + rnd()*1420;
     if(plazaBlocked(x, y)) continue;
     if(Math.abs(x - 800) < 100) continue;
     PROPS_P.push({kind: kinds[i % kinds.length], x: Math.round(x), y: Math.round(y), s: 0.85 + rnd()*0.4}); }
@@ -927,7 +1019,7 @@ var FF_CELLS_P = {};
    犬と猫は広場をのんびり歩き回るだけ。鳥はベンチや街灯にとまり、
    プレイヤーや仲間が近づくと飛び去り、しばらくすると別の場所に戻る */
 var BIRD_PERCHES = [
-  {x:596, y:452, h:30}, {x:1004, y:452, h:30}, {x:1150, y:820, h:0}, {x:668, y:1010, h:56}
+  {x:596, y:452, h:30}, {x:1004, y:452, h:30}, {x:1150, y:820, h:0}, {x:668, y:1010, h:56}, {x:2060, y:640, h:30}
 ];
 function makePlazaAnimals(){
   var list = [
@@ -943,7 +1035,7 @@ function makePlazaAnimals(){
 }
 function pickAnimalTarget(a){
   for(var tries=0; tries<10; tries++){
-    var x = 90 + Math.random()*1420, y = 110 + Math.random()*980;
+    var x = 90 + Math.random()*2220, y = 110 + Math.random()*1380;
     if(plazaBlocked(x, y)) continue;
     if(Math.hypot(x - FOUNTAIN.x, y - FOUNTAIN.y) < 200) continue;
     var bad = false;
@@ -955,11 +1047,16 @@ function pickAnimalTarget(a){
   a.tx = a.x; a.ty = a.y;
 }
 function animalResolve(a){
-  /* 酒場の建物（ドア回廊を含む）には入らない */
-  if(a.x > 258 && a.x < 602 && a.y > 142 && a.y < 372){
-    var dl = a.x - 258, dr = 602 - a.x, du = a.y - 142, db = 372 - a.y;
-    var mn = Math.min(dl, dr, du, db);
-    if(mn === dl) a.x = 258; else if(mn === dr) a.x = 602; else if(mn === du) a.y = 142; else a.y = 372;
+  /* 建物（ドア回廊を含む）には入らない */
+  var rects = [{x0:258, x1:602, y0:142, y1:372}];
+  for(var i=0;i<PLAZA_BUILDINGS.length;i++){ var d = PLAZA_BUILDINGS[i].door;
+    rects.push({x0:d.x - 172, x1:d.x + 172, y0:d.y - 242, y1:d.y - 12}); }
+  for(var j=0;j<rects.length;j++){ var rc = rects[j];
+    if(a.x > rc.x0 && a.x < rc.x1 && a.y > rc.y0 && a.y < rc.y1){
+      var dl = a.x - rc.x0, dr = rc.x1 - a.x, du = a.y - rc.y0, db = rc.y1 - a.y;
+      var mn = Math.min(dl, dr, du, db);
+      if(mn === dl) a.x = rc.x0; else if(mn === dr) a.x = rc.x1; else if(mn === du) a.y = rc.y0; else a.y = rc.y1;
+    }
   }
 }
 function stepBird(a, dt){
@@ -1256,8 +1353,12 @@ function collide(x, y, r, px, py){
   if(G && G.area === 'plaza'){
     var fd = Math.hypot(x - FOUNTAIN.x, y - FOUNTAIN.y), fmin = r + FOUNTAIN.r - 14;
     if(fd < fmin && fd > 0.01){ x = FOUNTAIN.x + (x - FOUNTAIN.x)/fd*fmin; y = FOUNTAIN.y + (y - FOUNTAIN.y)/fd*fmin; }
-    if(!(x > 402 && x < 458) && x > 266 && x < 594 && y > 150 && y < 364){
-      if(px <= 266) x = 266; else if(px >= 594) x = 594; else if(py >= 364) y = 364; else y = 150;
+    var blds = [{door:TAVERN_DOOR}].concat(PLAZA_BUILDINGS);
+    for(var bi=0; bi<blds.length; bi++){ var bd2 = blds[bi].door;
+      var bx0 = bd2.x - 164, bx1 = bd2.x + 164, by0 = bd2.y - 234, by1 = bd2.y - 20;
+      if(!(x > bd2.x - 28 && x < bd2.x + 28) && x > bx0 && x < bx1 && y > by0 && y < by1){
+        if(px <= bx0) x = bx0; else if(px >= bx1) x = bx1; else if(py >= by1) y = by1; else y = by0;
+      }
     }
   }
   var TRS = curTrees();
@@ -1649,6 +1750,7 @@ function hurtMember(m, dmg, srcName){
   if(G.circle && dist(m, G.circle) < G.circle.r){ dmg = Math.round(dmg*0.45); }
   if(m === G.ctrl && G.guard){ dmg = Math.max(1, Math.floor(dmg/10)); }
   if(m.kind === 'player' && m.def) dmg = Math.max(1, dmg - m.def);
+  if(m.armorRed) dmg = Math.max(1, dmg - m.armorRed);
   if(m !== G.player) G.allyHurtT = G.t;
   m.hp -= dmg; gainGauge(m, 0.8); sfx('hurt');
   addFloat(m.x, m.y-30, '-'+dmg, '#ff9a8a'); addPart(m.x, m.y, '#e0584f', 4);
@@ -2047,7 +2149,8 @@ function stepMobs(dt){
         var dx = tgt.x-m.x, dy = tgt.y-m.y, d = Math.max(1, Math.hypot(dx,dy));
         var nx = m.x + dx/d*m.speed*dt, ny = m.y + dy/d*m.speed*dt;
         var c = collide(nx, ny, m.r, m.x, m.y); m.x = c.x; m.y = c.y; m.face = dx>=0?1:-1; m.walk += dt*8;
-      } else if(m.cd <= 0){ m.cd = m.interval; hurtMember(tgt, m.atk, m.name); }
+      } else if(m.cd <= 0){ m.cd = m.interval; hurtMember(tgt, m.atk, m.name);
+        if(m.kind === 'treant' && !tgt.down && Math.random() < 0.35) applyPoison(tgt); }
     } else {
       m.wt -= dt;
       if(m.wt <= 0){ m.wt = 2+Math.random()*2; m.wx = m.x+(Math.random()*120-60); m.wy = m.y+(Math.random()*120-60); }
@@ -2112,6 +2215,7 @@ function stepField(dt){
   else if(G.area === 2 && !G.joined.gyutan && dist(G.ctrl, G.gyutan) < 64) joinMember('gyutan');
   else if(G.area === 2 && !G.joined.gyutan && G.area2PlayT >= 0 && (G.playT || 0) - G.area2PlayT > 60 && (G.playT || 0) - (G.gyutanHintPlayT || -999) > 60){ G.gyutanHintPlayT = G.playT; setMsg('ぎゅーたんはこの地のどこかで敵と戦っているらしい'); }
   if(G.travelCd > 0) G.travelCd -= dt;
+  if(G.shopCd > 0) G.shopCd -= dt;
   if(!G.over && G.travelCd <= 0){
     if(G.area === 1 && dist(G.ctrl, HUT_DOOR) < 40){ enterHut(); }
     else if(G.area === 1 && dist(G.ctrl, GATE) < 48){
@@ -2140,6 +2244,13 @@ function stepField(dt){
       goArea(1, 'plaza');
     } else if(G.area === 'plaza' && dist(G.ctrl, TAVERN_DOOR) < 44){
       enterTavern();
+    }
+    if(G.area === 'plaza' && (G.shopCd || 0) <= 0 && !shopState.open && !innState.open){
+      for(var sbi=0; sbi<PLAZA_BUILDINGS.length; sbi++){ var sb = PLAZA_BUILDINGS[sbi];
+        if(dist(G.ctrl, sb.door) < 44){ if(sb.type === 'inn') openInn(); else openShop(sb.type); break; } }
+    }
+    if(G.area === 'plaza' && dist(G.ctrl, ONLINE_GATE) < 76 && G.t - (G.gateHintT || -9) > 6){
+      G.gateHintT = G.t; addFloat(ONLINE_GATE.x, ONLINE_GATE.y + 40, 'オンライン挑戦は準備中', '#ffd94d');
     }
   }
   if(G.camLock) return;
@@ -2615,6 +2726,35 @@ function drawTavernExt(){
   ctx.strokeStyle = '#c9a86a'; ctx.lineWidth = 2; ctx.strokeRect(bx - 52, by - 148, 104, 30);
   ctx.fillStyle = '#ffe98a'; ctx.font = 'bold 17px sans-serif'; ctx.textAlign = 'center';
   ctx.fillText('酒場', bx, by - 126);
+  ctx.textAlign = 'left';
+}
+/* 商店の外観（酒場と同じ描き味で、看板と色だけ変える） */
+function drawShopExt(b){
+  var bx = vx(b.door.x, b.door.y), by = vy(b.door.x, b.door.y);
+  groundShadow(bx, by + 10, 168, 13);
+  ctx.fillStyle = b.wall; ctx.fillRect(bx - 150, by - 108, 300, 108);
+  ctx.fillStyle = 'rgba(255,255,255,0.13)'; ctx.fillRect(bx - 150, by - 108, 300, 10);
+  ctx.strokeStyle = 'rgba(30,20,12,0.40)'; ctx.lineWidth = 1;
+  for(var wy = 0; wy < 3; wy++){ ctx.beginPath(); ctx.moveTo(bx - 150, by - 78 + wy*26); ctx.lineTo(bx + 150, by - 78 + wy*26); ctx.stroke(); }
+  ctx.fillStyle = '#3a2c1e'; ctx.fillRect(bx - 158, by - 116, 316, 12);
+  ctx.fillStyle = b.roof;
+  ctx.beginPath(); ctx.moveTo(bx - 168, by - 116); ctx.lineTo(bx, by - 168); ctx.lineTo(bx + 168, by - 116); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.10)';
+  ctx.beginPath(); ctx.moveTo(bx - 168, by - 116); ctx.lineTo(bx, by - 168); ctx.lineTo(bx + 168, by - 116); ctx.lineTo(bx + 150, by - 116); ctx.lineTo(bx, by - 152); ctx.lineTo(bx - 150, by - 116); ctx.closePath(); ctx.fill();
+  [-104, 104].forEach(function(off){
+    ctx.fillStyle = '#ffd94d'; ctx.fillRect(bx + off - 17, by - 84, 34, 30);
+    ctx.fillStyle = 'rgba(255,160,60,0.35)'; ctx.fillRect(bx + off - 22, by - 89, 44, 40);
+    ctx.strokeStyle = '#2c2115'; ctx.lineWidth = 3; ctx.strokeRect(bx + off - 17, by - 84, 34, 30);
+    ctx.beginPath(); ctx.moveTo(bx + off, by - 84); ctx.lineTo(bx + off, by - 54); ctx.stroke();
+  });
+  ctx.fillStyle = '#241a10';
+  ctx.beginPath(); ctx.moveTo(bx - 24, by); ctx.lineTo(bx - 24, by - 62); ctx.quadraticCurveTo(bx, by - 80, bx + 24, by - 62); ctx.lineTo(bx + 24, by); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#8a6a48'; ctx.lineWidth = 3; ctx.stroke();
+  circle(bx + 14, by - 30, 3, '#ffd94d');
+  ctx.fillStyle = '#33261a'; ctx.fillRect(bx - 52, by - 148, 104, 30);
+  ctx.strokeStyle = '#c9a86a'; ctx.lineWidth = 2; ctx.strokeRect(bx - 52, by - 148, 104, 30);
+  ctx.fillStyle = b.sign; ctx.font = 'bold 17px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(b.name, bx, by - 126);
   ctx.textAlign = 'left';
 }
 function enterBoss(kind){
@@ -3254,14 +3394,18 @@ var WEAPONS = {
   ]
 };
 var EQUIP_SAVE = (function(){ try{ return JSON.parse(localStorage.getItem('braveEquipV1') || '{}') || {}; }catch(e){ return {}; } })();
-function weaponOf(m){ var list = WEAPONS[m.kind] || []; for(var i=0;i<list.length;i++) if(list[i].id === m.equip) return list[i]; return list[0] || null; }
+function allWeapons(kind){ return (WEAPONS[kind] || []).concat(kind === 'player' ? SHOP_WEAPONS : []); }
+function weaponOf(m){ var list = allWeapons(m.kind); for(var i=0;i<list.length;i++) if(list[i].id === m.equip) return list[i]; return (WEAPONS[m.kind] || [])[0] || list[0] || null; }
+function isShopWeapon(id){ for(var i=0;i<SHOP_WEAPONS.length;i++) if(SHOP_WEAPONS[i].id === id) return true; return false; }
 function applyWeapon(m){ var w = weaponOf(m); if(!w) return; m.atk = w.atk + ((m.kind === 'player' && CLASSES[m.cls]) ? CLASSES[m.cls].atkB : 0); m.range = w.range; m.interval = w.interval; m.ranged = !!w.ranged; if(m.cd > m.interval) m.cd = m.interval; }
 function memberByKind(kind){ if(!G) return null; if(kind === 'player') return G.player; if(kind === 'sero') return G.sero; if(kind === 'gyutan') return G.gyutan; if(kind === 'monster') return G.monster; return null; }
 function equipWeapon(kind, id){
-  var m = memberByKind(kind); if(!m || !WEAPONS[kind]) return;
+  var m = memberByKind(kind); if(!m || !allWeapons(kind).length) return;
+  if(kind === 'player' && isShopWeapon(id) && SHOP_SAVE.weapons.indexOf(id) < 0) return;
   if(kind === 'player' && m.cls && CLASSES[m.cls]){
     var wp0 = null;
-    for(var wi=0; wi<WEAPONS.player.length; wi++) if(WEAPONS.player[wi].id === id) wp0 = WEAPONS.player[wi];
+    var wall = allWeapons('player');
+    for(var wi=0; wi<wall.length; wi++) if(wall[wi].id === id) wp0 = wall[wi];
     if(wp0 && !!wp0.ranged !== CLASSES[m.cls].ranged){ setMsg('その職業では装備できない'); return; }
   }
   m.equip = id; applyWeapon(m);
@@ -3333,8 +3477,8 @@ function skillsInfo(m){
 }
 function statusSig(){
   if(!G) return '';
-  var s = statusState.char + '|' + (EQUIP_SAVE.player || '') + '|' + (EQUIP_SAVE.sero || '') + '|' + (EQUIP_SAVE.gyutan || '') + '|' + G.potions;
-  party().forEach(function(m){ s += '|' + m.kind + ':' + Math.ceil(m.hp) + ':' + Math.floor(m.gauge) + ':' + (m.down ? 1 : 0); });
+  var s = statusState.char + '|' + (EQUIP_SAVE.player || '') + '|' + (EQUIP_SAVE.sero || '') + '|' + (EQUIP_SAVE.gyutan || '') + '|' + G.potions + '|' + (SHOP_SAVE.armorEquip.player || '') + '|' + (SHOP_SAVE.armorEquip.sero || '') + '|' + (SHOP_SAVE.armorEquip.gyutan || '') + '|' + SHOP_SAVE.weapons.join(',');
+  party().forEach(function(m){ s += '|' + m.kind + ':' + Math.ceil(m.hp) + ':' + Math.floor(m.gauge) + ':' + (m.down ? 1 : 0) + ':' + Math.ceil(m.poisonT || 0); });
   s += '|' + Math.ceil(G.slashCd) + ':' + Math.ceil(G.reading) + ':' + Math.ceil(G.readingCd) + ':' + Math.ceil(G.healCd) + ':' + Math.ceil(G.circleCd) + ':' + (G.circle ? 1 : 0) + ':' + G.rewindCharge + ':' + Math.ceil(G.priestHealCd || 0) + ':' + Math.ceil(G.tauntT || 0) + ':' + Math.ceil(G.tauntCd || 0) + ':' + (G.player.preset || '') + ':' + (G.player.cls || '');
   return s;
 }
@@ -3359,6 +3503,7 @@ function renderStatus(){
   h += '<div class="bar' + (m.hp < m.maxhp * 0.3 ? ' low' : '') + '"><i style="width:' + Math.max(0, Math.round(m.hp / m.maxhp * 100)) + '%"></i></div>';
   h += '<div class="stRow"><span>HP</span><span>' + Math.max(0, Math.ceil(m.hp)) + '／' + m.maxhp + '</span></div>';
   h += '<div class="stRow"><span>必殺ゲージ</span><span>' + Math.floor(m.gauge) + '%</span></div>';
+  if(m.poisonT > 0) h += '<div class="stRow"><span>状態</span><span style="color:#d9a5ff">毒（あと' + Math.ceil(m.poisonT) + '秒）</span></div>';
   h += '<div class="stRow"><span>攻撃力</span><span>' + m.atk + '</span></div>';
   if(m.kind === 'player' && CLASSES[m.cls]){
     h += '<div class="stRow"><span>防御</span><span>' + (m.def || 0) + '</span></div>';
@@ -3374,7 +3519,8 @@ function renderStatus(){
   }
   if(WEAPONS[m.kind]){
     h += '<div class="stSec">装備（押すと即切り替え）</div>';
-    WEAPONS[m.kind].forEach(function(wp){
+    allWeapons(m.kind).forEach(function(wp){
+      if(m.kind === 'player' && isShopWeapon(wp.id) && SHOP_SAVE.weapons.indexOf(wp.id) < 0) return;
       var cur = w && wp.id === w.id;
       var dis = (m.kind === 'player' && CLASSES[m.cls] && !!wp.ranged !== CLASSES[m.cls].ranged);
       var atkDisp = (m.kind === 'player' && CLASSES[m.cls]) ? (wp.atk + CLASSES[m.cls].atkB) : wp.atk;
@@ -3383,6 +3529,22 @@ function renderStatus(){
         + (cur ? '<span class="wEq">装備中</span>' : '')
         + '<br>攻撃 ' + atkDisp + '／間隔 ' + wp.interval + '秒<br>' + (dis ? 'この職業では装備できない<br>' : '') + wp.desc + '</button>';
     });
+  }
+  if(m.kind === 'player' || m.kind === 'sero' || m.kind === 'gyutan'){
+    var aown = SHOP_SAVE.armorOwned[m.kind] || [];
+    if(aown.length){
+      var acur = armorOf(m);
+      h += '<div class="stSec">防具（押すと即切り替え）</div>';
+      ARMORS.forEach(function(ar){
+        if(aown.indexOf(ar.id) < 0) return;
+        var acur2 = acur && acur.id === ar.id;
+        h += '<button type="button" class="wpn' + (acur2 ? ' cur' : '') + '" data-kind="' + m.kind + '" data-armor="' + ar.id + '">'
+          + '<span class="wName">' + ar.name + '</span>' + (acur2 ? '<span class="wEq">装備中</span>' : '')
+          + '<br>受けるダメージを ' + ar.red + ' 減らす</button>';
+      });
+    } else {
+      h += '<div class="stRow"><span>防具</span><span>なし（広場の防具屋で買える）</span></div>';
+    }
   }
   h += '<div class="stSec">特技・魔法</div>';
   skillsInfo(m).forEach(function(sk){
@@ -3428,21 +3590,36 @@ function statusTick(){
 }
 document.getElementById('btnStatus').addEventListener('click', openStatus);
 /* ---------- やくそう：使う相手を選ぶ ---------- */
-var potionState = {open:false, sig:''};
-function potionSig(){ if(!G) return ''; return party().map(function(m){ return m.kind + ':' + Math.ceil(m.hp) + ':' + (m.down ? 1 : 0); }).join('|') + '|' + G.potions; }
+var potionState = {open:false, sig:'', mode:'heal'};
+function potionSig(){ if(!G) return ''; return potionState.mode + '|' + party().map(function(m){ return m.kind + ':' + Math.ceil(m.hp) + ':' + (m.down ? 1 : 0) + ':' + Math.ceil(m.poisonT || 0); }).join('|') + '|' + G.potions + '|' + (G.antidotes || 0); }
+function anyPoisoned(){ return party().some(function(m){ return m.poisonT > 0 && !m.down; }); }
 function renderPotionPicker(){
   if(!potionState.open || !G) return;
   var list = document.getElementById('potionList'); if(!list) return;
+  var cure = potionState.mode === 'cure';
+  var th = document.getElementById('potTabHeal'), tc = document.getElementById('potTabCure');
+  if(th){ th.className = cure ? '' : 'on'; th.textContent = 'やくそう ×' + G.potions; th.disabled = G.potions <= 0; }
+  if(tc){ tc.className = cure ? 'on' : ''; tc.textContent = '毒消し草 ×' + (G.antidotes || 0); tc.disabled = (G.antidotes || 0) <= 0 || !anyPoisoned(); }
+  var tt = document.getElementById('potionTitle'); if(tt) tt.textContent = cure ? '毒消し草' : 'やくそう';
+  var pa = document.getElementById('potionAsk'); if(pa) pa.textContent = cure ? '誰の毒を治しますか？' : '誰に使いますか？';
   list.innerHTML = party().map(function(m){
     var ico = statusIcon(m);
-    var dis = m.down || m.hp >= m.maxhp;
-    var note = m.down ? '倒れている' : (m.hp >= m.maxhp ? 'HP満タン' : 'HP ' + Math.max(0, Math.ceil(m.hp)) + '／' + m.maxhp);
+    var dis, note;
+    if(cure){
+      dis = m.down || !(m.poisonT > 0);
+      note = m.down ? '倒れている' : (m.poisonT > 0 ? '毒 あと' + Math.ceil(m.poisonT) + '秒' : '毒にかかっていない');
+    } else {
+      dis = m.down || m.hp >= m.maxhp;
+      note = m.down ? '倒れている' : (m.hp >= m.maxhp ? 'HP満タン' : 'HP ' + Math.max(0, Math.ceil(m.hp)) + '／' + m.maxhp);
+    }
     return '<button type="button" class="poBtn" data-potkind="' + m.kind + '"' + (dis ? ' disabled' : '') + '>' + (ico ? '<img class="stIco" src="' + ico + '" alt="">' : '') + m.name + '<span class="poHp">' + note + '</span></button>';
   }).join('');
   potionState.sig = potionSig();
 }
 function openPotionPicker(){
-  if(!G || !G.started || G.over || G.clear || G.potions <= 0) return;
+  if(!G || !G.started || G.over || G.clear) return;
+  if(G.potions <= 0 && !((G.antidotes || 0) > 0 && anyPoisoned())) return;
+  potionState.mode = (G.potions > 0) ? 'heal' : 'cure';
   potionState.open = true;
   var ov = document.getElementById('potionOv'); if(ov) ov.style.display = 'flex';
   renderPotionPicker();
@@ -3451,7 +3628,18 @@ function closePotionPicker(){
   potionState.open = false;
   var ov = document.getElementById('potionOv'); if(ov) ov.style.display = 'none';
 }
+function useAntidoteOn(kind){
+  var m = memberByKind(kind);
+  if(!m || !G || (G.antidotes || 0) <= 0 || m.down || !(m.poisonT > 0)) return;
+  G.antidotes--;
+  m.poisonT = 0; m.poisonTick = 0;
+  sfx('potion');
+  addFloat(m.x, m.y - 34, '毒が治った', '#a5e893');
+  setMsg(m.name + 'の毒が治った');
+  closePotionPicker();
+}
 function usePotionOn(kind){
+  if(potionState.mode === 'cure'){ useAntidoteOn(kind); return; }
   var m = memberByKind(kind);
   if(!m || !G || G.potions <= 0 || m.down || m.hp >= m.maxhp) return;
   G.potions--;
@@ -3472,6 +3660,8 @@ document.getElementById('potionList').addEventListener('click', function(e){
   while(t && !(t.dataset && t.dataset.potkind)) t = t.parentNode;
   if(t) usePotionOn(t.dataset.potkind);
 });
+document.getElementById('potTabHeal').addEventListener('click', function(){ if(G && G.potions > 0){ potionState.mode = 'heal'; renderPotionPicker(); } });
+document.getElementById('potTabCure').addEventListener('click', function(){ if(G && (G.antidotes || 0) > 0 && anyPoisoned()){ potionState.mode = 'cure'; renderPotionPicker(); } });
 document.getElementById('btnStatusClose').addEventListener('click', closeStatus);
 document.getElementById('btnStatusClose').addEventListener('pointerdown', function(e){ e.preventDefault(); closeStatus(); });
 document.getElementById('statusTabs').addEventListener('click', function(e){
@@ -3479,10 +3669,11 @@ document.getElementById('statusTabs').addEventListener('click', function(e){
 });
 document.getElementById('statusBody').addEventListener('click', function(e){
   var t = e.target;
-  while(t && !(t.dataset && (t.dataset.wid || t.dataset.ctl || t.dataset.stance != null))) t = t.parentNode;
+  while(t && !(t.dataset && (t.dataset.wid || t.dataset.armor || t.dataset.ctl || t.dataset.stance != null))) t = t.parentNode;
   if(!t) return;
   if(t.dataset.ctl) statusControl(t.dataset.ctl);
   else if(t.dataset.stance != null) statusStance(t.dataset.stance);
+  else if(t.dataset.armor) equipArmor(t.dataset.kind, t.dataset.armor);
   else equipWeapon(t.dataset.kind, t.dataset.wid);
 });
 document.getElementById('presetGrid').addEventListener('click', function(e){
@@ -3834,6 +4025,7 @@ function step(dt){
   if(G.over || G.clear) return;
   stepSlashSeq(dt);
   stepStarSeq(dt);
+  stepPoison(dt);
   stepFinSeq(dt);
   stepSkills(dt);
   stepRewind(dt);
@@ -4175,6 +4367,17 @@ function drawChibi(m){
   if(m.invuln > 0 && Math.floor(G.t*10) % 2 === 0){
     ctx.strokeStyle = 'rgba(255,233,138,0.9)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(x, y-2, 22, 0, Math.PI*2); ctx.stroke();
+  }
+  if(m.poisonT > 0 && !m.down){
+    for(var pbi=0; pbi<3; pbi++){
+      var pbp = ((G.t*0.7 + pbi*0.37) % 1);
+      ctx.globalAlpha = 0.85 - pbp*0.5;
+      circle(x + Math.sin(pbi*2.4 + G.t*2)*7, y - 52 - pbp*16, 3.2 - pbp*1.2, '#a55eea');
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#d9a5ff'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('毒', x, y - 66);
+    ctx.textAlign = 'left';
   }
   if(m === G.ctrl && G.guard && !m.down){
     ctx.fillStyle = 'rgba(120,190,255,0.20)';
@@ -4632,6 +4835,10 @@ function drawField(){
       ctx.strokeStyle = 'rgba(150,200,255,0.8)'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.ellipse(vx(PLAZA_BACK.x, PLAZA_BACK.y), vy(PLAZA_BACK.x, PLAZA_BACK.y), PLAZA_BACK.r+8, (PLAZA_BACK.r+8)*0.5, 0, 0, Math.PI*2); ctx.stroke();
     }
+    if(G.area === 'plaza'){ PLAZA_BUILDINGS.forEach(function(b){ if(dist(G.ctrl, b.door) < 130 && Math.floor(G.t*2)%2===0){
+      ctx.strokeStyle = 'rgba(255,217,77,0.8)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(vx(b.door.x, b.door.y), vy(b.door.x, b.door.y), b.door.r+8, (b.door.r+8)*0.5, 0, 0, Math.PI*2); ctx.stroke();
+    } }); }
     if(G.area === 'plaza' && dist(G.ctrl, TAVERN_DOOR) < 130 && Math.floor(G.t*2)%2===0){
       ctx.strokeStyle = 'rgba(255,217,77,0.85)'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.ellipse(vx(TAVERN_DOOR.x, TAVERN_DOOR.y), vy(TAVERN_DOOR.x, TAVERN_DOOR.y), TAVERN_DOOR.r+8, (TAVERN_DOOR.r+8)*0.5, 0, 0, Math.PI*2); ctx.stroke();
@@ -4741,6 +4948,8 @@ function drawField(){
   if(G.area === 'plaza'){
     draws.push({y:skey(PLAZA_BACK.x, PLAZA_BACK.y), f:function(){ drawGateAt(PLAZA_BACK, '北の森'); }});
     draws.push({y:skey(TAVERN_DOOR.x, TAVERN_DOOR.y), f:drawTavernExt});
+    PLAZA_BUILDINGS.forEach(function(b){ draws.push({y:skey(b.door.x, b.door.y), f:function(){ drawShopExt(b); }}); });
+    draws.push({y:skey(ONLINE_GATE.x, ONLINE_GATE.y), f:function(){ drawGateAt(ONLINE_GATE, '挑戦の門（準備中）'); }});
     draws.push({y:skey(FOUNTAIN.x, FOUNTAIN.y), f:drawFountain});
   }
   G.mobs.forEach(function(mo){ draws.push({y:skey(mo.x, mo.y), f:function(){ drawMob(mo); }}); });
@@ -4749,7 +4958,7 @@ function drawField(){
   if(G.area === 'plaza') mpPeerDrawList(draws);
   if(G.area === 1) draws.push({y:skey(MON_SPOT.x - 92, MON_SPOT.y - 6), f:function(){ drawHut(); }});
   if(G.area === 1 && G.monster && !G.monsterJoined) draws.push({y:skey(G.monster.x, G.monster.y), f:function(){ drawChibi(G.monster); }});
-  if(!G.joined.sero) draws.push({y:skey(G.sero.x, G.sero.y), f:function(){ drawChibi(G.sero); }});
+  if(G.area === 1 && !G.joined.sero) draws.push({y:skey(G.sero.x, G.sero.y), f:function(){ drawChibi(G.sero); }});
   if(G.area === 2 && !G.joined.gyutan) draws.push({y:skey(G.gyutan.x, G.gyutan.y), f:function(){ drawChibi(G.gyutan); }});
   buildTerrainDraws(draws);
   if(isoOn()){
@@ -5078,12 +5287,13 @@ function drawAreaBanner(){
 function chipStatus(m){
   if(m.down) return 'ダウン';
   if(m.isMonster) return m.form;
-  if(m.kind === 'sero') return (G.reading > 0 ? '星読み あと' + Math.ceil(G.reading) + '秒' : '星読み 待機中') + (G.healCd > 0 ? '／回復 あと' + Math.ceil(G.healCd) + '秒' : '／回復 準備OK');
+  var pz = (m.poisonT > 0) ? '毒 あと' + Math.ceil(m.poisonT) + '秒／' : '';
+  if(m.kind === 'sero') return pz + (G.reading > 0 ? '星読み あと' + Math.ceil(G.reading) + '秒' : '星読み 待機中') + (G.healCd > 0 ? '／回復 あと' + Math.ceil(G.healCd) + '秒' : '／回復 準備OK');
   if(m.kind === 'gyutan'){
-    if(G.circle) return '守護陣 展開中';
-    return G.circleCd > 0 ? '守護陣 あと' + Math.ceil(G.circleCd) + '秒' : '守護陣 準備OK';
+    if(G.circle) return pz + '守護陣 展開中';
+    return pz + (G.circleCd > 0 ? '守護陣 あと' + Math.ceil(G.circleCd) + '秒' : '守護陣 準備OK');
   }
-  return '討伐 ' + G.kills + '体／ラテ ' + G.late;
+  return pz + '討伐 ' + G.kills + '体／ラテ ' + G.late;
 }
 function drawScreenHud(){
   if(!G || !G.started) return;
@@ -5183,13 +5393,228 @@ function updateHud(){
   }
 }
 
+/* ---------- 毒（トレントの攻撃で付与） ---------- */
+function applyPoison(m){
+  if(!m || m.down || !G || G.over) return;
+  var fresh = !(m.poisonT > 0);
+  m.poisonT = 12;
+  if(fresh) addFloat(m.x, m.y - 38, '毒にかかった', '#d9a5ff');
+}
+function stepPoison(dt){
+  if(!G) return;
+  party().forEach(function(m){
+    if(!(m.poisonT > 0)) return;
+    if(m.down){ m.poisonT = 0; m.poisonTick = 0; return; }
+    m.poisonTick = (m.poisonTick || 0) + dt;
+    while(m.poisonTick >= 2 && m.poisonT > 0){
+      m.poisonTick -= 2;
+      m.hp -= 2;
+      addFloat(m.x, m.y - 30, '-2', '#c77dff');
+      if(m.hp <= 0){
+        m.hp = 0; m.poisonT = 0; m.poisonTick = 0;
+        if(m.isMonster){ fleeMonster(m); return; }
+        m.down = true; sfx('down');
+        setMsg(m.name + 'が毒で倒れた');
+        checkPartyDown();
+        return;
+      }
+    }
+    m.poisonT -= dt;
+    if(m.poisonT <= 0){ m.poisonT = 0; m.poisonTick = 0; }
+  });
+}
+
+/* ---------- 広場の商店と宿屋（引き継ぎ） ---------- */
+var POTION_MAX = 9, ANTIDOTE_MAX = 9;
+var SHOP_WEAPONS = [
+  {id:'kishi', name:'騎士の剣', ranged:false, range:50, atk:14, interval:0.55, price:800, desc:'近距離・騎士が愛用する名剣'},
+  {id:'saigan', name:'砕岩の大剣', ranged:false, range:58, atk:20, interval:0.95, price:800, desc:'近距離・岩をも砕く重い大剣'},
+  {id:'seirei', name:'精霊の弓', ranged:true, range:240, atk:10, interval:0.65, price:800, desc:'遠距離・精霊の加護を受けた弓'},
+  {id:'haou', name:'覇王の魔剣', ranged:false, range:52, atk:18, interval:0.5, price:2000, desc:'近距離・覇王の名を冠する魔剣'},
+  {id:'tensho', name:'天翔の弓', ranged:true, range:260, atk:13, interval:0.6, price:2000, desc:'遠距離・空を翔ける矢を放つ弓'}
+];
+var ARMORS = [
+  {id:'light', name:'軽装の鎧', red:2, price:600},
+  {id:'mid', name:'騎士の鎧', red:4, price:1200},
+  {id:'heavy', name:'重装の鎧', red:6, price:2500}
+];
+var SHOP_KEY = 'braveShopV1';
+var SHOP_SAVE = (function(){ try{ var v = JSON.parse(localStorage.getItem(SHOP_KEY) || 'null'); if(v && typeof v === 'object'){ v.weapons = Array.isArray(v.weapons) ? v.weapons : []; v.armorOwned = v.armorOwned || {}; v.armorEquip = v.armorEquip || {}; return v; } }catch(e){} return {weapons:[], armorOwned:{}, armorEquip:{}}; })();
+function saveShop(){ try{ localStorage.setItem(SHOP_KEY, JSON.stringify(SHOP_SAVE)); }catch(e){} }
+function armorOf(m){ var id = SHOP_SAVE.armorEquip[m.kind]; if(!id) return null; for(var i=0;i<ARMORS.length;i++) if(ARMORS[i].id === id) return ARMORS[i]; return null; }
+function applyArmor(m){ var a = armorOf(m); m.armorRed = a ? a.red : 0; }
+function equipArmor(kind, id){
+  var m = memberByKind(kind); if(!m) return;
+  if((SHOP_SAVE.armorOwned[kind] || []).indexOf(id) < 0) return;
+  SHOP_SAVE.armorEquip[kind] = id; saveShop(); applyArmor(m);
+  sfx('coin');
+  var a = armorOf(m);
+  setMsg(m.name + 'は ' + (a ? a.name : '') + ' を装備した');
+  renderStatus();
+}
+var shopState = {open:false, type:null, sig:''};
+function shopSig(){ return shopState.type + '|' + getLate() + '|' + (G ? G.potions : 0) + '|' + (G ? (G.antidotes || 0) : 0) + '|' + SHOP_SAVE.weapons.join(',') + '|' + JSON.stringify(SHOP_SAVE.armorOwned) + '|' + JSON.stringify(SHOP_SAVE.armorEquip); }
+function openShop(type){
+  if(!G || !G.started || G.over || G.clear) return;
+  shopState.open = true; shopState.type = type; G.shopCd = 1.2;
+  var b = null; PLAZA_BUILDINGS.forEach(function(x){ if(x.type === type) b = x; });
+  var tt = document.getElementById('shopTitle'); if(tt && b) tt.textContent = b.name;
+  var ov = document.getElementById('shopOv'); if(ov) ov.style.display = 'flex';
+  renderShop();
+}
+function closeShop(){ shopState.open = false; if(G) G.shopCd = 1.2; var ov = document.getElementById('shopOv'); if(ov) ov.style.display = 'none'; }
+function shopItemRow(id, name, price, desc, sub, dis){
+  return '<div class="shRow"><div class="shMain"><span class="shName">' + name + '</span><br>' + desc + '<br>' + sub + '</div>'
+    + '<button type="button" class="shBuy" data-buyi="' + id + '"' + (dis ? ' disabled' : '') + '>' + price + 'ラテ</button></div>'
+    + (dis ? '<div class="shDis">' + dis + '</div>' : '');
+}
+function renderShop(){
+  if(!shopState.open || !G) return;
+  var body = document.getElementById('shopBody'); if(!body) return;
+  var late = getLate();
+  var lt = document.getElementById('shopLate'); if(lt) lt.textContent = '所持ラテ ' + late;
+  var h = '';
+  if(shopState.type === 'items'){
+    h += shopItemRow('potion', 'やくそう', 30, '使うとHPを55回復する', '所持 ' + G.potions + '／' + POTION_MAX, G.potions >= POTION_MAX ? '所持上限です' : (late < 30 ? 'ラテが足りません' : ''));
+    h += shopItemRow('antidote', '毒消し草', 20, '仲間の毒を治す', '所持 ' + (G.antidotes || 0) + '／' + ANTIDOTE_MAX, (G.antidotes || 0) >= ANTIDOTE_MAX ? '所持上限です' : (late < 20 ? 'ラテが足りません' : ''));
+  } else if(shopState.type === 'weapons'){
+    SHOP_WEAPONS.forEach(function(w){
+      var owned = SHOP_SAVE.weapons.indexOf(w.id) >= 0;
+      var cur = G.player.equip === w.id;
+      h += '<div class="shRow"><div class="shMain"><span class="shName">' + w.name + '</span><span class="wTag' + (w.ranged ? '' : ' melee') + '">' + (w.ranged ? '遠距離' : '近距離') + '</span><br>攻撃 ' + w.atk + '／間隔 ' + w.interval + '秒<br>' + w.desc + '</div>'
+        + (owned ? '<span class="shOwned">' + (cur ? '装備中' : '購入済み') + '</span>' : '<button type="button" class="shBuy" data-buyw="' + w.id + '"' + (late < w.price ? ' disabled' : '') + '>' + w.price + 'ラテ</button>')
+        + '</div>';
+    });
+    h += '<p class="shNote">買った武器は、ステータス画面の装備から切り替えられます</p>';
+  } else if(shopState.type === 'armor'){
+    ['player','sero','gyutan'].forEach(function(kind){
+      var m = memberByKind(kind); if(!m) return;
+      var own = SHOP_SAVE.armorOwned[kind] || [];
+      var curA = armorOf(m);
+      h += '<div class="shSec">' + m.name + 'の防具' + (curA ? '（今は ' + curA.name + '）' : '（今は防具なし）') + '</div>';
+      ARMORS.forEach(function(a){
+        var owned = own.indexOf(a.id) >= 0;
+        h += '<div class="shRow"><div class="shMain"><span class="shName">' + a.name + '</span><br>受けるダメージを ' + a.red + ' 減らす</div>'
+          + (owned ? '<span class="shOwned">' + (curA && curA.id === a.id ? '装備中' : '購入済み') + '</span>' : '<button type="button" class="shBuy" data-buya="' + kind + ':' + a.id + '"' + (late < a.price ? ' disabled' : '') + '>' + a.price + 'ラテ</button>')
+          + '</div>';
+      });
+    });
+    h += '<p class="shNote">買った防具はその場で装備します　付け替えはステータス画面からできます</p>';
+  }
+  body.innerHTML = h;
+  shopState.sig = shopSig();
+}
+function shopTick(){ if(shopState.open && shopSig() !== shopState.sig) renderShop(); }
+function buyItem(id){
+  if(!shopState.open || shopState.type !== 'items' || !G) return;
+  if(id === 'potion'){
+    if(G.potions >= POTION_MAX){ setMsg('やくそうは ' + POTION_MAX + '個までしか持てません'); return; }
+    if(!spendLate(30)){ setMsg('ラテが足りません'); renderShop(); return; }
+    G.potions++;
+    var pb = document.getElementById('btnPotion'); if(pb) pb.textContent = 'やくそう ×' + G.potions;
+    sfx('coin'); setMsg('やくそうを買った（残り' + G.potions + '個）');
+  } else if(id === 'antidote'){
+    if((G.antidotes || 0) >= ANTIDOTE_MAX){ setMsg('毒消し草は ' + ANTIDOTE_MAX + '個までしか持てません'); return; }
+    if(!spendLate(20)){ setMsg('ラテが足りません'); renderShop(); return; }
+    G.antidotes = (G.antidotes || 0) + 1;
+    sfx('coin'); setMsg('毒消し草を買った（残り' + G.antidotes + '個）');
+  }
+  renderShop();
+}
+function buyWeapon(id){
+  if(!shopState.open || shopState.type !== 'weapons') return;
+  var w = null; SHOP_WEAPONS.forEach(function(x){ if(x.id === id) w = x; });
+  if(!w || SHOP_SAVE.weapons.indexOf(id) >= 0) return;
+  if(!spendLate(w.price)){ setMsg('ラテが足りません'); renderShop(); return; }
+  SHOP_SAVE.weapons.push(id); saveShop();
+  sfx('coin'); setMsg(w.name + 'を買った　ステータス画面で装備できます');
+  renderShop();
+}
+function buyArmor(kind, id){
+  if(!shopState.open || shopState.type !== 'armor') return;
+  var a = null; ARMORS.forEach(function(x){ if(x.id === id) a = x; });
+  var m = memberByKind(kind); if(!a || !m) return;
+  SHOP_SAVE.armorOwned[kind] = SHOP_SAVE.armorOwned[kind] || [];
+  if(SHOP_SAVE.armorOwned[kind].indexOf(id) >= 0) return;
+  if(!spendLate(a.price)){ setMsg('ラテが足りません'); renderShop(); return; }
+  SHOP_SAVE.armorOwned[kind].push(id); saveShop();
+  equipArmor(kind, id);
+  setMsg(m.name + 'は ' + a.name + ' を買って装備した');
+  renderShop();
+}
+document.getElementById('btnShopClose').addEventListener('click', closeShop);
+document.getElementById('btnShopClose').addEventListener('pointerdown', function(e){ e.preventDefault(); closeShop(); });
+document.getElementById('shopBody').addEventListener('click', function(e){
+  var t = e.target;
+  while(t && !(t.dataset && (t.dataset.buyi || t.dataset.buyw || t.dataset.buya))) t = t.parentNode;
+  if(!t) return;
+  if(t.dataset.buyi) buyItem(t.dataset.buyi);
+  else if(t.dataset.buyw) buyWeapon(t.dataset.buyw);
+  else if(t.dataset.buya){ var pr = t.dataset.buya.split(':'); buyArmor(pr[0], pr[1]); }
+});
+/* 宿屋：ブラウザ間の引き継ぎコード */
+var innState = {open:false};
+var TRANSFER_KEYS = ['maouSharedSaveV1','bravePresetV1','braveEquipV1','braveShopV1','braveCustomChibiV1','braveSoundV1','braveMpNameV1','braveOpSeenV1','maouTchiV1'];
+function transferChecksum(str){ var h = 0; for(var i=0;i<str.length;i++){ h = ((h*31) + str.charCodeAt(i)) >>> 0; } return ('0000000' + h.toString(16)).slice(-8); }
+function makeTransferCode(){
+  var data = {};
+  TRANSFER_KEYS.forEach(function(k){ try{ var v = localStorage.getItem(k); if(v !== null && v !== undefined) data[k] = v; }catch(e){} });
+  var payload = JSON.stringify({v:1, data:data});
+  var b64 = '';
+  try{ b64 = btoa(unescape(encodeURIComponent(payload))); }catch(e){ return ''; }
+  return 'BRV1.' + b64 + '.' + transferChecksum(b64);
+}
+function applyTransferCode(str){
+  if(!str) return false;
+  str = String(str).replace(/\s+/g, '');
+  if(str.indexOf('BRV1.') !== 0) return false;
+  var rest = str.slice(5);
+  var dot = rest.lastIndexOf('.');
+  if(dot < 0) return false;
+  var b64 = rest.slice(0, dot), sum = rest.slice(dot + 1);
+  if(transferChecksum(b64) !== sum) return false;
+  var payload = null;
+  try{ payload = JSON.parse(decodeURIComponent(escape(atob(b64)))); }catch(e){ return false; }
+  if(!payload || !payload.data || typeof payload.data !== 'object') return false;
+  TRANSFER_KEYS.forEach(function(k){
+    try{
+      if(typeof payload.data[k] === 'string') localStorage.setItem(k, payload.data[k]);
+      else localStorage.removeItem(k);
+    }catch(e){}
+  });
+  return true;
+}
+function openInn(){
+  if(!G || !G.started || G.over || G.clear) return;
+  innState.open = true; G.shopCd = 1.2;
+  var ov = document.getElementById('innOv'); if(ov) ov.style.display = 'flex';
+  var msg = document.getElementById('innMsg'); if(msg) msg.textContent = '';
+}
+function closeInn(){ innState.open = false; if(G) G.shopCd = 1.2; var ov = document.getElementById('innOv'); if(ov) ov.style.display = 'none'; }
+document.getElementById('btnInnClose').addEventListener('click', closeInn);
+document.getElementById('btnInnClose').addEventListener('pointerdown', function(e){ e.preventDefault(); closeInn(); });
+document.getElementById('btnInnMake').addEventListener('click', function(){
+  var code = makeTransferCode();
+  var out = document.getElementById('innOut');
+  if(out){ out.value = code; try{ out.focus(); out.select(); }catch(e){} }
+  var msg = document.getElementById('innMsg');
+  if(msg) msg.textContent = code ? 'コードを出しました　全部コピーして、大事にしまっておいてください' : 'コードを作れませんでした';
+});
+document.getElementById('btnInnLoad').addEventListener('click', function(){
+  var inp = document.getElementById('innIn');
+  var msg = document.getElementById('innMsg');
+  var okc = !!(inp && applyTransferCode(inp.value));
+  if(msg) msg.textContent = okc ? '読み込みました　画面を読み直します' : 'コードが違うようです　もう一度確かめてください';
+  if(okc){ try{ location.reload(); }catch(e){} }
+});
+
 /* ---------- ループ ---------- */
 var lastTs = 0;
 function loop(ts){
   requestAnimationFrame(loop);
   if(!lastTs) lastTs = ts;
   var dt = Math.min(0.05, (ts - lastTs)/1000); lastTs = ts;
-  if(dt > 0){ if(G.started) step(dt); draw(); updateHud(); statusTick(); potionTick(); audioTick(dt); }
+  if(dt > 0){ if(G.started) step(dt); draw(); updateHud(); statusTick(); potionTick(); shopTick(); audioTick(dt); }
 }
 freshGame();
 requestAnimationFrame(loop);
@@ -5581,7 +6006,7 @@ function mpPeerDrawList(draws){
 /* テスト用ハンドル */
 var TEX_STATS = {rock:0, earth:0, steps:0};
 window.__BR = { get G(){ return G; }, IMG:IMG, freshGame:freshGame, step:step, enterBoss:enterBoss,
-  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, PLAZA_GATE:PLAZA_GATE, PLAZA_BACK:PLAZA_BACK, TAVERN_DOOR:TAVERN_DOOR, FOUNTAIN:FOUNTAIN, TAVERN_NPC:TAVERN_NPC, TAVERN_W:TAVERN_W, TAVERN_H:TAVERN_H, enterTavern:enterTavern, exitTavern:exitTavern, startTavernDialog:startTavernDialog, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, customSave:customSave, customDef:customDef, selectCustomChibi:selectCustomChibi, registerCustomChibi:registerCustomChibi, chooseCustomClass:chooseCustomClass, verifyPetgenImage:verifyPetgenImage, verifyPetgenFull:verifyPetgenFull, customSheetFromFile:customSheetFromFile, customFlipX:customFlipX, presetFlipX:presetFlipX, onCustomFile:onCustomFile, customReg:customReg, CUSTOM_KEY:CUSTOM_KEY, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack, FINISHERS:FINISHERS, stepFinSeq:stepFinSeq, bossBodyRed:bossBodyRed, bossAtkMul:bossAtkMul, bossStateLabels:bossStateLabels, readingOrder:readingOrder, drawBossOverlay:drawBossOverlay, LEAVE_REASONS:LEAVE_REASONS, leavePartyForPlaza:leavePartyForPlaza, rejoinPartyFromPlaza:rejoinPartyFromPlaza, REJOIN_LINES:REJOIN_LINES, areaHudName:areaHudName, AREA_HUD_NAMES:AREA_HUD_NAMES, stepPlazaAnimals:stepPlazaAnimals, makePlazaAnimals:makePlazaAnimals, BIRD_PERCHES:BIRD_PERCHES, MP:MP, mpTick:mpTick, mpCurArea:mpCurArea, mpConnect:mpConnect, mpJoin:mpJoin, mpLeave:mpLeave, mpSendChat:mpSendChat, mpOpenPrompt:mpOpenPrompt, mpClosePrompt:mpClosePrompt, mpCancelPrompt:mpCancelPrompt, mpHandleMsg:mpHandleMsg, mpAddPeer:mpAddPeer, mpPeerList:mpPeerList, drawPeer:drawPeer, mpMyAvatar:mpMyAvatar };
+  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, PLAZA_GATE:PLAZA_GATE, PLAZA_BACK:PLAZA_BACK, TAVERN_DOOR:TAVERN_DOOR, FOUNTAIN:FOUNTAIN, TAVERN_NPC:TAVERN_NPC, TAVERN_W:TAVERN_W, TAVERN_H:TAVERN_H, enterTavern:enterTavern, exitTavern:exitTavern, startTavernDialog:startTavernDialog, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, customSave:customSave, customDef:customDef, selectCustomChibi:selectCustomChibi, registerCustomChibi:registerCustomChibi, chooseCustomClass:chooseCustomClass, verifyPetgenImage:verifyPetgenImage, verifyPetgenFull:verifyPetgenFull, customSheetFromFile:customSheetFromFile, customFlipX:customFlipX, presetFlipX:presetFlipX, onCustomFile:onCustomFile, customReg:customReg, CUSTOM_KEY:CUSTOM_KEY, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack, FINISHERS:FINISHERS, stepFinSeq:stepFinSeq, bossBodyRed:bossBodyRed, bossAtkMul:bossAtkMul, bossStateLabels:bossStateLabels, readingOrder:readingOrder, drawBossOverlay:drawBossOverlay, LEAVE_REASONS:LEAVE_REASONS, leavePartyForPlaza:leavePartyForPlaza, rejoinPartyFromPlaza:rejoinPartyFromPlaza, REJOIN_LINES:REJOIN_LINES, spendLate:spendLate, getLate:getLate, AREA_W:AREA_W, AREA_H:AREA_H, PLAZA_BUILDINGS:PLAZA_BUILDINGS, ONLINE_GATE:ONLINE_GATE, shopDoor:shopDoor, shopState:shopState, openShop:openShop, closeShop:closeShop, renderShop:renderShop, buyItem:buyItem, buyWeapon:buyWeapon, buyArmor:buyArmor, SHOP_WEAPONS:SHOP_WEAPONS, ARMORS:ARMORS, SHOP_SAVE:SHOP_SAVE, armorOf:armorOf, applyArmor:applyArmor, equipArmor:equipArmor, allWeapons:allWeapons, isShopWeapon:isShopWeapon, POTION_MAX:POTION_MAX, ANTIDOTE_MAX:ANTIDOTE_MAX, applyPoison:applyPoison, stepPoison:stepPoison, useAntidoteOn:useAntidoteOn, anyPoisoned:anyPoisoned, innState:innState, openInn:openInn, closeInn:closeInn, makeTransferCode:makeTransferCode, applyTransferCode:applyTransferCode, TRANSFER_KEYS:TRANSFER_KEYS, areaHudName:areaHudName, AREA_HUD_NAMES:AREA_HUD_NAMES, stepPlazaAnimals:stepPlazaAnimals, makePlazaAnimals:makePlazaAnimals, BIRD_PERCHES:BIRD_PERCHES, MP:MP, mpTick:mpTick, mpCurArea:mpCurArea, mpConnect:mpConnect, mpJoin:mpJoin, mpLeave:mpLeave, mpSendChat:mpSendChat, mpOpenPrompt:mpOpenPrompt, mpClosePrompt:mpClosePrompt, mpCancelPrompt:mpCancelPrompt, mpHandleMsg:mpHandleMsg, mpAddPeer:mpAddPeer, mpPeerList:mpPeerList, drawPeer:drawPeer, mpMyAvatar:mpMyAvatar };
 </script>
 </body>
 </html>
