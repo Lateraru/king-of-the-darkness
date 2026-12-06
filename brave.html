@@ -829,9 +829,12 @@ var PROPS_P = [
 var FF_CELLS_P = {};
 /* ---------- 魔王城の内装（広間＋玉座の部屋：小屋と同じ部屋マップ方式） ---------- */
 var CASTLE_W = 600, CASTLE_H = 420, C_OX = 230, C_OY = 185;
+/* h は元絵の「キャラが占める高さ」の違いを吸収するための個別の描画高：
+   らてらるの元絵はキャラ部分がフレーム高の約172/200、らて子は約197/200しかないため、
+   同じ描画高にするとらて子だけ大きく見える。両者ともキャラ実寸が約112pxになるよう揃えた */
 var CASTLE_NPCS = [
-  {id: 'rateraru', name: '魔王らてらる', x: 252, y: 104, img: 'npc_rateraru'},
-  {id: 'lateko', name: '魔王らて子', x: 348, y: 104, img: 'npc_lateko'}
+  {id: 'rateraru', name: '魔王らてらる', x: 196, y: 108, img: 'npc_rateraru', h: 130},
+  {id: 'lateko', name: '魔王らて子', x: 404, y: 108, img: 'npc_lateko', h: 114}
 ];
 /* ---------- 地形（高さマップ）：台地・段差・石段 ---------- */
 var TCELL = 40, TCOLS = 80, TROWS = 61, TCOLS2 = 104, TROWS2 = 81;
@@ -2049,7 +2052,7 @@ function drawCastleNpc(n){
   groundShadow(pt[0], pt[1] + 8, 30, 7);
   var im = IMG[n.img];
   if(imgOk(im)){
-    var SH = 132, SW = SH * (im.naturalWidth || im.width) / (im.naturalHeight || im.height);
+    var SH = n.h || 132, SW = SH * (im.naturalWidth || im.width) / (im.naturalHeight || im.height);
     ctx.drawImage(im, pt[0] - SW/2, pt[1] + 10 - SH, SW, SH);
   } else {
     ctx.fillStyle = n.id === 'rateraru' ? '#3a2a55' : '#2a3a2a'; ctx.fillRect(pt[0] - 14, pt[1] - 56, 28, 56);
@@ -2095,8 +2098,8 @@ function drawCastleRoom(){
     ctx.beginPath(); ctx.moveTo(c0[0], c0[1]); ctx.lineTo(c1[0], c1[1]); ctx.lineTo(c2[0], c2[1]); ctx.lineTo(c3[0], c3[1]); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = '#d4af37'; ctx.lineWidth = 2; ctx.stroke();
     drawThrone();
-    drawCandelabra(castlePt(206, 84));
-    drawCandelabra(castlePt(394, 84));
+    drawCandelabra(castlePt(222, 296));
+    drawCandelabra(castlePt(378, 296));
   }
   drawCastlePillar(castlePt(90, 120)); drawCastlePillar(castlePt(510, 120));
   drawCastlePillar(castlePt(90, 300)); drawCastlePillar(castlePt(510, 300));
