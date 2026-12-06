@@ -158,10 +158,21 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
 #innOv textarea{width:100%;box-sizing:border-box;margin:6px 0;padding:9px;font-size:12px;border-radius:6px;border:1px solid rgba(255,217,77,.4);background:rgba(10,6,20,.85);color:#fff;font-family:inherit}
 #innOv>button{flex:0 0 auto}
 #innMsg{font-size:12px;margin-top:8px;line-height:1.6;color:#ffe9a8;min-height:1em}
-#mpBar{margin-top:8px;background:rgba(20,14,34,.88);border:1px solid rgba(255,217,77,.25);border-radius:8px;padding:8px}
+#mpBar{margin-top:8px;background:rgba(20,14,34,.92);border:1px solid rgba(255,217,77,.25);border-radius:8px;padding:8px;position:sticky;bottom:6px;z-index:15;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+#mpLogOv{position:absolute;left:6px;right:6px;bottom:6px;z-index:6;display:none;pointer-events:none}
+#mpLogOvText{background:rgba(16,10,28,.72);border:1px solid rgba(255,217,77,.18);border-radius:8px;padding:6px 34px 6px 8px;font-size:11.5px;line-height:1.5;color:#eee6ff;white-space:pre-line;text-shadow:0 1px 2px #000}
+#mpLogOvText:empty{display:none}
+#btnMpLog{position:absolute;right:4px;bottom:4px;pointer-events:auto;padding:3px 9px;font-size:10.5px;border-radius:6px}
 #mpLog{font-size:11.5px;line-height:1.55;color:#d9ccf5;white-space:pre-line;margin-bottom:6px}
 #mpLog:empty{display:none}
 #mpBar .mpRow2{display:flex;gap:6px;align-items:center}
+#mpPresets{display:none;flex-wrap:wrap;gap:4px;margin-bottom:6px}
+#mpPresets button{padding:5px 10px;font-size:11.5px;border-radius:12px}
+#mpCustomPanel{display:none;margin-bottom:6px;background:rgba(10,6,20,.55);border:1px solid rgba(255,217,77,.15);border-radius:6px;padding:6px}
+#mpCustomPanel .mpCRow{display:flex;gap:4px;align-items:center;margin-bottom:4px}
+#mpCustomPanel input{flex:1;min-width:0;padding:6px;font-size:13px;border-radius:6px;border:1px solid rgba(255,217,77,.3);background:rgba(10,6,20,.85);color:#fff}
+#mpCustomPanel button{padding:5px 8px;font-size:11px;flex:0 0 auto}
+#mpCustomPanel .mpCNote{font-size:10.5px;color:#cbb8ec;margin-top:2px}
 #mpStatus{font-size:11.5px;color:#cbb8ec;flex:0 1 auto}
 #mpChatInput{flex:1;min-width:0;padding:8px;font-size:14px;border-radius:6px;border:1px solid rgba(255,217,77,.35);background:rgba(10,6,20,.85);color:#fff}
 </style>
@@ -242,6 +253,7 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
   <p class="mpAsk">噴水広場と酒場では、オンラインで他のプレイヤーと顔合わせできます<br>名前を入れて参加してください<br>特別な名前（魔王や星狼、ぎゅーたん など）を使う時は、合言葉も必要です</p>
   <label>名前<input id="mpName" type="text" maxlength="12" autocomplete="off"></label>
   <label>合言葉（特別な名前の時だけ）<input id="mpPass" type="password" autocomplete="off"></label>
+  <label style="display:flex;gap:6px;align-items:center;margin-top:12px"><input id="mpShareFin" type="checkbox" style="width:auto;margin:0">ユニークスキル（必殺技）の演出を、他のプレイヤーにも見せる</label>
   <div class="mpRow">
     <button type="button" id="btnMpJoin2">参加する</button>
     <button type="button" id="btnMpCancel">やめておく</button>
@@ -270,9 +282,12 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
   <button type="button" id="btnInnLoad">コードを読み込む</button>
   <div id="innMsg"></div>
 </div>
+<div id="mpLogOv"><div id="mpLogOvText"></div><button type="button" id="btnMpLog">ログ</button></div>
 </div>
 <div id="mpBar" style="display:none">
   <div id="mpLog"></div>
+  <div id="mpPresets"></div>
+  <div id="mpCustomPanel"></div>
   <div class="mpRow2">
     <span id="mpStatus">オンライン：未参加</span>
     <button type="button" id="btnMpJoin">オンライン参加</button>
@@ -386,7 +401,45 @@ function makePlazaMap(){
     return cv;
   } catch(e){ return null; }
 }
+/* 共闘エリアの地面：焦げた戦場をプログラム生成したキャンバス */
+function makeRaidMap(){
+  try {
+    var cv = document.createElement('canvas'); cv.width = MAP_PX_W; cv.height = MAP_PX_H;
+    var c2 = cv.getContext('2d'); if(!c2) return null;
+    var RW = AREA_W.raid, RH = AREA_H.raid;
+    function px(x){ return x/RW*MAP_PX_W; }
+    function py(y){ return y/RH*MAP_PX_H; }
+    c2.fillStyle = '#46362f'; c2.fillRect(0, 0, MAP_PX_W, MAP_PX_H);
+    var sx = MAP_PX_W/40, sy = MAP_PX_H/30;
+    for(var gy = 0; gy < 30; gy++) for(var gx = 0; gx < 40; gx++){
+      var h = tileHash(gx*5+7, gy*3+13) % 5;
+      c2.fillStyle = ['#4b3a32', '#43342c', '#514036', '#3f312a', '#483931'][h < 0 ? -h : h];
+      c2.fillRect(Math.floor(gx*sx), Math.floor(gy*sy), Math.ceil(sx), Math.ceil(sy));
+    }
+    c2.fillStyle = '#5d4a3c';
+    c2.fillRect(0, py(600) - py(95), MAP_PX_W, py(190));
+    c2.fillStyle = '#63503f';
+    c2.beginPath(); c2.ellipse(px(2950), py(600), px(300), py(215), 0, 0, Math.PI*2); c2.fill();
+    c2.strokeStyle = 'rgba(200,90,60,0.4)'; c2.lineWidth = 3; c2.stroke();
+    var seed = 77; function rnd(){ seed = (seed*16807) % 2147483647; return seed/2147483647; }
+    for(var i = 0; i < 5200; i++){
+      c2.fillStyle = rnd() < 0.5 ? 'rgba(255,220,180,0.05)' : 'rgba(0,0,0,0.18)';
+      c2.fillRect(rnd()*MAP_PX_W, rnd()*MAP_PX_H, 1 + rnd()*3, 1 + rnd()*2);
+    }
+    for(var s2 = 0; s2 < 26; s2++){
+      c2.fillStyle = 'rgba(20,10,8,0.25)';
+      c2.beginPath(); c2.ellipse(rnd()*MAP_PX_W, rnd()*MAP_PX_H, 6 + rnd()*22, 4 + rnd()*10, 0, 0, Math.PI*2); c2.fill();
+    }
+    c2.strokeStyle = 'rgba(30,16,12,0.5)'; c2.lineWidth = 10; c2.strokeRect(5, 5, MAP_PX_W - 10, MAP_PX_H - 10);
+    cv.__cv = true;
+    return cv;
+  } catch(e){ return null; }
+}
 function groundImg(){
+  if(G && G.area === 'raid'){
+    if(!IMG.raidmap && !IMG.__raidTried){ IMG.__raidTried = 1; IMG.raidmap = makeRaidMap(); }
+    if(IMG.raidmap) return IMG.raidmap;
+  }
   if(G && G.area === 3){
     if(!IMG.darkmap && !IMG.__darkTried){ IMG.__darkTried = 1; IMG.darkmap = makeDarkMap(); }
     if(IMG.darkmap) return IMG.darkmap;
@@ -600,7 +653,7 @@ function spendLate(n){
 
 /* ---------- ゲーム状態 ---------- */
 var WORLD_W = 2080, WORLD_H = 1640, TILE = 40;
-var AREA_W = {1: 3200, 2: 4160, 3: 2880, plaza: 2400}, AREA_H = {1: 2440, 2: 3240, 3: 2160, plaza: 1600};
+var AREA_W = {1: 3200, 2: 4160, 3: 2880, plaza: 2400, raid: 3200}, AREA_H = {1: 2440, 2: 3240, 3: 2160, plaza: 1600, raid: 1200};
 function areaW(){ return AREA_W[G.area] || AREA_W[1]; }
 function areaH(){ return AREA_H[G.area] || AREA_H[1]; }
 var MAP_PX_W = 1680, MAP_PX_H = 1320;
@@ -654,7 +707,7 @@ var ONLINE_GATE = {x: 2200, y: 66, r: 52};
 var GYUTAN2_SPOT = {x: 1150, y: 620};
 var AREA_NAMES = {1:'北の森', 2:'門の向こうの荒野', 3:'魔王城周辺', plaza:'噴水広場'};
 /* 画面左下に常時出すエリア名（内装モードは部屋名、ボス戦中はそのフィールド側の名前） */
-var AREA_HUD_NAMES = {1:'はじまりの野原', 2:'奥地の野原', 3:'魔王城周辺', plaza:'噴水広場'};
+var AREA_HUD_NAMES = {1:'はじまりの野原', 2:'奥地の野原', 3:'魔王城周辺', plaza:'噴水広場', raid:'共闘エリア'};
 function areaHudName(){
   if(!G) return '';
   if(G.mode === 'hut') return '小屋';
@@ -662,7 +715,7 @@ function areaHudName(){
   if(G.mode === 'castle') return G.castleRoom === 'throne' ? '魔王の玉座の部屋' : '魔王城';
   return AREA_HUD_NAMES[G.area] || '';
 }
-function northGate(){ return (G && (G.area === 3 || G.area === 'plaza')) ? null : ((G && G.area === 2) ? GATE2 : GATE); }
+function northGate(){ return (G && (G.area === 3 || G.area === 'plaza' || G.area === 'raid')) ? null : ((G && G.area === 2) ? GATE2 : GATE); }
 function ironDown(){ return !!(G && (G.ironDown || G.clear)); }
 function goArea(n, entry){
   if(G.mode === 'field' && G.areaMobs) G.areaMobs[G.area] = G.mobs;
@@ -770,7 +823,7 @@ function party(){
   var out = [G.player];
   if(G.joined.sero && !(G.away && G.away.sero)) out.push(G.sero);
   if(G.joined.gyutan && !(G.away && G.away.gyutan)) out.push(G.gyutan);
-  if(G.monsterJoined && G.monster) out.push(G.monster);
+  if(G.monsterJoined && G.monster && !G.awayMon) out.push(G.monster);
   return out;
 }
 /* ---------- 噴水広場・酒場での仲間の席外し（魔王様の決定設定） ----------
@@ -1015,6 +1068,24 @@ var PROPS_P = [
     PROPS_P.push({kind: kinds[i % kinds.length], x: Math.round(x), y: Math.round(y), s: 0.85 + rnd()*0.4}); }
 })();
 var FF_CELLS_P = {};
+/* ---------- 共闘エリア（エリア 'raid'：平坦な戦場。モブとボスはサーバー管理） ---------- */
+var TCOLS_R = 80, TROWS_R = 30;
+var HMAP_R = [], RAMPS_R = {}, FF_R = {};
+(function(){ for(var i = 0; i < TCOLS_R*TROWS_R; i++) HMAP_R.push(0); })();
+var TREES_R = [];
+(function(){ var seed = 31; function rnd(){ seed = (seed*16807) % 2147483647; return seed/2147483647; }
+  for(var i = 0; i < 44; i++){ var x = 60 + rnd()*3080, y = 80 + rnd()*1040;
+    if(Math.abs(y - 600) < 120) continue;
+    if(x < 320 || (x > 2780 && Math.abs(y - 600) < 260)) continue;
+    TREES_R.push({x: Math.round(x), y: Math.round(y), r: 18 + rnd()*9, kind: 'dead'}); }
+})();
+var PROPS_R = [];
+(function(){ var seed = 43; function rnd(){ seed = (seed*16807) % 2147483647; return seed/2147483647; }
+  var kinds = ['rock', 'stump', 'rock', 'pillar'];
+  for(var i = 0; i < 22; i++){ var x = 70 + rnd()*3060, y = 90 + rnd()*1020;
+    if(Math.abs(y - 600) < 100) continue;
+    PROPS_R.push({kind: kinds[i % kinds.length], x: Math.round(x), y: Math.round(y), s: 0.85 + rnd()*0.4}); }
+})();
 /* ---------- 噴水広場の動物たち（暮らしの要素：戦闘・会話の対象外） ----------
    犬と猫は広場をのんびり歩き回るだけ。鳥はベンチや街灯にとまり、
    プレイヤーや仲間が近づくと飛び去り、しばらくすると別の場所に戻る */
@@ -1204,8 +1275,8 @@ var CASTLE_NPCS = [
 ];
 /* ---------- 地形（高さマップ）：台地・段差・石段 ---------- */
 var TCELL = 40, TCOLS = 80, TROWS = 61, TCOLS2 = 104, TROWS2 = 81;
-function curCols(){ return (G && G.area === 'plaza') ? TCOLS_P : ((G && G.area === 3) ? TCOLS3 : ((G && G.area === 2) ? TCOLS2 : TCOLS)); }
-function curRows(){ return (G && G.area === 'plaza') ? TROWS_P : ((G && G.area === 3) ? TROWS3 : ((G && G.area === 2) ? TROWS2 : TROWS)); }
+function curCols(){ return (G && G.area === 'raid') ? TCOLS_R : ((G && G.area === 'plaza') ? TCOLS_P : ((G && G.area === 3) ? TCOLS3 : ((G && G.area === 2) ? TCOLS2 : TCOLS))); }
+function curRows(){ return (G && G.area === 'raid') ? TROWS_R : ((G && G.area === 'plaza') ? TROWS_P : ((G && G.area === 3) ? TROWS3 : ((G && G.area === 2) ? TROWS2 : TROWS))); }
 var HMAP = [], RAMPS = {};
 (function buildTerrain(){
   var x, y;
@@ -1248,11 +1319,11 @@ var HMAP2 = [], RAMPS2 = {};
   terrace(6,58,16,64, 10,11);     /* 南西の段丘（再拡張） */
   terrace(60,72,70,78, 64,65);    /* 南の段丘（再々拡張） */
 })();
-function curH(){ return (G && G.area === 'plaza') ? HMAP_P : ((G && G.area === 3) ? HMAP3 : ((G && G.area === 2) ? HMAP2 : HMAP)); }
-function curR(){ return (G && G.area === 'plaza') ? RAMPS_P : ((G && G.area === 3) ? RAMPS3 : ((G && G.area === 2) ? RAMPS2 : RAMPS)); }
-function curTrees(){ return (G && G.area === 'plaza') ? TREES_P : ((G && G.area === 3) ? TREES3 : ((G && G.area === 2) ? TREES2 : TREES)); }
-function curProps(){ return (G && G.area === 'plaza') ? PROPS_P : ((G && G.area === 3) ? PROPS3 : ((G && G.area === 2) ? PROPS2 : PROPS)); }
-function curFF(){ return (G && G.area === 'plaza') ? FF_CELLS_P : ((G && G.area === 3) ? FF_CELLS3 : ((G && G.area === 2) ? FF_CELLS2 : FF_CELLS)); }
+function curH(){ return (G && G.area === 'raid') ? HMAP_R : ((G && G.area === 'plaza') ? HMAP_P : ((G && G.area === 3) ? HMAP3 : ((G && G.area === 2) ? HMAP2 : HMAP))); }
+function curR(){ return (G && G.area === 'raid') ? RAMPS_R : ((G && G.area === 'plaza') ? RAMPS_P : ((G && G.area === 3) ? RAMPS3 : ((G && G.area === 2) ? RAMPS2 : RAMPS))); }
+function curTrees(){ return (G && G.area === 'raid') ? TREES_R : ((G && G.area === 'plaza') ? TREES_P : ((G && G.area === 3) ? TREES3 : ((G && G.area === 2) ? TREES2 : TREES))); }
+function curProps(){ return (G && G.area === 'raid') ? PROPS_R : ((G && G.area === 'plaza') ? PROPS_P : ((G && G.area === 3) ? PROPS3 : ((G && G.area === 2) ? PROPS2 : PROPS))); }
+function curFF(){ return (G && G.area === 'raid') ? FF_R : ((G && G.area === 'plaza') ? FF_CELLS_P : ((G && G.area === 3) ? FF_CELLS3 : ((G && G.area === 2) ? FF_CELLS2 : FF_CELLS))); }
 function cellAt(x, y){ var cx = Math.floor(x/TCELL), cy = Math.floor(y/TCELL);
   if(cx<0)cx=0; if(cy<0)cy=0; if(cx>=curCols())cx=curCols()-1; if(cy>=curRows())cy=curRows()-1; return [cx, cy]; }
 function hF(x, y){ var c = cellAt(x, y), r = curR()[c[0]+','+c[1]];
@@ -1755,6 +1826,7 @@ function hurtMember(m, dmg, srcName){
   m.hp -= dmg; gainGauge(m, 0.8); sfx('hurt');
   addFloat(m.x, m.y-30, '-'+dmg, '#ff9a8a'); addPart(m.x, m.y, '#e0584f', 4);
   if(m.hp <= 0){ m.hp = 0;
+    if(G.area === 'raid' && m === G.player){ raidRevive(m); return; }
     if(m.isMonster){ fleeMonster(m); return; }
     m.down = true; sfx('down');
     setMsg(m.name+'が倒れた');
@@ -1816,6 +1888,9 @@ function spawnCastleMobs(){
 function nearestMob(x, y, maxD){
   var best=null, bd=maxD||1e9;
   for(var i=0;i<G.mobs.length;i++){ var m=G.mobs[i]; var d=Math.hypot(m.x-x,m.y-y); if(d<bd){ bd=d; best=m; } }
+  if(G.area === 'raid' && typeof RD !== 'undefined' && RD.bossT && RD.bossT.hp > 0){
+    var bd2 = Math.hypot(RD.bossT.x-x, RD.bossT.y-y); if(bd2 < bd){ bd = bd2; best = RD.bossT; }
+  }
   return best;
 }
 function memberAttack(m, target, dt){
@@ -1841,6 +1916,13 @@ function memberAttack(m, target, dt){
   }
 }
 function hitEnemy(e, dmg, from){
+  if(e.srv || e.srvBoss){
+    /* 共闘エリア：敵HPはサーバー管理。自分の当てた分だけヒットとして送り、
+       こちらの画面では従来どおり手応え（数字・ゲージ・音）を出す */
+    raidSendHit(e, dmg); e.flash = 0.12; gainGauge(from, 0.35); sfx('hit');
+    addFloat(e.x+(Math.random()*16-8), e.y-(e.r || 40)-8, ''+dmg, '#fff');
+    return;
+  }
   e.hp -= dmg; e.flash = 0.12; gainGauge(from, 0.35); sfx('hit');
   addFloat(e.x+(Math.random()*16-8), e.y-e.r-8, ''+dmg, '#fff');
   if(e.hp <= 0 && G.mode==='field') killMob(e);
@@ -1870,7 +1952,7 @@ function stepProjectiles(dt){
       if(!pt){ pt = currentFocusPoint(); if(pt) p.tid = pt.id; }
       if(!pt){ G.projs.splice(i,1); continue; }
       p.tgt = pt;
-    } else if(!(p.tgt && p.tgt.hp > 0 && G.mobs.indexOf(p.tgt) >= 0)){
+    } else if(!(p.tgt && p.tgt.hp > 0 && (G.mobs.indexOf(p.tgt) >= 0 || p.tgt.srvBoss))){
       addPart(p.x, p.y, '#a8d8ff', 4); G.projs.splice(i,1); continue;
     }
     var dx = p.tgt.x - p.x, dy = p.tgt.y - p.y, d = Math.hypot(dx, dy);
@@ -2205,7 +2287,7 @@ function stepField(dt){
   if(G.area === 1 && !G.joined.sero) stepUnjoined(G.sero, SERO_SPOT, dt);
   if(G.area === 2 && !G.joined.gyutan) stepUnjoined(G.gyutan, GYUTAN2_SPOT, dt);
   party().forEach(function(m){ if(m !== G.ctrl) stepCompanion(m, dt, ANCHORS[m.kind]); });
-  stepMobs(dt);
+  if(G.area === 'raid') stepRaidSync(dt); else stepMobs(dt);
   if(G.area === 'plaza') stepPlazaAnimals(dt);
   stepProjectiles(dt);
   if(G.area === 1 && G.monster && !G.monsterJoined && dist(G.ctrl, G.monster) < 64) joinMonster();
@@ -2249,8 +2331,13 @@ function stepField(dt){
       for(var sbi=0; sbi<PLAZA_BUILDINGS.length; sbi++){ var sb = PLAZA_BUILDINGS[sbi];
         if(dist(G.ctrl, sb.door) < 44){ if(sb.type === 'inn') openInn(); else openShop(sb.type); break; } }
     }
-    if(G.area === 'plaza' && dist(G.ctrl, ONLINE_GATE) < 76 && G.t - (G.gateHintT || -9) > 6){
-      G.gateHintT = G.t; addFloat(ONLINE_GATE.x, ONLINE_GATE.y + 40, 'オンライン挑戦は準備中', '#ffd94d');
+    if(G.area === 'plaza' && dist(G.ctrl, ONLINE_GATE) < 76){
+      if(MP.phase === 'joined') enterRaid();
+      else if(G.t - (G.gateHintT || -9) > 6){
+        G.gateHintT = G.t; addFloat(ONLINE_GATE.x, ONLINE_GATE.y + 40, 'オンライン参加が必要です', '#ffd94d');
+      }
+    } else if(G.area === 'raid' && dist(G.ctrl, RAID_EXIT) < 48){
+      exitRaid();
     }
   }
   if(G.camLock) return;
@@ -3755,7 +3842,7 @@ document.getElementById('btnFin0').addEventListener('click', function(){
   var p = G.player, t = null;
   if(G.mode === 'boss'){ t = currentFocusPoint(); if(!t) return; }
   var fin = FINISHERS[p.cls] || FINISHERS.warrior;
-  p.gauge = 0;
+  p.gauge = 0; mpFinCast(p.cls);
   addFx('cutin', 0, 0, {text:fin.name, dur:0.75});
   p.animT = 0; p.bubble = fin.name; p.bubbleT = 1.5;
   if(p.cls === 'martial'){
@@ -4800,7 +4887,7 @@ function drawField(){
   if(isoOn()){
     drawIsoGround();
     if(imgOk(IMG.flower_patch)){
-      var FP = (G.area === 2) ? [[900,1100],[2400,1900]] : (G.area === 3 ? [] : (G.area === 'plaza' ? [[330,880],[1270,880],[180,640],[1420,640]] : [[900,1200],[1750,1500]]));
+      var FP = (G.area === 2) ? [[900,1100],[2400,1900]] : ((G.area === 3 || G.area === 'raid') ? [] : (G.area === 'plaza' ? [[330,880],[1270,880],[180,640],[1420,640]] : [[900,1200],[1750,1500]]));
       for(var fpi = 0; fpi < FP.length; fpi++){
         var fpx = vx(FP[fpi][0], FP[fpi][1]), fpy = vy(FP[fpi][0], FP[fpi][1]);
         if(fpx > -190 && fpx < W + 190 && fpy > -120 && fpy < H + 120) ctx.drawImage(IMG.flower_patch, fpx - 95, fpy - 48, 190, 96);
@@ -4842,6 +4929,17 @@ function drawField(){
     if(G.area === 'plaza' && dist(G.ctrl, TAVERN_DOOR) < 130 && Math.floor(G.t*2)%2===0){
       ctx.strokeStyle = 'rgba(255,217,77,0.85)'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.ellipse(vx(TAVERN_DOOR.x, TAVERN_DOOR.y), vy(TAVERN_DOOR.x, TAVERN_DOOR.y), TAVERN_DOOR.r+8, (TAVERN_DOOR.r+8)*0.5, 0, 0, Math.PI*2); ctx.stroke();
+    }
+    if(G.area === 'plaza' && dist(G.ctrl, ONLINE_GATE) < 130 && Math.floor(G.t*2)%2===0){
+      ctx.strokeStyle = 'rgba(255,150,120,0.85)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(vx(ONLINE_GATE.x, ONLINE_GATE.y), vy(ONLINE_GATE.x, ONLINE_GATE.y), ONLINE_GATE.r+8, (ONLINE_GATE.r+8)*0.5, 0, 0, Math.PI*2); ctx.stroke();
+    }
+    if(G.area === 'raid' && RD.tele && RD.teleT > 0){
+      var tp2 = 1 - RD.teleT/1.1;
+      ctx.fillStyle = 'rgba(255,60,40,' + (0.12 + 0.12*tp2) + ')';
+      ctx.beginPath(); ctx.ellipse(vx(RD.tele.x, RD.tele.y), vy(RD.tele.x, RD.tele.y), RD.tele.r, RD.tele.r*0.5, 0, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,80,60,0.9)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(vx(RD.tele.x, RD.tele.y), vy(RD.tele.x, RD.tele.y), RD.tele.r*(1-tp2*0.55), RD.tele.r*(1-tp2*0.55)*0.5, 0, 0, Math.PI*2); ctx.stroke();
     }
     drawCircleZoneIso();
   } else {
@@ -4949,13 +5047,17 @@ function drawField(){
     draws.push({y:skey(PLAZA_BACK.x, PLAZA_BACK.y), f:function(){ drawGateAt(PLAZA_BACK, '北の森'); }});
     draws.push({y:skey(TAVERN_DOOR.x, TAVERN_DOOR.y), f:drawTavernExt});
     PLAZA_BUILDINGS.forEach(function(b){ draws.push({y:skey(b.door.x, b.door.y), f:function(){ drawShopExt(b); }}); });
-    draws.push({y:skey(ONLINE_GATE.x, ONLINE_GATE.y), f:function(){ drawGateAt(ONLINE_GATE, '挑戦の門（準備中）'); }});
+    draws.push({y:skey(ONLINE_GATE.x, ONLINE_GATE.y), f:function(){ drawGateAt(ONLINE_GATE, '挑戦の門'); }});
     draws.push({y:skey(FOUNTAIN.x, FOUNTAIN.y), f:drawFountain});
+  }
+  if(G.area === 'raid'){
+    draws.push({y:skey(RAID_EXIT.x, RAID_EXIT.y), f:function(){ drawGateAt(RAID_EXIT, '噴水広場'); }});
+    if(RD.boss) draws.push({y:skey(RD.boss.x, RD.boss.y+56), f:drawRaidBoss});
   }
   G.mobs.forEach(function(mo){ draws.push({y:skey(mo.x, mo.y), f:function(){ drawMob(mo); }}); });
   if(G.area === 'plaza' && G.animals){ G.animals.forEach(function(an){ (function(aa){ draws.push({y:skey(aa.x, aa.y), f:function(){ drawAnimal(aa); }}); })(an); }); }
   party().forEach(function(mb){ draws.push({y:skey(mb.x, mb.y), f:function(){ drawChibi(mb); }}); });
-  if(G.area === 'plaza') mpPeerDrawList(draws);
+  if(G.area === 'plaza' || G.area === 'raid') mpPeerDrawList(draws);
   if(G.area === 1) draws.push({y:skey(MON_SPOT.x - 92, MON_SPOT.y - 6), f:function(){ drawHut(); }});
   if(G.area === 1 && G.monster && !G.monsterJoined) draws.push({y:skey(G.monster.x, G.monster.y), f:function(){ drawChibi(G.monster); }});
   if(G.area === 1 && !G.joined.sero) draws.push({y:skey(G.sero.x, G.sero.y), f:function(){ drawChibi(G.sero); }});
@@ -5619,6 +5721,171 @@ function loop(ts){
 freshGame();
 requestAnimationFrame(loop);
 
+/* ---------- オンライン共闘エリア（'raid'：モブとボスはサーバー管理） ----------
+   主人公だけで挑む。星狼・ぎゅーたんは広場の離脱状態のまま、卒業モンスターも
+   連れて行けない。敵HPはサーバーの値が正で、自分の攻撃はヒットとして送るだけ。
+   他人の装備・特技・アイテムはプロトコルに載らず、他人の攻撃は汎用の打撃
+   エフェクトだけで見える。必殺技（ユニークスキル）の演出だけは、本人の
+   設定（既定OFF）で他のプレイヤーにも公開できる */
+var RAID_EXIT = {x: 90, y: 600, r: 52};
+var RD = { mobs:[], boss:null, bossT:null, tele:null, teleT:0 };
+function raidMakeMob(sm){
+  var t = MOB_TYPES[sm.kind] || MOB_TYPES.slime;
+  return {kind:sm.kind, name:t.name, x:sm.x, y:sm.y, tx:sm.x, ty:sm.y, hp:sm.hp, maxhp:sm.maxhp,
+    atk:t.atk, speed:t.speed, range:t.range, interval:t.interval, coins:0, r:t.r,
+    cd:0, wx:sm.x, wy:sm.y, wt:0, face:1, walk:0, flash:0, srv:true, srvId:sm.id};
+}
+function enterRaid(){
+  if(MP.phase !== 'joined') return;
+  G.areaMobs[G.area] = G.mobs;
+  G.area = 'raid'; RD.mobs = []; RD.boss = null; RD.bossT = null; RD.tele = null; RD.teleT = 0;
+  G.mobs = RD.mobs;
+  G.awayMon = true;
+  var p = G.player;
+  p.x = 150; p.y = 600; p.tx = p.x; p.ty = p.y; p.focus = null;
+  G.ctrl = p;
+  G.circle = null; G.steer = null; G.playerMove = null; G.travelCd = 1.0; G.areaBannerT = 2.4;
+  sfx('gate');
+  setMsg('共闘エリアに出た\n足並みをそろえて、東の巨人を目指そう');
+}
+function exitRaid(){
+  if(!G || G.area !== 'raid') return;
+  G.areaMobs.raid = G.mobs;
+  G.area = 'plaza'; G.mobs = G.areaMobs.plaza || []; G.areaMobs.plaza = G.mobs;
+  G.awayMon = false;
+  var p = G.player;
+  p.x = ONLINE_GATE.x; p.y = ONLINE_GATE.y + 96; p.tx = p.x; p.ty = p.y; p.focus = null;
+  G.travelCd = 1.0; G.areaBannerT = 2.4;
+  sfx('gate');
+  setMsg('噴水広場に出た');
+}
+function raidSendHit(e, dmg){
+  if(MP.phase !== 'joined' || MP.area !== 'raid') return;
+  mpSendRaw({type:'hit', target: e.srvBoss ? 'boss' : e.srvId, dmg: Math.max(1, Math.round(dmg))});
+}
+function raidRevive(m){
+  m.hp = Math.ceil(m.maxhp/2);
+  m.x = 150; m.y = 600; m.tx = m.x; m.ty = m.y; m.focus = null; m.invuln = 3;
+  G.steer = null; G.playerMove = null;
+  addPart(m.x, m.y, '#ffe98a', 14);
+  addFloat(m.x, m.y - 44, '入口で立て直した', '#ffd94d');
+  setMsg('倒れたが、入口で息を吹き返した');
+  sfx('heal');
+}
+function raidTetherLimit(){
+  var mn = G.ctrl ? G.ctrl.x : 0;
+  mpPeerList().forEach(function(p){ if(p.x < mn) mn = p.x; });
+  return mn + 700;
+}
+function stepRaidSync(dt){
+  for(var i=0;i<RD.mobs.length;i++){ var m = RD.mobs[i];
+    if(m.flash > 0) m.flash -= dt;
+    var dx = m.tx - m.x, dy = m.ty - m.y, d = Math.hypot(dx, dy);
+    if(d > 420){ m.x = m.tx; m.y = m.ty; }
+    else if(d > 2){ var sp = Math.min(d, 340*dt); m.x += dx/d*sp; m.y += dy/d*sp; m.walk += dt*8; m.face = dx >= 0 ? 1 : -1; }
+  }
+  var b = RD.boss;
+  if(b){
+    var bdx = b.tx - b.x, bdy = b.ty - b.y, bd = Math.hypot(bdx, bdy);
+    if(bd > 2){ var bs = Math.min(bd, 130*dt); b.x += bdx/bd*bs; b.y += bdy/bd*bs; b.walk += dt*3; }
+    if(b.flash > 0) b.flash -= dt;
+    if(b.respawnIn > 0) b.respawnIn = Math.max(0, b.respawnIn - dt);
+    if(RD.bossT){ RD.bossT.x = b.x; RD.bossT.y = b.y; }
+  }
+  if(RD.teleT > 0) RD.teleT -= dt;
+  var c = G.ctrl;
+  if(c && !c.down){ var lim = raidTetherLimit(); if(c.x > lim){ c.x = lim; if(c.tx > lim) c.tx = lim; } }
+}
+function raidOnState(j){
+  if(!j) return;
+  var seen = {};
+  (j.mobs || []).forEach(function(sm){
+    seen[sm.id] = 1;
+    var m = null;
+    for(var i=0;i<RD.mobs.length;i++) if(RD.mobs[i].srvId === sm.id){ m = RD.mobs[i]; break; }
+    if(!m){ m = raidMakeMob(sm); RD.mobs.push(m); }
+    m.tx = sm.x; m.ty = sm.y; m.hp = sm.hp; m.maxhp = sm.maxhp;
+  });
+  for(var k=RD.mobs.length-1;k>=0;k--) if(!seen[RD.mobs[k].srvId]) RD.mobs.splice(k,1);
+  if(j.boss){
+    if(!RD.boss){
+      RD.boss = {x:j.boss.x, y:j.boss.y, tx:j.boss.x, ty:j.boss.y, hp:j.boss.hp, maxhp:j.boss.maxhp, alive:j.boss.alive, walk:0, flash:0, respawnIn:0};
+      RD.bossT = {srvBoss:true, x:j.boss.x, y:j.boss.y, r:56, hp:j.boss.hp, maxhp:j.boss.maxhp};
+    }
+    var b = RD.boss;
+    b.tx = j.boss.x; b.ty = j.boss.y; b.hp = j.boss.hp; b.maxhp = j.boss.maxhp; b.alive = j.boss.alive;
+    b.respawnIn = j.boss.respawnIn || 0;
+    RD.bossT.hp = j.boss.alive ? j.boss.hp : 0; RD.bossT.maxhp = j.boss.maxhp;
+  }
+  if(G && G.area === 'raid') G.mobs = RD.mobs;
+}
+function raidOnMobDown(j){
+  for(var i=0;i<RD.mobs.length;i++) if(RD.mobs[i].srvId === j.id){
+    addPart(RD.mobs[i].x, RD.mobs[i].y, '#ffe98a', 10); addPart(RD.mobs[i].x, RD.mobs[i].y, '#ffd94d', 6);
+    RD.mobs.splice(i,1); return;
+  }
+}
+var raidTintCache = {};
+function raidTint(img){
+  if(raidTintCache.src === img && raidTintCache.out) return raidTintCache.out;
+  if(!imgOk(img)) return img;
+  try {
+    var c = document.createElement('canvas');
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    var g2 = c.getContext('2d');
+    g2.drawImage(img, 0, 0);
+    g2.globalCompositeOperation = 'source-atop';
+    g2.fillStyle = 'rgba(172,80,88,0.42)';
+    g2.fillRect(0, 0, c.width, c.height);
+    raidTintCache = {src: img, out: c};
+    return c;
+  } catch(e){ return img; }
+}
+function drawRaidBoss(){
+  var b = RD.boss; if(!b) return;
+  var bx = vx(b.x, b.y), by = vy(b.x, b.y) + Math.sin(b.walk)*2;
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.beginPath(); ctx.ellipse(bx, vy(b.x, b.y)+62, 92, 13, 0, 0, Math.PI*2); ctx.fill();
+  if(!b.alive){
+    ctx.fillStyle = 'rgba(110,100,110,0.55)';
+    ctx.beginPath(); ctx.ellipse(bx, by+52, 72, 14, 0, 0, Math.PI*2); ctx.fill();
+    ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(20,12,30,0.85)';
+    var rt = '復活まで あと' + Math.ceil(b.respawnIn || 0) + '秒';
+    ctx.strokeText(rt, bx, by+30); ctx.fillStyle = '#e8e0f0'; ctx.fillText(rt, bx, by+30);
+    return;
+  }
+  if(imgOk(IMG.boss_body) && imgOk(IMG.boss_arm_r) && imgOk(IMG.boss_arm_l)){
+    var BW = 184, ix = bx - BW/2, iy = by + 70 - BW;
+    ctx.save();
+    if(b.flash > 0){ try{ ctx.filter = 'brightness(2.2)'; }catch(e){} }
+    ctx.drawImage(raidTint(IMG.boss_body), ix, iy, BW, BW);
+    ctx.drawImage(raidTint(IMG.boss_arm_r), ix, iy, BW, BW);
+    ctx.drawImage(raidTint(IMG.boss_arm_l), ix, iy, BW, BW);
+    ctx.restore();
+  }
+  ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(20,12,30,0.85)';
+  ctx.strokeText('鋼鉄の巨人', bx, by - 118);
+  ctx.fillStyle = '#ffd9d0'; ctx.fillText('鋼鉄の巨人', bx, by - 118);
+  ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(bx - 70, by - 108, 140, 8);
+  ctx.fillStyle = '#ff7a5c'; ctx.fillRect(bx - 70, by - 108, 140*Math.max(0, b.hp/b.maxhp), 8);
+}
+/* 他人の必殺技演出（本人が公開設定ONの時だけ届く）：絵だけを相手の位置に出す。
+   技名・ダメージ数字・装備は出さない */
+function raidPeerFinFx(peer, fx){
+  var x = peer.x, y = peer.y;
+  if(fx === 'warrior'){ addFx('swordfall', x, y, {dur:0.5}); addBurstFx(x, y - 10, '#d9b8ff', 22); }
+  else if(fx === 'martial'){ addFlashFx(x + 22, y - 8, 0.5, '#ffc46b', 56); addFlashFx(x - 18, y - 8, -0.7, '#ffc46b', 56); addBurstFx(x, y - 8, '#ffb35c', 14); }
+  else if(fx === 'mage'){ addFx('starfall', x, y, {x2:x - 80, y2:y - 200, col:'#ff9a5c', dur:0.35}); addFx('blast', x, y, {col:'#ff7a3c', r:110, dur:0.5}); }
+  else if(fx === 'priest'){ addFx('ring', x, y, {col:'#ffe98a', r:100, dur:0.45}); addFx('sparkle', x, y - 10, {col:'#fff3b0', r:36, dur:0.5}); }
+}
+function mpFinCast(cls){
+  if(!MP.shareFin) return;
+  if(MP.phase !== 'joined' || MP.area !== 'raid') return;
+  mpSendRaw({type:'fin', fx:cls});
+}
+
 /* ---------- オンライン顔合わせ（噴水広場・酒場のみ／中継サーバー方式） ----------
    接続先は wss://mp.trailer-project.com 。エリアの外では接続しない。
    サーバーに繋がらない時は、シングルプレイを妨げず静かに諦める。 */
@@ -5628,12 +5895,15 @@ var MP = {
   ws:null, phase:'off', myId:null, area:null, peers:{}, log:[],
   name:'', passcode:'', joinError:'',
   lastPosMs:0, sentX:null, sentY:null, sentDir:'',
-  failCount:0, retryAt:0, promptArmed:true, gameRef:null, uiKey:''
+  failCount:0, retryAt:0, promptArmed:true, gameRef:null, uiKey:'',
+  shareFin:false, logOpen:false
 };
+try{ MP.shareFin = localStorage.getItem('braveMpShareFinV1') === '1'; }catch(e){}
 function mpWsCtor(){ try { return (typeof WebSocket !== 'undefined') ? WebSocket : null; } catch(e){ return null; } }
 function mpCurArea(){
   if(!G) return null;
   if(G.mode === 'tavern') return 'tavern';
+  if(G.mode === 'field' && G.area === 'raid') return 'raid';
   if(G.mode === 'field' && G.area === 'plaza') return 'plaza';
   return null;
 }
@@ -5708,11 +5978,11 @@ function mpLogPush(name, text, sys){
   mpRenderLog();
 }
 function mpRenderLog(){
-  var el = document.getElementById('mpLog'); if(!el) return;
-  var lines = MP.log.slice(-5).map(function(en){
-    return en.sys ? '（' + en.text + '）' : (en.name + '：' + en.text);
-  });
-  el.textContent = lines.join('\n');
+  var fmt = function(en){ return en.sys ? '（' + en.text + '）' : (en.name + '：' + en.text); };
+  var el = document.getElementById('mpLog');
+  if(el) el.textContent = MP.log.slice(-5).map(fmt).join('\n');
+  var ov = document.getElementById('mpLogOvText');
+  if(ov) ov.textContent = MP.log.slice(MP.logOpen ? -8 : -3).map(fmt).join('\n');
 }
 function mpOnChat(j){
   var text = (typeof j.text === 'string') ? j.text : '';
@@ -5730,6 +6000,11 @@ function mpOnError(code){
   if(code === 'reserved_name') MP.joinError = 'その名前は合言葉が必要です　合言葉を入れて、もう一度お試しください';
   else if(code === 'name_in_use') MP.joinError = 'その名前は今オンラインです　別の名前でお試しください';
   else if(code === 'chat_too_long'){ mpLogPush('', '長すぎて送れませんでした（120文字まで）', true); return; }
+  else if(code === 'raid_full'){
+    mpLogPush('', '共闘エリアは満員です（4人まで）', true);
+    if(G && G.area === 'raid'){ exitRaid(); mpLeave(); }
+    return;
+  }
   else if(code === 'rate_limited'){ mpLogPush('', '少し間をあけてから送ってください', true); return; }
   else return;
   if(MP.phase === 'connecting'){ MP.phase = 'prompt'; mpShowPromptError(); }
@@ -5752,6 +6027,28 @@ function mpHandleMsg(j){
     if(MP.peers[j.id]) delete MP.peers[j.id];
   } else if(j.type === 'chat'){
     mpOnChat(j);
+  } else if(j.type === 'raid_state'){
+    raidOnState(j);
+  } else if(j.type === 'mob_down'){
+    raidOnMobDown(j);
+  } else if(j.type === 'boss_down'){
+    var bg = addLate(j.reward || 0);
+    mpLogPush('', '鋼鉄の巨人を倒した　' + (bg > 0 ? bg + 'ラテを手に入れた' : 'ラテは本日の上限です'), true);
+    if(G && G.area === 'raid' && G.player) addFloat(G.player.x, G.player.y - 60, '討伐成功', '#ffd94d');
+  } else if(j.type === 'boss_tele'){
+    RD.tele = {x:j.x, y:j.y, r:j.r}; RD.teleT = 1.1;
+  } else if(j.type === 'boss_slam'){
+    RD.tele = null; RD.teleT = 0;
+    addFx('ring', j.x, j.y, {col:'#ff9a5c', r:j.r, dur:0.35}); addPart(j.x, j.y, '#ff8a6a', 10);
+    if(G && G.player && Math.hypot(G.player.x - j.x, G.player.y - j.y) < j.r + 60) G.shake = Math.max(G.shake, 0.25);
+  } else if(j.type === 'raid_hurt'){
+    if(G && G.area === 'raid' && G.player) hurtMember(G.player, j.dmg || 0, j.src || '');
+  } else if(j.type === 'fx'){
+    addPart(j.x, j.y - 6, '#ffd9a0', 4);
+  } else if(j.type === 'fin'){
+    var fp = MP.peers[j.id]; if(fp) raidPeerFinFx(fp, j.fx);
+  } else if(j.type === 'boss_back'){
+    mpLogPush('', '鋼鉄の巨人が復活した', true);
   } else if(j.type === 'error'){
     mpOnError(j.code);
   }
@@ -5872,6 +6169,111 @@ function mpSendChat(){
   if(MP.phase !== 'joined') return;
   if(mpSendRaw({type:'chat', text:text})) inp.value = '';
 }
+/* 戦闘中でも素早く送れるプリセット文：タップでそのまま送信する */
+var MP_PRESETS = ['回復やります','挑発お願い','蘇生いきます','そろそろ落ちます','回復お願い','必殺技いきます','集まって','離れて','助けて','ありがとう','ごめん','よろしく','おつかれさま','ナイス'];
+function mpSendPreset(text){
+  if(MP.phase !== 'joined') return;
+  if(MP_PRESETS.indexOf(text) < 0 && MP_CUSTOM.indexOf(text) < 0) return;
+  if(mpSendRaw({type:'chat', text:text})) mpBumpPreset(text);
+}
+/* オリジナル文：自分の定型文を5つまで端末に保存し、プリセットとして並べる */
+var MP_CUSTOM_KEY = 'braveMpCustomPresetsV1';
+var MP_CUSTOM_MAX = 5;
+var MP_CUSTOM_LEN = 40;
+var MP_CUSTOM = [];
+try{
+  var _mc = JSON.parse(localStorage.getItem(MP_CUSTOM_KEY) || '[]');
+  if(Array.isArray(_mc)) _mc.forEach(function(t){ if(typeof t === 'string' && t.trim() && MP_CUSTOM.length < MP_CUSTOM_MAX) MP_CUSTOM.push(t.trim().slice(0, MP_CUSTOM_LEN)); });
+}catch(e){}
+var MP_CUSTOM_OPEN = false;
+/* 並び順：既製＋オリジナルを1つのリストで管理し、使った文が先頭へ来る（最近使った順）。
+   順序は端末に保存する。初期並びは既製文の用意した順 */
+var MP_ORDER_KEY = 'braveMpPresetOrderV1';
+var MP_ORDER = [];
+try{
+  var _mo = JSON.parse(localStorage.getItem(MP_ORDER_KEY) || '[]');
+  if(Array.isArray(_mo)) _mo.forEach(function(t){ if(typeof t === 'string' && MP_ORDER.indexOf(t) < 0) MP_ORDER.push(t); });
+}catch(e){}
+function mpPersistOrder(){ try{ localStorage.setItem(MP_ORDER_KEY, JSON.stringify(MP_ORDER)); }catch(e){} }
+function mpSyncOrder(renames){
+  if(renames) MP_ORDER = MP_ORDER.map(function(t){ return renames[t] || t; });
+  var known = MP_PRESETS.concat(MP_CUSTOM);
+  MP_ORDER = MP_ORDER.filter(function(t){ return known.indexOf(t) >= 0; });
+  known.forEach(function(t){ if(MP_ORDER.indexOf(t) < 0) MP_ORDER.push(t); });
+  mpPersistOrder();
+}
+function mpBumpPreset(text){
+  var i = MP_ORDER.indexOf(text);
+  if(i <= 0) return;
+  MP_ORDER.splice(i, 1); MP_ORDER.unshift(text);
+  mpPersistOrder(); mpRenderPresets();
+}
+mpSyncOrder();
+function mpSaveCustom(renames){
+  try{ localStorage.setItem(MP_CUSTOM_KEY, JSON.stringify(MP_CUSTOM)); }catch(e){}
+  mpSyncOrder(renames);
+  mpRenderPresets(); mpFillCustomPanel();
+}
+function mpRenderPresets(){
+  var el = document.getElementById('mpPresets'); if(!el) return;
+  var h = MP_ORDER.map(function(t){
+    var cu = MP_CUSTOM.indexOf(t) >= 0 ? '" data-custom="1' : '';
+    return '<button type="button" data-preset="' + t + cu + '">' + t + '</button>';
+  }).join('');
+  h += '<button type="button" data-act="edit">＋登録・編集</button>';
+  el.innerHTML = h;
+}
+function mpFillCustomPanel(){
+  for(var i=0;i<MP_CUSTOM_MAX;i++){
+    var inp = document.getElementById('mpCustomIn' + i);
+    if(inp) inp.value = MP_CUSTOM[i] || '';
+  }
+}
+function mpBuildCustomPanel(){
+  var el = document.getElementById('mpCustomPanel'); if(!el) return;
+  var h = '';
+  for(var i=0;i<MP_CUSTOM_MAX;i++){
+    h += '<div class="mpCRow"><input id="mpCustomIn' + i + '" type="text" maxlength="' + MP_CUSTOM_LEN + '" placeholder="オリジナル文' + (i+1) + '" autocomplete="off">'
+       + '<button type="button" id="btnMpCustomSave' + i + '">保存</button>'
+       + '<button type="button" id="btnMpCustomDel' + i + '">削除</button></div>';
+  }
+  h += '<div class="mpCNote">オリジナル文は' + MP_CUSTOM_MAX + 'つまで　1文' + MP_CUSTOM_LEN + '文字まで　この端末に保存されます</div>';
+  el.innerHTML = h;
+  for(var k=0;k<MP_CUSTOM_MAX;k++){
+    (function(idx){
+      var sv = document.getElementById('btnMpCustomSave' + idx);
+      if(sv) sv.addEventListener('click', function(){ mpCustomSaveAt(idx); });
+      var dl = document.getElementById('btnMpCustomDel' + idx);
+      if(dl) dl.addEventListener('click', function(){ mpCustomDeleteAt(idx); });
+    })(k);
+  }
+  mpFillCustomPanel();
+}
+function mpCustomSaveAt(idx){
+  var inp = document.getElementById('mpCustomIn' + idx); if(!inp) return;
+  var v = inp.value ? String(inp.value).replace(/\s+/g, ' ').trim() : '';
+  if(!v){ mpLogPush('', '文が入っていません', true); return; }
+  if(v.length > MP_CUSTOM_LEN){ mpLogPush('', 'オリジナル文は' + MP_CUSTOM_LEN + '文字までです', true); return; }
+  var dup = MP_CUSTOM.indexOf(v);
+  if(dup >= 0 && dup !== idx){ mpLogPush('', 'その文はもう登録されています', true); return; }
+  var renames = null;
+  if(idx < MP_CUSTOM.length){ if(MP_CUSTOM[idx] !== v){ renames = {}; renames[MP_CUSTOM[idx]] = v; } MP_CUSTOM[idx] = v; }
+  else MP_CUSTOM.push(v);
+  mpSaveCustom(renames);
+  mpLogPush('', 'オリジナル文を保存しました', true);
+}
+function mpCustomDeleteAt(idx){
+  if(idx < 0 || idx >= MP_CUSTOM.length) return;
+  MP_CUSTOM.splice(idx, 1);
+  mpSaveCustom();
+  mpLogPush('', 'オリジナル文を消しました', true);
+}
+function mpToggleCustomPanel(){
+  MP_CUSTOM_OPEN = !MP_CUSTOM_OPEN;
+  var el = document.getElementById('mpCustomPanel');
+  if(el) el.style.display = MP_CUSTOM_OPEN ? '' : 'none';
+  if(MP_CUSTOM_OPEN) mpFillCustomPanel();
+}
 function mpSendMove(area){
   var pos = mpMyPos();
   MP.peers = {}; MP.area = area;
@@ -5928,6 +6330,8 @@ function mpTick(dt){
 }
 function mpUiTick(cur){
   var bar = document.getElementById('mpBar'); if(!bar) return;
+  var lov = document.getElementById('mpLogOv');
+  if(lov) lov.style.display = cur ? '' : 'none';
   if(!cur){
     if(bar.style.display !== 'none') bar.style.display = 'none';
     MP.uiKey = '';
@@ -5950,6 +6354,13 @@ function mpUiTick(cur){
   if(inp) inp.style.display = (MP.phase === 'joined') ? '' : 'none';
   var sb = document.getElementById('btnMpSend');
   if(sb) sb.style.display = (MP.phase === 'joined') ? '' : 'none';
+  var pr = document.getElementById('mpPresets');
+  if(pr) pr.style.display = (MP.phase === 'joined') ? 'flex' : 'none';
+  if(MP.phase !== 'joined'){
+    var cp = document.getElementById('mpCustomPanel');
+    if(cp && cp.style.display !== 'none') cp.style.display = 'none';
+    MP_CUSTOM_OPEN = false;
+  }
 }
 function drawPeer(peer){
   var x = vx(peer.x, peer.y), y = vy(peer.x, peer.y);
@@ -5991,12 +6402,26 @@ function mpPeerDrawList(draws){
   });
 }
 (function(){
+  var sf = document.getElementById('mpShareFin');
+  if(sf){ sf.checked = !!MP.shareFin; sf.addEventListener('change', function(){ MP.shareFin = !!sf.checked; try{ localStorage.setItem('braveMpShareFinV1', MP.shareFin ? '1' : '0'); }catch(e){} }); }
+  var lb = document.getElementById('btnMpLog');
+  if(lb) lb.addEventListener('click', function(){ MP.logOpen = !MP.logOpen; mpRenderLog(); });
   var jb = document.getElementById('btnMpJoin');
   if(jb) jb.addEventListener('click', function(){ MP.joinError = ''; mpOpenPrompt(); });
   var j2 = document.getElementById('btnMpJoin2');
   if(j2) j2.addEventListener('click', mpJoin);
   var cx = document.getElementById('btnMpCancel');
   if(cx) cx.addEventListener('click', mpCancelPrompt);
+  var pr2 = document.getElementById('mpPresets');
+  if(pr2){
+    mpRenderPresets();
+    pr2.addEventListener('click', function(e){
+      var t = e && e.target; var ds = (t && t.dataset) ? t.dataset : {};
+      if(ds.act === 'edit'){ mpToggleCustomPanel(); return; }
+      if(ds.preset) mpSendPreset(ds.preset);
+    });
+  }
+  mpBuildCustomPanel();
   var sb = document.getElementById('btnMpSend');
   if(sb) sb.addEventListener('click', mpSendChat);
   var inp = document.getElementById('mpChatInput');
@@ -6006,7 +6431,7 @@ function mpPeerDrawList(draws){
 /* テスト用ハンドル */
 var TEX_STATS = {rock:0, earth:0, steps:0};
 window.__BR = { get G(){ return G; }, IMG:IMG, freshGame:freshGame, step:step, enterBoss:enterBoss,
-  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, PLAZA_GATE:PLAZA_GATE, PLAZA_BACK:PLAZA_BACK, TAVERN_DOOR:TAVERN_DOOR, FOUNTAIN:FOUNTAIN, TAVERN_NPC:TAVERN_NPC, TAVERN_W:TAVERN_W, TAVERN_H:TAVERN_H, enterTavern:enterTavern, exitTavern:exitTavern, startTavernDialog:startTavernDialog, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, customSave:customSave, customDef:customDef, selectCustomChibi:selectCustomChibi, registerCustomChibi:registerCustomChibi, chooseCustomClass:chooseCustomClass, verifyPetgenImage:verifyPetgenImage, verifyPetgenFull:verifyPetgenFull, customSheetFromFile:customSheetFromFile, customFlipX:customFlipX, presetFlipX:presetFlipX, onCustomFile:onCustomFile, customReg:customReg, CUSTOM_KEY:CUSTOM_KEY, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack, FINISHERS:FINISHERS, stepFinSeq:stepFinSeq, bossBodyRed:bossBodyRed, bossAtkMul:bossAtkMul, bossStateLabels:bossStateLabels, readingOrder:readingOrder, drawBossOverlay:drawBossOverlay, LEAVE_REASONS:LEAVE_REASONS, leavePartyForPlaza:leavePartyForPlaza, rejoinPartyFromPlaza:rejoinPartyFromPlaza, REJOIN_LINES:REJOIN_LINES, spendLate:spendLate, getLate:getLate, AREA_W:AREA_W, AREA_H:AREA_H, PLAZA_BUILDINGS:PLAZA_BUILDINGS, ONLINE_GATE:ONLINE_GATE, shopDoor:shopDoor, shopState:shopState, openShop:openShop, closeShop:closeShop, renderShop:renderShop, buyItem:buyItem, buyWeapon:buyWeapon, buyArmor:buyArmor, SHOP_WEAPONS:SHOP_WEAPONS, ARMORS:ARMORS, SHOP_SAVE:SHOP_SAVE, armorOf:armorOf, applyArmor:applyArmor, equipArmor:equipArmor, allWeapons:allWeapons, isShopWeapon:isShopWeapon, POTION_MAX:POTION_MAX, ANTIDOTE_MAX:ANTIDOTE_MAX, applyPoison:applyPoison, stepPoison:stepPoison, useAntidoteOn:useAntidoteOn, anyPoisoned:anyPoisoned, innState:innState, openInn:openInn, closeInn:closeInn, makeTransferCode:makeTransferCode, applyTransferCode:applyTransferCode, TRANSFER_KEYS:TRANSFER_KEYS, areaHudName:areaHudName, AREA_HUD_NAMES:AREA_HUD_NAMES, stepPlazaAnimals:stepPlazaAnimals, makePlazaAnimals:makePlazaAnimals, BIRD_PERCHES:BIRD_PERCHES, MP:MP, mpTick:mpTick, mpCurArea:mpCurArea, mpConnect:mpConnect, mpJoin:mpJoin, mpLeave:mpLeave, mpSendChat:mpSendChat, mpOpenPrompt:mpOpenPrompt, mpClosePrompt:mpClosePrompt, mpCancelPrompt:mpCancelPrompt, mpHandleMsg:mpHandleMsg, mpAddPeer:mpAddPeer, mpPeerList:mpPeerList, drawPeer:drawPeer, mpMyAvatar:mpMyAvatar };
+  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, PLAZA_GATE:PLAZA_GATE, PLAZA_BACK:PLAZA_BACK, TAVERN_DOOR:TAVERN_DOOR, FOUNTAIN:FOUNTAIN, TAVERN_NPC:TAVERN_NPC, TAVERN_W:TAVERN_W, TAVERN_H:TAVERN_H, enterTavern:enterTavern, exitTavern:exitTavern, startTavernDialog:startTavernDialog, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, customSave:customSave, customDef:customDef, selectCustomChibi:selectCustomChibi, registerCustomChibi:registerCustomChibi, chooseCustomClass:chooseCustomClass, verifyPetgenImage:verifyPetgenImage, verifyPetgenFull:verifyPetgenFull, customSheetFromFile:customSheetFromFile, customFlipX:customFlipX, presetFlipX:presetFlipX, onCustomFile:onCustomFile, customReg:customReg, CUSTOM_KEY:CUSTOM_KEY, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack, FINISHERS:FINISHERS, stepFinSeq:stepFinSeq, bossBodyRed:bossBodyRed, bossAtkMul:bossAtkMul, bossStateLabels:bossStateLabels, readingOrder:readingOrder, drawBossOverlay:drawBossOverlay, LEAVE_REASONS:LEAVE_REASONS, leavePartyForPlaza:leavePartyForPlaza, rejoinPartyFromPlaza:rejoinPartyFromPlaza, REJOIN_LINES:REJOIN_LINES, spendLate:spendLate, getLate:getLate, AREA_W:AREA_W, AREA_H:AREA_H, PLAZA_BUILDINGS:PLAZA_BUILDINGS, ONLINE_GATE:ONLINE_GATE, shopDoor:shopDoor, shopState:shopState, openShop:openShop, closeShop:closeShop, renderShop:renderShop, buyItem:buyItem, buyWeapon:buyWeapon, buyArmor:buyArmor, SHOP_WEAPONS:SHOP_WEAPONS, ARMORS:ARMORS, SHOP_SAVE:SHOP_SAVE, armorOf:armorOf, applyArmor:applyArmor, equipArmor:equipArmor, allWeapons:allWeapons, isShopWeapon:isShopWeapon, POTION_MAX:POTION_MAX, ANTIDOTE_MAX:ANTIDOTE_MAX, applyPoison:applyPoison, stepPoison:stepPoison, useAntidoteOn:useAntidoteOn, anyPoisoned:anyPoisoned, innState:innState, openInn:openInn, closeInn:closeInn, makeTransferCode:makeTransferCode, applyTransferCode:applyTransferCode, TRANSFER_KEYS:TRANSFER_KEYS, areaHudName:areaHudName, AREA_HUD_NAMES:AREA_HUD_NAMES, stepPlazaAnimals:stepPlazaAnimals, makePlazaAnimals:makePlazaAnimals, BIRD_PERCHES:BIRD_PERCHES, MP:MP, mpTick:mpTick, mpCurArea:mpCurArea, mpConnect:mpConnect, mpJoin:mpJoin, mpLeave:mpLeave, mpSendChat:mpSendChat, mpOpenPrompt:mpOpenPrompt, mpClosePrompt:mpClosePrompt, mpCancelPrompt:mpCancelPrompt, mpHandleMsg:mpHandleMsg, mpAddPeer:mpAddPeer, mpPeerList:mpPeerList, drawPeer:drawPeer, mpMyAvatar:mpMyAvatar, MP_PRESETS:MP_PRESETS, mpSendPreset:mpSendPreset, MP_CUSTOM:MP_CUSTOM, get MP_ORDER(){ return MP_ORDER; }, MP_ORDER_KEY:MP_ORDER_KEY, MP_CUSTOM_MAX:MP_CUSTOM_MAX, MP_CUSTOM_LEN:MP_CUSTOM_LEN, MP_CUSTOM_KEY:MP_CUSTOM_KEY, mpCustomSaveAt:mpCustomSaveAt, mpCustomDeleteAt:mpCustomDeleteAt, mpToggleCustomPanel:mpToggleCustomPanel, get MP_CUSTOM_OPEN(){ return MP_CUSTOM_OPEN; }, RD:RD, enterRaid:enterRaid, exitRaid:exitRaid, raidRevive:raidRevive, RAID_EXIT:RAID_EXIT, mpFinCast:mpFinCast, raidOnState:raidOnState, stepRaidSync:stepRaidSync, drawRaidBoss:drawRaidBoss, raidTetherLimit:raidTetherLimit };
 </script>
 </body>
 </html>
