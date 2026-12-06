@@ -122,6 +122,20 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
 #customClassBtns .prBtn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;background:rgba(44,33,69,.9);color:#f3e9ff;box-shadow:none;text-shadow:0 1px 3px rgba(0,0,0,.85)}
 #customClassBtns .prName{font-weight:800;font-size:14px}
 #customClassBtns .prStat{font-size:10.5px;color:#cbb8ec}
+#mpOv{position:absolute;inset:8px;background:rgba(20,14,34,.93);border:1px solid rgba(255,217,77,.35);border-radius:10px;display:none;z-index:10;padding:14px;color:#f3e9ff;text-align:left;flex-direction:column;text-shadow:0 1px 3px rgba(0,0,0,.85)}
+#mpOv .mpTitle{font-size:17px;font-weight:800;color:#ffd94d;margin-bottom:8px}
+#mpOv .mpAsk{font-size:12.5px;line-height:1.7;margin:0 0 6px}
+#mpOv label{font-size:12px;display:block;margin-top:10px}
+#mpOv input{width:100%;box-sizing:border-box;margin-top:4px;padding:9px;font-size:15px;border-radius:6px;border:1px solid rgba(255,217,77,.4);background:rgba(10,6,20,.85);color:#fff}
+#mpOv .mpRow{display:flex;gap:8px;margin-top:16px}
+#mpOv .mpRow button{flex:1;padding:11px 6px;font-weight:800}
+#mpMsg{font-size:12px;margin-top:10px;line-height:1.6;color:#ffb3b3;min-height:1em}
+#mpBar{margin-top:8px;background:rgba(20,14,34,.88);border:1px solid rgba(255,217,77,.25);border-radius:8px;padding:8px}
+#mpLog{font-size:11.5px;line-height:1.55;color:#d9ccf5;white-space:pre-line;margin-bottom:6px}
+#mpLog:empty{display:none}
+#mpBar .mpRow2{display:flex;gap:6px;align-items:center}
+#mpStatus{font-size:11.5px;color:#cbb8ec;flex:0 1 auto}
+#mpChatInput{flex:1;min-width:0;padding:8px;font-size:14px;border-radius:6px;border:1px solid rgba(255,217,77,.35);background:rgba(10,6,20,.85);color:#fff}
 </style>
 </head>
 <body>
@@ -191,6 +205,26 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
     <input type="file" id="customFile" accept="image/png" style="display:none">
   </div>
 </div>
+<div id="mpOv">
+  <div class="mpTitle">みんなと顔合わせ</div>
+  <p class="mpAsk">噴水広場と酒場では、オンラインで他のプレイヤーと顔合わせできます<br>名前を入れて参加してください<br>特別な名前（魔王や星狼、ぎゅーたん など）を使う時は、合言葉も必要です</p>
+  <label>名前<input id="mpName" type="text" maxlength="12" autocomplete="off"></label>
+  <label>合言葉（特別な名前の時だけ）<input id="mpPass" type="password" autocomplete="off"></label>
+  <div class="mpRow">
+    <button type="button" id="btnMpJoin2">参加する</button>
+    <button type="button" id="btnMpCancel">やめておく</button>
+  </div>
+  <div id="mpMsg"></div>
+</div>
+</div>
+<div id="mpBar" style="display:none">
+  <div id="mpLog"></div>
+  <div class="mpRow2">
+    <span id="mpStatus">オンライン：未参加</span>
+    <button type="button" id="btnMpJoin">オンライン参加</button>
+    <input id="mpChatInput" type="text" maxlength="120" placeholder="みんなに話しかける" style="display:none" autocomplete="off">
+    <button type="button" id="btnMpSend" style="display:none">言う</button>
+  </div>
 </div>
 <div class="row">
   <button class="skill" id="btnSlash">魔剣連斬</button>
@@ -2436,8 +2470,11 @@ function drawTavernRoom(){
   ctx.fillStyle = '#fff'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
   var dl = tavernPt(TAVERN_W/2, TAVERN_H);
   ctx.fillText('出る', dl[0], dl[1] + 22);
-  /* 主人公 */
+  /* 主人公と、オンラインの相手（奥の相手は先に、手前の相手は後に描く） */
+  var tPeers = mpPeerList();
+  tPeers.forEach(function(pp){ if(pp.y <= G.ctrl.y) drawPeer(pp); });
   drawChibi(G.ctrl);
+  tPeers.forEach(function(pp){ if(pp.y > G.ctrl.y) drawPeer(pp); });
   /* 部屋名 */
   ctx.fillStyle = '#fff'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
   ctx.fillText('酒場', W/2, 40);
@@ -3769,6 +3806,7 @@ if(OP_YOUTUBE_ID) document.getElementById('btnOp').style.display = '';
 function step(dt){
   if(!G) return;
   G.t += dt;
+  mpTick(dt);
   if(G.shake > 0) G.shake -= dt;
   if(G.slashCd > 0) G.slashCd -= dt;
   if(G.msgTimer > 0) G.msgTimer -= dt;
@@ -4693,6 +4731,7 @@ function drawField(){
   G.mobs.forEach(function(mo){ draws.push({y:skey(mo.x, mo.y), f:function(){ drawMob(mo); }}); });
   if(G.area === 'plaza' && G.animals){ G.animals.forEach(function(an){ (function(aa){ draws.push({y:skey(aa.x, aa.y), f:function(){ drawAnimal(aa); }}); })(an); }); }
   party().forEach(function(mb){ draws.push({y:skey(mb.x, mb.y), f:function(){ drawChibi(mb); }}); });
+  if(G.area === 'plaza') mpPeerDrawList(draws);
   if(G.area === 1) draws.push({y:skey(MON_SPOT.x - 92, MON_SPOT.y - 6), f:function(){ drawHut(); }});
   if(G.area === 1 && G.monster && !G.monsterJoined) draws.push({y:skey(G.monster.x, G.monster.y), f:function(){ drawChibi(G.monster); }});
   if(!G.joined.sero) draws.push({y:skey(G.sero.x, G.sero.y), f:function(){ drawChibi(G.sero); }});
@@ -5131,10 +5170,394 @@ function loop(ts){
 freshGame();
 requestAnimationFrame(loop);
 
+/* ---------- オンライン顔合わせ（噴水広場・酒場のみ／中継サーバー方式） ----------
+   接続先は wss://mp.trailer-project.com 。エリアの外では接続しない。
+   サーバーに繋がらない時は、シングルプレイを妨げず静かに諦める。 */
+var MP_URL = 'wss://mp.trailer-project.com';
+var MP_NAME_KEY = 'braveMpNameV1';
+var MP = {
+  ws:null, phase:'off', myId:null, area:null, peers:{}, log:[],
+  name:'', passcode:'', joinError:'',
+  lastPosMs:0, sentX:null, sentY:null, sentDir:'',
+  failCount:0, retryAt:0, promptArmed:true, gameRef:null, uiKey:''
+};
+function mpWsCtor(){ try { return (typeof WebSocket !== 'undefined') ? WebSocket : null; } catch(e){ return null; } }
+function mpCurArea(){
+  if(!G) return null;
+  if(G.mode === 'tavern') return 'tavern';
+  if(G.mode === 'field' && G.area === 'plaza') return 'plaza';
+  return null;
+}
+function mpDirProto(dir4){ return dir4 === 'back' ? 'up' : dir4 === 'left' ? 'left' : dir4 === 'right' ? 'right' : 'down'; }
+function mpDir4(dir){ return dir === 'up' ? 'back' : dir === 'left' ? 'left' : dir === 'right' ? 'right' : 'front'; }
+function mpMyPos(){
+  var p = (G && (G.ctrl || G.player)) || {x:0, y:0, dir4:'front'};
+  return {x:Math.round(p.x), y:Math.round(p.y), dir:mpDirProto(p.dir4)};
+}
+function mpShrinkAvatar(){
+  try{
+    var im = IMG.custom_chibi;
+    if(!im || !im.naturalWidth || !im.naturalHeight) return null;
+    var cv = document.createElement('canvas');
+    var h = 96, w = Math.max(1, Math.round(h * im.naturalWidth / im.naturalHeight));
+    cv.width = w; cv.height = h;
+    var c2 = cv.getContext('2d');
+    if(!c2 || !c2.drawImage) return null;
+    c2.drawImage(im, 0, 0, w, h);
+    if(typeof cv.toDataURL !== 'function') return null;
+    var d = cv.toDataURL('image/webp', 0.85);
+    return (typeof d === 'string' && d.indexOf('data:image/') === 0 && d.length <= 69000) ? d : null;
+  }catch(e){ return null; }
+}
+function mpMyAvatar(){
+  var p = G ? G.player : null;
+  if(p && p.preset && p.preset !== 'custom') return {kind:'preset', id:p.preset};
+  var v = customSave();
+  if(v && v.img){
+    if(v.img.length <= 69000) return {kind:'custom', data:v.img};
+    var small = mpShrinkAvatar();
+    if(small) return {kind:'custom', data:small};
+  }
+  return {kind:'preset', id:'m_warrior'};
+}
+function mpAddPeer(pv){
+  if(!pv || pv.id == null || pv.id === MP.myId) return null;
+  var peer = MP.peers[pv.id];
+  if(!peer){
+    peer = {id:pv.id, name:'ゲスト', x:0, y:0, tx:0, ty:0, dir4:'front', walk:0, moving:false,
+      bubble:'', bubbleT:0, preset:null, img:null,
+      m:{kind:'player', preset:'m_warrior', dir4:'front', x:0, y:0, walk:0, animT:9, down:false, invuln:0, bubble:'', bubbleT:0, face:1}};
+    MP.peers[pv.id] = peer;
+  }
+  peer.name = pv.name || 'ゲスト';
+  peer.x = peer.tx = (typeof pv.x === 'number') ? pv.x : 0;
+  peer.y = peer.ty = (typeof pv.y === 'number') ? pv.y : 0;
+  peer.dir4 = mpDir4(pv.dir);
+  if(pv.avatar && pv.avatar.kind === 'custom' && typeof pv.avatar.data === 'string' && pv.avatar.data.indexOf('data:image/') === 0){
+    peer.preset = null;
+    if(!peer.img || peer.img.__for !== pv.avatar.data){
+      var im = null;
+      try { im = new Image(); im.src = pv.avatar.data; im.__for = pv.avatar.data; } catch(e){ im = null; }
+      peer.img = im;
+    }
+  } else {
+    peer.img = null;
+    peer.preset = (pv.avatar && typeof pv.avatar.id === 'string') ? pv.avatar.id : 'm_warrior';
+    peer.m.preset = peer.preset;
+  }
+  return peer;
+}
+function mpPeerList(){
+  var out = [];
+  for(var k in MP.peers) out.push(MP.peers[k]);
+  out.sort(function(a, b){ return a.id - b.id; });
+  return out;
+}
+function mpLogPush(name, text, sys){
+  MP.log.push({name:name, text:text, sys:!!sys});
+  if(MP.log.length > 30) MP.log.splice(0, MP.log.length - 30);
+  mpRenderLog();
+}
+function mpRenderLog(){
+  var el = document.getElementById('mpLog'); if(!el) return;
+  var lines = MP.log.slice(-5).map(function(en){
+    return en.sys ? '（' + en.text + '）' : (en.name + '：' + en.text);
+  });
+  el.textContent = lines.join('\n');
+}
+function mpOnChat(j){
+  var text = (typeof j.text === 'string') ? j.text : '';
+  if(!text) return;
+  var disp = text.length > 26 ? text.slice(0, 26) + '…' : text;
+  if(j.id === MP.myId){
+    if(G && G.ctrl){ G.ctrl.bubble = disp; G.ctrl.bubbleT = 3; }
+  } else {
+    var pr = MP.peers[j.id];
+    if(pr){ pr.bubble = disp; pr.bubbleT = 3; }
+  }
+  mpLogPush(j.name || '', text, false);
+}
+function mpOnError(code){
+  if(code === 'reserved_name') MP.joinError = 'その名前は合言葉が必要です　合言葉を入れて、もう一度お試しください';
+  else if(code === 'name_in_use') MP.joinError = 'その名前は今オンラインです　別の名前でお試しください';
+  else if(code === 'chat_too_long'){ mpLogPush('', '長すぎて送れませんでした（120文字まで）', true); return; }
+  else if(code === 'rate_limited'){ mpLogPush('', '少し間をあけてから送ってください', true); return; }
+  else return;
+  if(MP.phase === 'connecting'){ MP.phase = 'prompt'; mpShowPromptError(); }
+}
+function mpHandleMsg(j){
+  if(!j || typeof j.type !== 'string') return;
+  if(j.type === 'welcome'){
+    MP.myId = j.id; MP.area = j.area; MP.phase = 'joined'; MP.failCount = 0; MP.joinError = '';
+    MP.peers = {};
+    (j.peers || []).forEach(function(pv){ mpAddPeer(pv); });
+    MP.sentX = null; MP.sentY = null; MP.sentDir = '';
+    mpClosePrompt();
+    mpLogPush('', 'オンラインにつながりました', true);
+  } else if(j.type === 'join'){
+    if(j.peer) mpAddPeer(j.peer);
+  } else if(j.type === 'pos'){
+    var pr = MP.peers[j.id];
+    if(pr){ pr.tx = j.x; pr.ty = j.y; pr.dir4 = mpDir4(j.dir); }
+  } else if(j.type === 'leave'){
+    if(MP.peers[j.id]) delete MP.peers[j.id];
+  } else if(j.type === 'chat'){
+    mpOnChat(j);
+  } else if(j.type === 'error'){
+    mpOnError(j.code);
+  }
+  MP.uiKey = '';
+}
+function mpSendRaw(o){
+  if(MP.ws && MP.ws.readyState === 1){
+    try { MP.ws.send(JSON.stringify(o)); return true; } catch(e){}
+  }
+  return false;
+}
+function mpCloseWs(){
+  if(!MP.ws) return;
+  var ws = MP.ws; MP.ws = null;
+  try { ws.onopen = null; ws.onmessage = null; ws.onclose = null; ws.onerror = null; } catch(e){}
+  try { ws.close(); } catch(e){}
+}
+function mpOnClose(){
+  if(MP.phase === 'joined' || MP.phase === 'connecting'){
+    MP.phase = 'failed'; MP.failCount++;
+    MP.retryAt = Date.now() + 30000;
+    MP.peers = {}; MP.myId = null;
+    mpClosePrompt();
+    mpLogPush('', '接続が切れました', true);
+  }
+  MP.uiKey = '';
+}
+function mpConnect(area){
+  var Ctor = mpWsCtor();
+  if(!Ctor){ MP.phase = 'failed'; MP.failCount++; MP.retryAt = Date.now() + 60000; MP.uiKey = ''; return; }
+  mpCloseWs();
+  MP.phase = 'connecting'; MP.area = area; MP.joinError = '';
+  var ws = null;
+  try { ws = new Ctor(MP_URL); } catch(e){ ws = null; }
+  if(!ws){ MP.phase = 'failed'; MP.failCount++; MP.retryAt = Date.now() + 30000; MP.uiKey = ''; return; }
+  MP.ws = ws;
+  ws.onopen = function(){
+    if(MP.ws !== ws) return;
+    var pos = mpMyPos();
+    var payload = {type:'join', name:MP.name, area:MP.area, avatar:mpMyAvatar(), x:pos.x, y:pos.y, dir:pos.dir};
+    if(MP.passcode) payload.passcode = MP.passcode;
+    mpSendRaw(payload);
+  };
+  ws.onmessage = function(ev){
+    if(MP.ws !== ws) return;
+    var j = null;
+    try { j = JSON.parse(ev.data); } catch(e){ return; }
+    mpHandleMsg(j);
+  };
+  ws.onclose = function(){
+    if(MP.ws !== ws) return;
+    MP.ws = null;
+    mpOnClose();
+  };
+  ws.onerror = function(){};
+  MP.uiKey = '';
+}
+function mpLeave(){
+  if(MP.ws && MP.phase === 'joined') mpSendRaw({type:'leave'});
+  MP.phase = 'off'; MP.myId = null; MP.peers = {}; MP.area = null;
+  mpCloseWs();
+  mpClosePrompt();
+  MP.uiKey = '';
+}
+function mpSetPromptMsg(t){
+  var m = document.getElementById('mpMsg'); if(m) m.textContent = t || '';
+}
+function mpOpenPrompt(){
+  var area = mpCurArea(); if(!area) return;
+  if(MP.phase === 'off' || MP.phase === 'failed') MP.phase = 'prompt';
+  var ov = document.getElementById('mpOv'); if(ov) ov.style.display = 'flex';
+  var nameEl = document.getElementById('mpName');
+  if(nameEl && !nameEl.value){
+    var saved = '';
+    try { saved = localStorage.getItem(MP_NAME_KEY) || ''; } catch(e){}
+    nameEl.value = saved || 'ゲスト';
+  }
+  mpSetPromptMsg(MP.joinError || '');
+  var btn = document.getElementById('btnMpJoin2'); if(btn) btn.disabled = false;
+  MP.uiKey = '';
+}
+function mpShowPromptError(){
+  var ov = document.getElementById('mpOv'); if(ov) ov.style.display = 'flex';
+  mpSetPromptMsg(MP.joinError);
+  var btn = document.getElementById('btnMpJoin2'); if(btn) btn.disabled = false;
+  MP.uiKey = '';
+}
+function mpClosePrompt(){
+  var ov = document.getElementById('mpOv'); if(ov) ov.style.display = 'none';
+  if(MP.phase === 'prompt') MP.phase = 'off';
+}
+function mpCancelPrompt(){
+  MP.promptArmed = false; MP.joinError = '';
+  if(MP.phase === 'connecting' || MP.phase === 'joined') mpLeave();
+  else mpClosePrompt();
+  MP.uiKey = '';
+}
+function mpJoin(){
+  var nameEl = document.getElementById('mpName');
+  var passEl = document.getElementById('mpPass');
+  var name = (nameEl && nameEl.value) ? String(nameEl.value).replace(/\s+/g, ' ').trim() : '';
+  if(!name) name = 'ゲスト';
+  if(name.length > 12) name = name.slice(0, 12);
+  MP.name = name;
+  MP.passcode = (passEl && passEl.value) ? String(passEl.value) : '';
+  try { localStorage.setItem(MP_NAME_KEY, name); } catch(e){}
+  var area = mpCurArea();
+  if(!area){ mpClosePrompt(); return; }
+  mpSetPromptMsg('接続中…');
+  var btn = document.getElementById('btnMpJoin2'); if(btn) btn.disabled = true;
+  mpConnect(area);
+}
+function mpSendChat(){
+  var inp = document.getElementById('mpChatInput'); if(!inp) return;
+  var text = inp.value ? String(inp.value).replace(/\s+/g, ' ').trim() : '';
+  if(!text) return;
+  if(text.length > 120){ mpLogPush('', '長すぎて送れませんでした（120文字まで）', true); return; }
+  if(MP.phase !== 'joined') return;
+  if(mpSendRaw({type:'chat', text:text})) inp.value = '';
+}
+function mpSendMove(area){
+  var pos = mpMyPos();
+  MP.peers = {}; MP.area = area;
+  MP.sentX = null; MP.sentY = null; MP.sentDir = '';
+  mpSendRaw({type:'move_area', area:area, x:pos.x, y:pos.y, dir:pos.dir});
+}
+function mpTick(dt){
+  if(!G) return;
+  if(MP.gameRef !== G){
+    if(MP.ws || MP.phase !== 'off'){ MP.phase = 'off'; MP.peers = {}; MP.myId = null; mpCloseWs(); mpClosePrompt(); }
+    MP.gameRef = G; MP.promptArmed = true;
+  }
+  var cur = mpCurArea();
+  if(!cur){
+    if(MP.phase !== 'off' || MP.ws) mpLeave();
+    MP.promptArmed = true;
+    mpUiTick(null);
+    return;
+  }
+  if(MP.phase === 'off' && MP.promptArmed && mpWsCtor()){
+    MP.promptArmed = false;
+    mpOpenPrompt();
+  }
+  if(MP.phase === 'joined' && MP.area && MP.area !== cur){
+    mpSendMove(cur);
+  } else if(MP.phase === 'connecting' && MP.area && MP.area !== cur){
+    mpCloseWs(); MP.phase = 'off';
+    if(MP.name) mpConnect(cur);
+  }
+  if(MP.phase === 'failed' && MP.failCount <= 3 && MP.name && Date.now() >= MP.retryAt){
+    mpConnect(cur);
+  }
+  mpPeerList().forEach(function(peer){
+    var dx = peer.tx - peer.x, dy = peer.ty - peer.y;
+    var d = Math.hypot(dx, dy);
+    if(d > 320){ peer.x = peer.tx; peer.y = peer.ty; peer.moving = false; }
+    else if(d > 1){
+      var sp = 240 * dt; if(sp > d) sp = d;
+      peer.x += dx / d * sp; peer.y += dy / d * sp;
+      peer.walk += dt * 9; peer.moving = true;
+    } else peer.moving = false;
+    if(peer.bubbleT > 0) peer.bubbleT -= dt;
+  });
+  if(MP.phase === 'joined'){
+    var now = Date.now();
+    var pos = mpMyPos();
+    if(now - MP.lastPosMs >= 120 && (MP.sentX !== pos.x || MP.sentY !== pos.y || MP.sentDir !== pos.dir)){
+      if(mpSendRaw({type:'pos', x:pos.x, y:pos.y, dir:pos.dir})){
+        MP.lastPosMs = now; MP.sentX = pos.x; MP.sentY = pos.y; MP.sentDir = pos.dir;
+      }
+    }
+  }
+  mpUiTick(cur);
+}
+function mpUiTick(cur){
+  var bar = document.getElementById('mpBar'); if(!bar) return;
+  if(!cur){
+    if(bar.style.display !== 'none') bar.style.display = 'none';
+    MP.uiKey = '';
+    return;
+  }
+  if(bar.style.display === 'none') bar.style.display = '';
+  var st = '';
+  if(MP.phase === 'joined') st = 'オンライン：' + (mpPeerList().length + 1) + '人で顔合わせ中';
+  else if(MP.phase === 'connecting') st = 'オンライン：接続中…';
+  else if(MP.phase === 'prompt') st = 'オンライン：参加の受付中';
+  else if(MP.phase === 'failed') st = 'オフライン：今はつながりません';
+  else st = 'オンライン：未参加';
+  var key = st + '|' + MP.phase;
+  if(key === MP.uiKey) return;
+  MP.uiKey = key;
+  var stEl = document.getElementById('mpStatus'); if(stEl) stEl.textContent = st;
+  var jb = document.getElementById('btnMpJoin');
+  if(jb) jb.style.display = (MP.phase === 'off' || MP.phase === 'failed') ? '' : 'none';
+  var inp = document.getElementById('mpChatInput');
+  if(inp) inp.style.display = (MP.phase === 'joined') ? '' : 'none';
+  var sb = document.getElementById('btnMpSend');
+  if(sb) sb.style.display = (MP.phase === 'joined') ? '' : 'none';
+}
+function drawPeer(peer){
+  var x = vx(peer.x, peer.y), y = vy(peer.x, peer.y);
+  if(peer.preset){
+    var m = peer.m;
+    m.x = peer.x; m.y = peer.y; m.dir4 = peer.dir4;
+    m.walk = peer.moving ? peer.walk : 0;
+    m.bubble = peer.bubble; m.bubbleT = peer.bubbleT;
+    m.face = (peer.dir4 === 'left') ? -1 : 1;
+    drawChibi(m);
+  } else {
+    var bob = peer.moving ? Math.sin(peer.walk) * 2.2 : 0;
+    var yy = y + bob;
+    groundShadow(x, y + 15, 18, 6);
+    var im = peer.img;
+    if(imgOk(im)){
+      var SH = 66, SW = SH * im.naturalWidth / im.naturalHeight;
+      ctx.save();
+      if(peer.dir4 === 'left'){ ctx.translate(x, 0); ctx.scale(-1, 1); ctx.translate(-x, 0); }
+      ctx.drawImage(im, x - SW / 2, yy + 19 - SH, SW, SH);
+      ctx.restore();
+    } else {
+      drawPlayerShape({face:(peer.dir4 === 'left') ? -1 : 1, animT:9, x:peer.x, y:peer.y}, x, yy);
+    }
+    if(peer.bubbleT > 0) drawBubble(x, yy - 54, peer.bubble, peer.bubbleT);
+  }
+  var ny = y - (peer.bubbleT > 0 ? 88 : 58);
+  ctx.save();
+  ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(20,12,30,0.85)';
+  ctx.strokeText(peer.name, x, ny);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(peer.name, x, ny);
+  ctx.restore();
+}
+function mpPeerDrawList(draws){
+  mpPeerList().forEach(function(peer){
+    (function(pp){ draws.push({y:skey(pp.x, pp.y), f:function(){ drawPeer(pp); }}); })(peer);
+  });
+}
+(function(){
+  var jb = document.getElementById('btnMpJoin');
+  if(jb) jb.addEventListener('click', function(){ MP.joinError = ''; mpOpenPrompt(); });
+  var j2 = document.getElementById('btnMpJoin2');
+  if(j2) j2.addEventListener('click', mpJoin);
+  var cx = document.getElementById('btnMpCancel');
+  if(cx) cx.addEventListener('click', mpCancelPrompt);
+  var sb = document.getElementById('btnMpSend');
+  if(sb) sb.addEventListener('click', mpSendChat);
+  var inp = document.getElementById('mpChatInput');
+  if(inp) inp.addEventListener('keydown', function(e){ if(e && e.key === 'Enter'){ if(e.preventDefault) e.preventDefault(); mpSendChat(); } });
+})();
+
 /* テスト用ハンドル */
 var TEX_STATS = {rock:0, earth:0, steps:0};
 window.__BR = { get G(){ return G; }, IMG:IMG, freshGame:freshGame, step:step, enterBoss:enterBoss,
-  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, PLAZA_GATE:PLAZA_GATE, PLAZA_BACK:PLAZA_BACK, TAVERN_DOOR:TAVERN_DOOR, FOUNTAIN:FOUNTAIN, TAVERN_NPC:TAVERN_NPC, TAVERN_W:TAVERN_W, TAVERN_H:TAVERN_H, enterTavern:enterTavern, exitTavern:exitTavern, startTavernDialog:startTavernDialog, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, customSave:customSave, customDef:customDef, selectCustomChibi:selectCustomChibi, registerCustomChibi:registerCustomChibi, chooseCustomClass:chooseCustomClass, verifyPetgenImage:verifyPetgenImage, verifyPetgenFull:verifyPetgenFull, customSheetFromFile:customSheetFromFile, customFlipX:customFlipX, presetFlipX:presetFlipX, onCustomFile:onCustomFile, customReg:customReg, CUSTOM_KEY:CUSTOM_KEY, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack, FINISHERS:FINISHERS, stepFinSeq:stepFinSeq, bossBodyRed:bossBodyRed, bossAtkMul:bossAtkMul, bossStateLabels:bossStateLabels, readingOrder:readingOrder, drawBossOverlay:drawBossOverlay, LEAVE_REASONS:LEAVE_REASONS, leavePartyForPlaza:leavePartyForPlaza, rejoinPartyFromPlaza:rejoinPartyFromPlaza, stepPlazaAnimals:stepPlazaAnimals, makePlazaAnimals:makePlazaAnimals, BIRD_PERCHES:BIRD_PERCHES };
+  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, PLAZA_GATE:PLAZA_GATE, PLAZA_BACK:PLAZA_BACK, TAVERN_DOOR:TAVERN_DOOR, FOUNTAIN:FOUNTAIN, TAVERN_NPC:TAVERN_NPC, TAVERN_W:TAVERN_W, TAVERN_H:TAVERN_H, enterTavern:enterTavern, exitTavern:exitTavern, startTavernDialog:startTavernDialog, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, customSave:customSave, customDef:customDef, selectCustomChibi:selectCustomChibi, registerCustomChibi:registerCustomChibi, chooseCustomClass:chooseCustomClass, verifyPetgenImage:verifyPetgenImage, verifyPetgenFull:verifyPetgenFull, customSheetFromFile:customSheetFromFile, customFlipX:customFlipX, presetFlipX:presetFlipX, onCustomFile:onCustomFile, customReg:customReg, CUSTOM_KEY:CUSTOM_KEY, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack, FINISHERS:FINISHERS, stepFinSeq:stepFinSeq, bossBodyRed:bossBodyRed, bossAtkMul:bossAtkMul, bossStateLabels:bossStateLabels, readingOrder:readingOrder, drawBossOverlay:drawBossOverlay, LEAVE_REASONS:LEAVE_REASONS, leavePartyForPlaza:leavePartyForPlaza, rejoinPartyFromPlaza:rejoinPartyFromPlaza, stepPlazaAnimals:stepPlazaAnimals, makePlazaAnimals:makePlazaAnimals, BIRD_PERCHES:BIRD_PERCHES, MP:MP, mpTick:mpTick, mpCurArea:mpCurArea, mpConnect:mpConnect, mpJoin:mpJoin, mpLeave:mpLeave, mpSendChat:mpSendChat, mpOpenPrompt:mpOpenPrompt, mpClosePrompt:mpClosePrompt, mpCancelPrompt:mpCancelPrompt, mpHandleMsg:mpHandleMsg, mpAddPeer:mpAddPeer, mpPeerList:mpPeerList, drawPeer:drawPeer, mpMyAvatar:mpMyAvatar };
 </script>
 </body>
 </html>
