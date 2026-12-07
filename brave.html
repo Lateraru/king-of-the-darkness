@@ -389,6 +389,44 @@ function makeDarkMap(){
   } catch(e){ return null; }
 }
 /* 噴水広場の地面：明るい石畳をプログラム生成したキャンバス */
+function makeRoadMap(){
+  try {
+    var cv = document.createElement('canvas'); cv.width = MAP_PX_W; cv.height = MAP_PX_H;
+    var c2 = cv.getContext('2d'); if(!c2) return null;
+    c2.fillStyle = '#7d6c3e'; c2.fillRect(0, 0, MAP_PX_W, MAP_PX_H);
+    var sx = MAP_PX_W/TCOLS4, sy = MAP_PX_H/TROWS4;
+    for(var gy = 0; gy < TROWS4; gy++) for(var gx = 0; gx < TCOLS4; gx++){
+      var h = tileHash(gx*3+41, gy*5+13) % 5;
+      c2.fillStyle = ['#87743f', '#7d6c3e', '#8f7c46', '#75643a', '#83703f'][h < 0 ? -h : h];
+      c2.fillRect(Math.floor(gx*sx), Math.floor(gy*sy), Math.ceil(sx), Math.ceil(sy));
+    }
+    var seed = 123; function rnd(){ seed = (seed*16807) % 2147483647; return seed/2147483647; }
+    for(var i = 0; i < 5200; i++){
+      c2.fillStyle = rnd() < 0.5 ? 'rgba(255,240,200,0.05)' : 'rgba(40,26,8,0.14)';
+      c2.fillRect(rnd()*MAP_PX_W, rnd()*MAP_PX_H, 2.2, 2.2);
+    }
+    /* 乾いた草の房 */
+    for(var t = 0; t < 900; t++){
+      var tx2 = rnd()*MAP_PX_W, ty2 = rnd()*MAP_PX_H;
+      c2.strokeStyle = 'rgba(214,186,110,0.5)'; c2.lineWidth = 1.2;
+      c2.beginPath(); c2.moveTo(tx2, ty2); c2.lineTo(tx2 - 2 + rnd()*4, ty2 - 5 - rnd()*4); c2.stroke();
+    }
+    /* 街道：ワールド y 1140〜1260 の石畳 */
+    var ry0 = 1140/AREA_H[4]*MAP_PX_H, ry1 = 1260/AREA_H[4]*MAP_PX_H;
+    c2.fillStyle = '#6d5b34'; c2.fillRect(0, ry0 - 7, MAP_PX_W, (ry1 - ry0) + 14);
+    c2.fillStyle = '#9a8d76'; c2.fillRect(0, ry0, MAP_PX_W, ry1 - ry0);
+    var sw2 = 46, sh2 = (ry1 - ry0)/3;
+    for(var row = 0; row < 3; row++) for(var col = -1; col < MAP_PX_W/sw2 + 1; col++){
+      var ox = col*sw2 + (row % 2 ? sw2/2 : 0), oy = ry0 + row*sh2;
+      var hh = tileHash(col*7+row, row*3+2) % 4;
+      c2.fillStyle = ['#a3967c', '#998a6e', '#aca084', '#94876b'][hh < 0 ? -hh : hh];
+      c2.fillRect(ox + 1.5, oy + 1.5, sw2 - 3, sh2 - 3);
+    }
+    c2.strokeStyle = 'rgba(30,16,12,0.5)'; c2.lineWidth = 10; c2.strokeRect(5, 5, MAP_PX_W - 10, MAP_PX_H - 10);
+    cv.__cv = true;
+    return cv;
+  } catch(e){ return null; }
+}
 function makePlazaMap(){
   try {
     var cv = document.createElement('canvas'); cv.width = MAP_PX_W; cv.height = MAP_PX_H;
@@ -476,6 +514,10 @@ function groundImg(){
   if(G && G.area === 3){
     if(!IMG.darkmap && !IMG.__darkTried){ IMG.__darkTried = 1; IMG.darkmap = makeDarkMap(); }
     if(IMG.darkmap) return IMG.darkmap;
+  }
+  if(G && G.area === 4){
+    if(!IMG.roadmap && !IMG.__roadTried){ IMG.__roadTried = 1; IMG.roadmap = makeRoadMap(); }
+    if(IMG.roadmap) return IMG.roadmap;
   }
   if(G && G.area === 'plaza'){
     if(!IMG.plazamap && !IMG.__plazaTried){ IMG.__plazaTried = 1; IMG.plazamap = makePlazaMap(); }
@@ -699,7 +741,7 @@ function spendLate(n){
 
 /* ---------- ゲーム状態 ---------- */
 var WORLD_W = 2080, WORLD_H = 1640, TILE = 40;
-var AREA_W = {1: 3200, 2: 4160, 3: 2880, plaza: 2400, raid: 3200}, AREA_H = {1: 2440, 2: 3240, 3: 2160, plaza: 1600, raid: 1200};
+var AREA_W = {1: 3200, 2: 4160, 3: 2880, 4: 3200, plaza: 2400, raid: 3200}, AREA_H = {1: 2440, 2: 3240, 3: 2160, 4: 2400, plaza: 1600, raid: 1200};
 function areaW(){ return AREA_W[G.area] || AREA_W[1]; }
 function areaH(){ return AREA_H[G.area] || AREA_H[1]; }
 var MAP_PX_W = 1680, MAP_PX_H = 1320;
@@ -732,6 +774,9 @@ var GATE2 = {x: 1760, y: 66, r: 52};
 var GATE2_BACK = {x: 1760, y: AREA_H[2] - 70, r: 52};
 var GATE3 = {x: 2900, y: 66, r: 52};
 var GATE3_BACK = {x: 1440, y: AREA_H[3] - 70, r: 52};
+var GATE4 = {x: AREA_W[3] - 66, y: 1080, r: 52};
+var GATE4_BACK = {x: 66, y: 1200, r: 52};
+var SEKIMON = {x: 1600, y: 1200};
 var CASTLE_DOOR = {x: 1440, y: 190, r: 46};
 /* 噴水広場（将来のオンライン共有スペース：モブなしの安全エリア） */
 var PLAZA_GATE = {x: 480, y: AREA_H[1] - 70, r: 52};
@@ -773,9 +818,9 @@ function shopDoor(type){ for(var i=0;i<PLAZA_BUILDINGS.length;i++) if(PLAZA_BUIL
 /* オンライン挑戦用ゲートの予定地（北東）：今回は場所の確保と案内表示のみ */
 var ONLINE_GATE = {x: 2200, y: 66, r: 52};
 var GYUTAN2_SPOT = {x: 1150, y: 620};
-var AREA_NAMES = {1:'北の森', 2:'門の向こうの荒野', 3:'魔王城周辺', plaza:'噴水広場'};
+var AREA_NAMES = {1:'北の森', 2:'門の向こうの荒野', 3:'魔王城周辺', 4:'王都への街道', plaza:'噴水広場'};
 /* 画面左下に常時出すエリア名（内装モードは部屋名、ボス戦中はそのフィールド側の名前） */
-var AREA_HUD_NAMES = {1:'はじまりの野原', 2:'奥地の野原', 3:'魔王城周辺', plaza:'噴水広場', raid:'共闘エリア'};
+var AREA_HUD_NAMES = {1:'はじまりの野原', 2:'奥地の野原', 3:'魔王城周辺', 4:'王都への街道', plaza:'噴水広場', raid:'共闘エリア'};
 function areaHudName(){
   if(!G) return '';
   if(G.mode === 'hut') return '小屋';
@@ -802,13 +847,15 @@ function goArea(n, entry){
       }).join('\n');
     }
   }
-  if(!G.areaMobs[n]){ G.mobs = []; G.areaMobs[n] = G.mobs; if(n === 2) spawnStage3Mobs(); else if(n === 3) spawnCastleMobs(); }
+  if(!G.areaMobs[n]){ G.mobs = []; G.areaMobs[n] = G.mobs; if(n === 2) spawnStage3Mobs(); else if(n === 3) spawnCastleMobs(); else if(n === 4) spawnRoadMobs(); }
   else G.mobs = G.areaMobs[n];
   G.circle = null; G.steer = null; G.playerMove = null; G.travelCd = 1.0; G.areaBannerT = 2.4;
   if(n === 2 && (G.area2PlayT == null || G.area2PlayT < 0)) G.area2PlayT = G.playT || 0;
   var P = party();
   var ex, ey;
-  if(n === 3){ ex = GATE3_BACK.x; ey = AREA_H[3] - 140; }
+  if(n === 3 && entry === 'gate4'){ ex = GATE4.x - 90; ey = GATE4.y; }
+  else if(n === 4){ ex = GATE4_BACK.x + 90; ey = GATE4_BACK.y; }
+  else if(n === 3){ ex = GATE3_BACK.x; ey = AREA_H[3] - 140; }
   else if(n === 'plaza'){ ex = PLAZA_BACK.x; ey = AREA_H.plaza - 140; }
   else if(n === 1 && entry === 'plaza'){ ex = PLAZA_GATE.x; ey = AREA_H[1] - 140; }
   else if(n === 2 && entry === 'gate3'){ ex = GATE3.x; ey = GATE3.y + 150; }
@@ -1105,6 +1152,38 @@ var FF_CELLS3 = {};
       var k = (cx+dx)+','+(cy+dy); cnt[k] = (cnt[k]||0)+1; } }
   for(var kk in cnt) if(cnt[kk] >= 3) FF_CELLS3[kk] = 1;
 })();
+var TCOLS4 = 80, TROWS4 = 60;
+var HMAP4 = [], RAMPS4 = {};
+(function(){ for(var i = 0; i < TCOLS4*TROWS4; i++) HMAP4.push(0); })();
+var TREES4 = [];
+(function(){ var seed = 41; function rnd(){ seed = (seed*16807) % 2147483647; return seed/2147483647; }
+  for(var i = 0; i < 150; i++){ var x = 60 + rnd()*3080, y = 80 + rnd()*2260;
+    if(y > 1060 && y < 1360) continue;
+    if(Math.hypot(x - GATE4_BACK.x, y - GATE4_BACK.y) < 190) continue;
+    if(Math.hypot(x - SEKIMON.x, y - SEKIMON.y) < 170) continue;
+    var kind = x < 1000 ? 'ginkgo' : (x > 2200 ? 'sakura' : (rnd() < 0.5 ? 'green' : 'red'));
+    TREES4.push({x: Math.round(x), y: Math.round(y), r: 18 + rnd()*10, kind: kind}); }
+})();
+var PROPS4 = [];
+(function(){ var seed = 53; function rnd(){ seed = (seed*16807) % 2147483647; return seed/2147483647; }
+  var kinds = ['rock', 'stump', 'flower', 'mushroom', 'rock', 'flower'];
+  for(var i = 0; i < 64; i++){ var x = 70 + rnd()*3060, y = 120 + rnd()*2200;
+    if(y > 1080 && y < 1340) continue;
+    if(Math.hypot(x - GATE4_BACK.x, y - GATE4_BACK.y) < 160) continue;
+    PROPS4.push({kind: kinds[i % kinds.length], x: Math.round(x), y: Math.round(y), s: 0.85 + rnd()*0.4}); }
+  PROPS4.push({kind: 'sekimon', x: SEKIMON.x, y: SEKIMON.y, s: 1});
+  PROPS4.push({kind: 'signpost', x: 250, y: 1120, s: 1});
+  PROPS4.push({kind: 'lamp', x: SEKIMON.x - 95, y: SEKIMON.y - 92, s: 1});
+  PROPS4.push({kind: 'lamp', x: SEKIMON.x + 95, y: SEKIMON.y - 92, s: 1});
+})();
+var FF_CELLS4 = {};
+(function(){ var cnt = {};
+  for(var i = 0; i < TREES4.length; i++){ var t = TREES4[i];
+    var cx = Math.floor(t.x/TILE), cy = Math.floor(t.y/TILE);
+    for(var dy = -1; dy <= 1; dy++) for(var dx = -1; dx <= 1; dx++){
+      var k = (cx+dx)+','+(cy+dy); cnt[k] = (cnt[k]||0)+1; } }
+  for(var kk in cnt) if(cnt[kk] >= 3) FF_CELLS4[kk] = 1;
+})();
 /* ---------- 噴水広場（エリア 'plaza'：平坦な石畳、モブなし） ---------- */
 var TCOLS_P = 60, TROWS_P = 40;
 var HMAP_P = [], RAMPS_P = {};
@@ -1371,8 +1450,8 @@ var CASTLE_NPCS = [
 ];
 /* ---------- 地形（高さマップ）：台地・段差・石段 ---------- */
 var TCELL = 40, TCOLS = 80, TROWS = 61, TCOLS2 = 104, TROWS2 = 81;
-function curCols(){ return (G && G.area === 'raid') ? TCOLS_R : ((G && G.area === 'plaza') ? TCOLS_P : ((G && G.area === 3) ? TCOLS3 : ((G && G.area === 2) ? TCOLS2 : TCOLS))); }
-function curRows(){ return (G && G.area === 'raid') ? TROWS_R : ((G && G.area === 'plaza') ? TROWS_P : ((G && G.area === 3) ? TROWS3 : ((G && G.area === 2) ? TROWS2 : TROWS))); }
+function curCols(){ return (G && G.area === 'raid') ? TCOLS_R : ((G && G.area === 'plaza') ? TCOLS_P : ((G && G.area === 4) ? TCOLS4 : ((G && G.area === 3) ? TCOLS3 : ((G && G.area === 2) ? TCOLS2 : TCOLS)))); }
+function curRows(){ return (G && G.area === 'raid') ? TROWS_R : ((G && G.area === 'plaza') ? TROWS_P : ((G && G.area === 4) ? TROWS4 : ((G && G.area === 3) ? TROWS3 : ((G && G.area === 2) ? TROWS2 : TROWS)))); }
 var HMAP = [], RAMPS = {};
 (function buildTerrain(){
   var x, y;
@@ -1415,11 +1494,11 @@ var HMAP2 = [], RAMPS2 = {};
   terrace(6,58,16,64, 10,11);     /* 南西の段丘（再拡張） */
   terrace(60,72,70,78, 64,65);    /* 南の段丘（再々拡張） */
 })();
-function curH(){ return (G && G.area === 'raid') ? HMAP_R : ((G && G.area === 'plaza') ? HMAP_P : ((G && G.area === 3) ? HMAP3 : ((G && G.area === 2) ? HMAP2 : HMAP))); }
-function curR(){ return (G && G.area === 'raid') ? RAMPS_R : ((G && G.area === 'plaza') ? RAMPS_P : ((G && G.area === 3) ? RAMPS3 : ((G && G.area === 2) ? RAMPS2 : RAMPS))); }
-function curTrees(){ return (G && G.area === 'raid') ? TREES_R : ((G && G.area === 'plaza') ? TREES_P : ((G && G.area === 3) ? TREES3 : ((G && G.area === 2) ? TREES2 : TREES))); }
-function curProps(){ return (G && G.area === 'raid') ? PROPS_R : ((G && G.area === 'plaza') ? PROPS_P : ((G && G.area === 3) ? PROPS3 : ((G && G.area === 2) ? PROPS2 : PROPS))); }
-function curFF(){ return (G && G.area === 'raid') ? FF_R : ((G && G.area === 'plaza') ? FF_CELLS_P : ((G && G.area === 3) ? FF_CELLS3 : ((G && G.area === 2) ? FF_CELLS2 : FF_CELLS))); }
+function curH(){ return (G && G.area === 'raid') ? HMAP_R : ((G && G.area === 'plaza') ? HMAP_P : ((G && G.area === 4) ? HMAP4 : ((G && G.area === 3) ? HMAP3 : ((G && G.area === 2) ? HMAP2 : HMAP)))); }
+function curR(){ return (G && G.area === 'raid') ? RAMPS_R : ((G && G.area === 'plaza') ? RAMPS_P : ((G && G.area === 4) ? RAMPS4 : ((G && G.area === 3) ? RAMPS3 : ((G && G.area === 2) ? RAMPS2 : RAMPS)))); }
+function curTrees(){ return (G && G.area === 'raid') ? TREES_R : ((G && G.area === 'plaza') ? TREES_P : ((G && G.area === 4) ? TREES4 : ((G && G.area === 3) ? TREES3 : ((G && G.area === 2) ? TREES2 : TREES)))); }
+function curProps(){ return (G && G.area === 'raid') ? PROPS_R : ((G && G.area === 'plaza') ? PROPS_P : ((G && G.area === 4) ? PROPS4 : ((G && G.area === 3) ? PROPS3 : ((G && G.area === 2) ? PROPS2 : PROPS)))); }
+function curFF(){ return (G && G.area === 'raid') ? FF_R : ((G && G.area === 'plaza') ? FF_CELLS_P : ((G && G.area === 4) ? FF_CELLS4 : ((G && G.area === 3) ? FF_CELLS3 : ((G && G.area === 2) ? FF_CELLS2 : FF_CELLS)))); }
 function cellAt(x, y){ var cx = Math.floor(x/TCELL), cy = Math.floor(y/TCELL);
   if(cx<0)cx=0; if(cy<0)cy=0; if(cx>=curCols())cx=curCols()-1; if(cy>=curRows())cy=curRows()-1; return [cx, cy]; }
 function hF(x, y){ var c = cellAt(x, y), r = curR()[c[0]+','+c[1]];
@@ -1516,6 +1595,14 @@ function collide(x, y, r, px, py){
   if(x<r) x=r; if(y<r) y=r; if(x>areaW()-r) x=areaW()-r; if(y>areaH()-r) y=areaH()-r;
   if(G && G.area === 3 && !(x > 1396 && x < 1484) && x > 1144 && x < 1736 && y < 196){
     if(px <= 1144) x = 1144; else if(px >= 1736) x = 1736; else y = 196;
+  }
+  if(G && G.area === 4){
+    var sk = [[SEKIMON.x - 58, SEKIMON.y, 14], [SEKIMON.x + 58, SEKIMON.y, 14], [250, 1120, 10], [SEKIMON.x - 95, SEKIMON.y - 92, 10], [SEKIMON.x + 95, SEKIMON.y - 92, 10]];
+    for(var ski = 0; ski < sk.length; ski++){ var skp = sk[ski];
+      var skd = Math.hypot(x - skp[0], y - skp[1]), skmin = skp[2] + r*0.5;
+      if(skd < skmin && skd > 0.01){ x = skp[0] + (x - skp[0])/skd*skmin; y = skp[1] + (y - skp[1])/skd*skmin; }
+      else if(skd <= 0.01){ y = skp[1] + skmin; }
+    }
   }
   if(G && G.area === 'plaza'){
     var fd = Math.hypot(x - FOUNTAIN.x, y - FOUNTAIN.y), fmin = r + FOUNTAIN.r - 14;
@@ -1933,7 +2020,7 @@ function desiredBgm(){
   if(G.mode === 'castle') return 'castle';
   if(G.area === 'raid') return 'raid';
   if(G.area === 'plaza') return 'plaza';
-  if(G.area === 3) return 'field3';
+  if(G.area === 3 || G.area === 4) return 'field3';
   if(G.area === 2) return 'field2';
   return 'field1';
 }
@@ -2066,6 +2153,25 @@ function spawnCastleMobs(){
     ['cerberus',1200,1450],['cerberus',1750,1100],['cerberus',1450,600]
   ];
   for(var i = 0; i < spots.length; i++) spawnMob(spots[i][0], spots[i][1], spots[i][2]);
+}
+function spawnRoadMob(kind, x, y){
+  spawnMob(kind, x, y);
+  var m = G.mobs[G.mobs.length - 1];
+  m.hp = m.maxhp = Math.round(m.maxhp * 1.5);
+  m.atk = Math.round(m.atk * 1.3);
+  m.coins = Math.round(m.coins * 2);
+  m.elite = true;
+}
+function spawnRoadMobs(){
+  var spots = [
+    ['orc',420,900],['orc',700,1500],['orc',1150,800],['orc',1900,1450],['orc',2500,900],['orc',2850,1600],
+    ['skeleton',550,1900],['skeleton',1000,1200],['skeleton',1750,700],['skeleton',2300,1900],['skeleton',2950,1100],
+    ['treant',850,600],['treant',1450,1750],['treant',2100,1200],['treant',2700,2100],['treant',1250,2150],
+    ['cerberus',1600,850],['cerberus',2350,1450],['cerberus',900,1750],
+    ['ghost',650,1150],['ghost',2050,2050],['ghost',2900,600],
+    ['cerberus',1800,1900],['orc',2650,750]
+  ];
+  for(var i = 0; i < spots.length; i++) spawnRoadMob(spots[i][0], spots[i][1], spots[i][2]);
 }
 function nearestMob(x, y, maxD){
   var best=null, bd=maxD||1e9;
@@ -2500,6 +2606,10 @@ function stepField(dt){
       else if(G.t - (G.gateHintT || -9) > 5){ G.gateHintT = G.t; setMsg('魔王城への門は固く閉ざされている\n鉄の巨人を倒すと開くという'); addFloat(GATE3.x, GATE3.y - 30, '鉄の巨人を倒すと開く', '#ffd94d'); }
     } else if(G.area === 3 && dist(G.ctrl, GATE3_BACK) < 64){
       goArea(2, 'gate3');
+    } else if(G.area === 3 && dist(G.ctrl, GATE4) < 48){
+      goArea(4);
+    } else if(G.area === 4 && dist(G.ctrl, GATE4_BACK) < 64){
+      goArea(3, 'gate4');
     } else if(G.area === 3 && dist(G.ctrl, CASTLE_DOOR) < 44){
       enterCastle();
     } else if(G.area === 1 && dist(G.ctrl, PLAZA_GATE) < 48){
@@ -4986,6 +5096,7 @@ function drawMob(m){
   var x = vx(m.x, m.y), y = vy(m.x, m.y);
   var bob = Math.sin(m.walk + m.x*0.01)*2;
   groundShadow(x, y+m.r*0.8, m.r*1.05, 5.5);
+  if(m.elite){ ctx.fillStyle = '#ffd94d'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('★', x, y - 58); ctx.textAlign = 'left'; }
   if(G.reading > 0){
     ctx.strokeStyle = 'rgba(255,80,60,0.55)'; ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.ellipse(x, y+2, m.range+8, (m.range+8)*QV, 0, 0, Math.PI*2); ctx.stroke();
@@ -5207,6 +5318,31 @@ function drawTree(t){
 }
 function drawProp(p){
   var x = vx(p.x, p.y), y = vy(p.x, p.y);
+  if(p.kind === 'sekimon'){
+    groundShadow(x, y + 4, 120*p.s, 7);
+    ctx.fillStyle = '#4a3826';
+    ctx.fillRect(x - 62*p.s, y - 96*p.s, 9*p.s, 96*p.s);
+    ctx.fillRect(x + 53*p.s, y - 96*p.s, 9*p.s, 96*p.s);
+    ctx.fillStyle = '#5d4630'; ctx.fillRect(x - 74*p.s, y - 104*p.s, 148*p.s, 10*p.s);
+    ctx.fillStyle = '#3c2d1e'; ctx.fillRect(x - 82*p.s, y - 118*p.s, 164*p.s, 8*p.s);
+    ctx.fillStyle = '#e8dcc0'; ctx.fillRect(x - 17*p.s, y - 100*p.s, 34*p.s, 40*p.s);
+    ctx.strokeStyle = '#4a3826'; ctx.lineWidth = 2; ctx.strokeRect(x - 17*p.s, y - 100*p.s, 34*p.s, 40*p.s);
+    ctx.fillStyle = '#33241a'; ctx.font = 'bold ' + Math.round(15*p.s) + 'px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('関', x, y - 78*p.s); ctx.fillText('所', x, y - 62*p.s); ctx.textAlign = 'left';
+    return;
+  }
+  if(p.kind === 'signpost'){
+    groundShadow(x, y + 3, 14*p.s, 4);
+    ctx.fillStyle = '#5d4630'; ctx.fillRect(x - 3*p.s, y - 56*p.s, 6*p.s, 56*p.s);
+    ctx.fillStyle = '#8a6a48'; ctx.fillRect(x - 4*p.s, y - 54*p.s, 64*p.s, 17*p.s);
+    ctx.beginPath(); ctx.moveTo(x + 60*p.s, y - 54*p.s); ctx.lineTo(x + 72*p.s, y - 45.5*p.s); ctx.lineTo(x + 60*p.s, y - 37*p.s); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#2e2015'; ctx.font = 'bold ' + Math.round(11*p.s) + 'px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('王都', x + 26*p.s, y - 41.5*p.s); ctx.textAlign = 'left';
+    ctx.fillStyle = '#8a6a48'; ctx.fillRect(x - 56*p.s, y - 34*p.s, 60*p.s, 15*p.s);
+    ctx.fillStyle = '#2e2015'; ctx.font = 'bold ' + Math.round(10*p.s) + 'px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('魔王城', x - 26*p.s, y - 22.5*p.s); ctx.textAlign = 'left';
+    return;
+  }
   if(p.kind === 'bench'){
     groundShadow(x, y + 3, 30*p.s, 5);
     ctx.fillStyle = '#6e5136'; ctx.fillRect(x - 26*p.s, y - 2, 5, 8); ctx.fillRect(x + 21*p.s, y - 2, 5, 8);
@@ -5418,6 +5554,14 @@ function drawField(){
       ctx.strokeStyle = 'rgba(150,200,255,0.8)'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.ellipse(vx(GATE3_BACK.x, GATE3_BACK.y), vy(GATE3_BACK.x, GATE3_BACK.y), GATE3_BACK.r+8, (GATE3_BACK.r+8)*0.5, 0, 0, Math.PI*2); ctx.stroke();
     }
+    if(G.area === 3 && dist(G.ctrl, GATE4) < 130 && Math.floor(G.t*2)%2===0){
+      ctx.strokeStyle = 'rgba(255,190,90,0.85)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(vx(GATE4.x, GATE4.y), vy(GATE4.x, GATE4.y), GATE4.r+8, (GATE4.r+8)*0.5, 0, 0, Math.PI*2); ctx.stroke();
+    }
+    if(G.area === 4 && dist(G.ctrl, GATE4_BACK) < 130 && Math.floor(G.t*2)%2===0){
+      ctx.strokeStyle = 'rgba(150,200,255,0.8)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(vx(GATE4_BACK.x, GATE4_BACK.y), vy(GATE4_BACK.x, GATE4_BACK.y), GATE4_BACK.r+8, (GATE4_BACK.r+8)*0.5, 0, 0, Math.PI*2); ctx.stroke();
+    }
     if(G.area === 3 && dist(G.ctrl, CASTLE_DOOR) < 130 && Math.floor(G.t*2)%2===0){
       ctx.strokeStyle = 'rgba(255,217,77,0.85)'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.ellipse(vx(CASTLE_DOOR.x, CASTLE_DOOR.y), vy(CASTLE_DOOR.x, CASTLE_DOOR.y), CASTLE_DOOR.r+8, (CASTLE_DOOR.r+8)*0.5, 0, 0, Math.PI*2); ctx.stroke();
@@ -5548,9 +5692,11 @@ function drawField(){
   if(G.area === 2) draws.push({y:skey(GATE3.x, GATE3.y), f:function(){ drawGateAt(GATE3, ironDown() ? '魔王城への門' : '魔王城への門（封印）'); }});
   if(G.area === 2) draws.push({y:skey(GATE2_BACK.x, GATE2_BACK.y), f:function(){ drawGateAt(GATE2_BACK, '始まりの野原'); }});
   if(G.area === 3){
+    draws.push({y:skey(GATE4.x, GATE4.y), f:function(){ drawGateAt(GATE4, '王都への街道'); }});
     draws.push({y:skey(GATE3_BACK.x, GATE3_BACK.y), f:function(){ drawGateAt(GATE3_BACK, '荒野への門'); }});
     draws.push({y:skey(CASTLE_DOOR.x, CASTLE_DOOR.y), f:drawCastleExt});
   }
+  if(G.area === 4) draws.push({y:skey(GATE4_BACK.x, GATE4_BACK.y), f:function(){ drawGateAt(GATE4_BACK, '魔王城への門'); }});
   if(G.area === 1) draws.push({y:skey(PLAZA_GATE.x, PLAZA_GATE.y), f:function(){ drawGateAt(PLAZA_GATE, '噴水広場'); }});
   if(G.area === 'plaza'){
     draws.push({y:skey(PLAZA_BACK.x, PLAZA_BACK.y), f:function(){ drawGateAt(PLAZA_BACK, '北の森'); }});
@@ -6988,7 +7134,7 @@ function mpPeerDrawList(draws){
 /* テスト用ハンドル */
 var TEX_STATS = {rock:0, earth:0, steps:0};
 window.__BR = { get G(){ return G; }, IMG:IMG, freshGame:freshGame, step:step, enterBoss:enterBoss,
-  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, PLAZA_GATE:PLAZA_GATE, PLAZA_BACK:PLAZA_BACK, TAVERN_DOOR:TAVERN_DOOR, FOUNTAIN:FOUNTAIN, TAVERN_NPC:TAVERN_NPC, TAVERN_W:TAVERN_W, TAVERN_H:TAVERN_H, enterTavern:enterTavern, exitTavern:exitTavern, startTavernDialog:startTavernDialog, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, customSave:customSave, customDef:customDef, selectCustomChibi:selectCustomChibi, registerCustomChibi:registerCustomChibi, chooseCustomClass:chooseCustomClass, verifyPetgenImage:verifyPetgenImage, verifyPetgenFull:verifyPetgenFull, customSheetFromFile:customSheetFromFile, customFlipX:customFlipX, presetFlipX:presetFlipX, onCustomFile:onCustomFile, customReg:customReg, CUSTOM_KEY:CUSTOM_KEY, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack, FINISHERS:FINISHERS, stepFinSeq:stepFinSeq, bossBodyRed:bossBodyRed, bossAtkMul:bossAtkMul, bossStateLabels:bossStateLabels, readingOrder:readingOrder, drawBossOverlay:drawBossOverlay, LEAVE_REASONS:LEAVE_REASONS, leavePartyForPlaza:leavePartyForPlaza, rejoinPartyFromPlaza:rejoinPartyFromPlaza, REJOIN_LINES:REJOIN_LINES, spendLate:spendLate, getLate:getLate, AREA_W:AREA_W, AREA_H:AREA_H, PLAZA_BUILDINGS:PLAZA_BUILDINGS, ONLINE_GATE:ONLINE_GATE, shopDoor:shopDoor, shopState:shopState, openShop:openShop, closeShop:closeShop, renderShop:renderShop, buyItem:buyItem, buyWeapon:buyWeapon, buyArmor:buyArmor, SHOP_WEAPONS:SHOP_WEAPONS, ARMORS:ARMORS, SHOP_SAVE:SHOP_SAVE, armorOf:armorOf, applyArmor:applyArmor, equipArmor:equipArmor, allWeapons:allWeapons, isShopWeapon:isShopWeapon, POTION_MAX:POTION_MAX, ANTIDOTE_MAX:ANTIDOTE_MAX, applyPoison:applyPoison, stepPoison:stepPoison, useAntidoteOn:useAntidoteOn, anyPoisoned:anyPoisoned, innState:innState, openInn:openInn, closeInn:closeInn, makeTransferCode:makeTransferCode, applyTransferCode:applyTransferCode, TRANSFER_KEYS:TRANSFER_KEYS, areaHudName:areaHudName, AREA_HUD_NAMES:AREA_HUD_NAMES, stepPlazaAnimals:stepPlazaAnimals, makePlazaAnimals:makePlazaAnimals, BIRD_PERCHES:BIRD_PERCHES, MP:MP, mpTick:mpTick, mpCurArea:mpCurArea, mpConnect:mpConnect, mpJoin:mpJoin, mpLeave:mpLeave, mpSendChat:mpSendChat, mpOpenPrompt:mpOpenPrompt, mpClosePrompt:mpClosePrompt, mpCancelPrompt:mpCancelPrompt, mpHandleMsg:mpHandleMsg, mpAddPeer:mpAddPeer, mpPeerList:mpPeerList, drawPeer:drawPeer, mpMyAvatar:mpMyAvatar, MP_PRESETS:MP_PRESETS, mpSendPreset:mpSendPreset, MP_CUSTOM:MP_CUSTOM, get MP_ORDER(){ return MP_ORDER; }, MP_ORDER_KEY:MP_ORDER_KEY, MP_CUSTOM_MAX:MP_CUSTOM_MAX, MP_CUSTOM_LEN:MP_CUSTOM_LEN, MP_CUSTOM_KEY:MP_CUSTOM_KEY, mpCustomSaveAt:mpCustomSaveAt, mpCustomDeleteAt:mpCustomDeleteAt, mpToggleCustomPanel:mpToggleCustomPanel, get MP_CUSTOM_OPEN(){ return MP_CUSTOM_OPEN; }, RD:RD, enterRaid:enterRaid, exitRaid:exitRaid, raidRevive:raidRevive, RAID_EXIT:RAID_EXIT, weaponDispName:weaponDispName, weaponDispDesc:weaponDispDesc, skillDefFor:skillDefFor, playerSkillDef:playerSkillDef, MAGIC_WEAPON_NAMES:MAGIC_WEAPON_NAMES, cleanAlphaBorder:cleanAlphaBorder, npcCleanImg:npcCleanImg, castlePlaceParty:castlePlaceParty, mpFinCast:mpFinCast, raidOnState:raidOnState, stepRaidSync:stepRaidSync, drawRaidBoss:drawRaidBoss, raidTetherLimit:raidTetherLimit, tavernInfoState:tavernInfoState, openTavernInfo:openTavernInfo, closeTavernInfo:closeTavernInfo, tavernInfoHtml:tavernInfoHtml, loadBossBest:loadBossBest, recordBossClear:recordBossClear, fmtFightTime:fmtFightTime, BOSS_BEST_KEY:BOSS_BEST_KEY, TAVERN_PATRONS:TAVERN_PATRONS, TAVERN_RUMORS:TAVERN_RUMORS, LEGEND_RECORDS:LEGEND_RECORDS, startPatronDialog:startPatronDialog, tavernResolve:tavernResolve, TAVERN_TABLES:TAVERN_TABLES, TAVERN_BARRELS:TAVERN_BARRELS, TAVERN_BOARD:TAVERN_BOARD, tavernCamUpdate:tavernCamUpdate, drawSignGlyph:drawSignGlyph, collide:collide, desiredBgm:desiredBgm, syncSceneBgm:syncSceneBgm, SCENE_KEYS:SCENE_KEYS, SCENE_PARTS:SCENE_PARTS, ensureSceneTrack:ensureSceneTrack, decodeSceneBuf:decodeSceneBuf, HUT_BODY:HUT_BODY, hutResolve:hutResolve, HUT_PROPS:HUT_PROPS, gateState:gateState, openGateChoice:openGateChoice, gateChoose:gateChoose, innRest:innRest, INN_REST_COST:INN_REST_COST };
+  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, GATE4:GATE4, GATE4_BACK:GATE4_BACK, SEKIMON:SEKIMON, spawnRoadMobs:spawnRoadMobs, TREES4:TREES4, PROPS4:PROPS4, TCOLS4:TCOLS4, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, PLAZA_GATE:PLAZA_GATE, PLAZA_BACK:PLAZA_BACK, TAVERN_DOOR:TAVERN_DOOR, FOUNTAIN:FOUNTAIN, TAVERN_NPC:TAVERN_NPC, TAVERN_W:TAVERN_W, TAVERN_H:TAVERN_H, enterTavern:enterTavern, exitTavern:exitTavern, startTavernDialog:startTavernDialog, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, customSave:customSave, customDef:customDef, selectCustomChibi:selectCustomChibi, registerCustomChibi:registerCustomChibi, chooseCustomClass:chooseCustomClass, verifyPetgenImage:verifyPetgenImage, verifyPetgenFull:verifyPetgenFull, customSheetFromFile:customSheetFromFile, customFlipX:customFlipX, presetFlipX:presetFlipX, onCustomFile:onCustomFile, customReg:customReg, CUSTOM_KEY:CUSTOM_KEY, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack, FINISHERS:FINISHERS, stepFinSeq:stepFinSeq, bossBodyRed:bossBodyRed, bossAtkMul:bossAtkMul, bossStateLabels:bossStateLabels, readingOrder:readingOrder, drawBossOverlay:drawBossOverlay, LEAVE_REASONS:LEAVE_REASONS, leavePartyForPlaza:leavePartyForPlaza, rejoinPartyFromPlaza:rejoinPartyFromPlaza, REJOIN_LINES:REJOIN_LINES, spendLate:spendLate, getLate:getLate, AREA_W:AREA_W, AREA_H:AREA_H, PLAZA_BUILDINGS:PLAZA_BUILDINGS, ONLINE_GATE:ONLINE_GATE, shopDoor:shopDoor, shopState:shopState, openShop:openShop, closeShop:closeShop, renderShop:renderShop, buyItem:buyItem, buyWeapon:buyWeapon, buyArmor:buyArmor, SHOP_WEAPONS:SHOP_WEAPONS, ARMORS:ARMORS, SHOP_SAVE:SHOP_SAVE, armorOf:armorOf, applyArmor:applyArmor, equipArmor:equipArmor, allWeapons:allWeapons, isShopWeapon:isShopWeapon, POTION_MAX:POTION_MAX, ANTIDOTE_MAX:ANTIDOTE_MAX, applyPoison:applyPoison, stepPoison:stepPoison, useAntidoteOn:useAntidoteOn, anyPoisoned:anyPoisoned, innState:innState, openInn:openInn, closeInn:closeInn, makeTransferCode:makeTransferCode, applyTransferCode:applyTransferCode, TRANSFER_KEYS:TRANSFER_KEYS, areaHudName:areaHudName, AREA_HUD_NAMES:AREA_HUD_NAMES, stepPlazaAnimals:stepPlazaAnimals, makePlazaAnimals:makePlazaAnimals, BIRD_PERCHES:BIRD_PERCHES, MP:MP, mpTick:mpTick, mpCurArea:mpCurArea, mpConnect:mpConnect, mpJoin:mpJoin, mpLeave:mpLeave, mpSendChat:mpSendChat, mpOpenPrompt:mpOpenPrompt, mpClosePrompt:mpClosePrompt, mpCancelPrompt:mpCancelPrompt, mpHandleMsg:mpHandleMsg, mpAddPeer:mpAddPeer, mpPeerList:mpPeerList, drawPeer:drawPeer, mpMyAvatar:mpMyAvatar, MP_PRESETS:MP_PRESETS, mpSendPreset:mpSendPreset, MP_CUSTOM:MP_CUSTOM, get MP_ORDER(){ return MP_ORDER; }, MP_ORDER_KEY:MP_ORDER_KEY, MP_CUSTOM_MAX:MP_CUSTOM_MAX, MP_CUSTOM_LEN:MP_CUSTOM_LEN, MP_CUSTOM_KEY:MP_CUSTOM_KEY, mpCustomSaveAt:mpCustomSaveAt, mpCustomDeleteAt:mpCustomDeleteAt, mpToggleCustomPanel:mpToggleCustomPanel, get MP_CUSTOM_OPEN(){ return MP_CUSTOM_OPEN; }, RD:RD, enterRaid:enterRaid, exitRaid:exitRaid, raidRevive:raidRevive, RAID_EXIT:RAID_EXIT, weaponDispName:weaponDispName, weaponDispDesc:weaponDispDesc, skillDefFor:skillDefFor, playerSkillDef:playerSkillDef, MAGIC_WEAPON_NAMES:MAGIC_WEAPON_NAMES, cleanAlphaBorder:cleanAlphaBorder, npcCleanImg:npcCleanImg, castlePlaceParty:castlePlaceParty, mpFinCast:mpFinCast, raidOnState:raidOnState, stepRaidSync:stepRaidSync, drawRaidBoss:drawRaidBoss, raidTetherLimit:raidTetherLimit, tavernInfoState:tavernInfoState, openTavernInfo:openTavernInfo, closeTavernInfo:closeTavernInfo, tavernInfoHtml:tavernInfoHtml, loadBossBest:loadBossBest, recordBossClear:recordBossClear, fmtFightTime:fmtFightTime, BOSS_BEST_KEY:BOSS_BEST_KEY, TAVERN_PATRONS:TAVERN_PATRONS, TAVERN_RUMORS:TAVERN_RUMORS, LEGEND_RECORDS:LEGEND_RECORDS, startPatronDialog:startPatronDialog, tavernResolve:tavernResolve, TAVERN_TABLES:TAVERN_TABLES, TAVERN_BARRELS:TAVERN_BARRELS, TAVERN_BOARD:TAVERN_BOARD, tavernCamUpdate:tavernCamUpdate, drawSignGlyph:drawSignGlyph, collide:collide, desiredBgm:desiredBgm, syncSceneBgm:syncSceneBgm, SCENE_KEYS:SCENE_KEYS, SCENE_PARTS:SCENE_PARTS, ensureSceneTrack:ensureSceneTrack, decodeSceneBuf:decodeSceneBuf, HUT_BODY:HUT_BODY, hutResolve:hutResolve, HUT_PROPS:HUT_PROPS, gateState:gateState, openGateChoice:openGateChoice, gateChoose:gateChoose, innRest:innRest, INN_REST_COST:INN_REST_COST };
 </script>
 </body>
 </html>
