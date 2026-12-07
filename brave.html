@@ -36,7 +36,6 @@ canvas{display:block;width:100%;max-width:100%;height:auto;border-radius:10px;ba
 .bar{height:7px;background:#e4d9c8;border-radius:4px;overflow:hidden;margin:1px 0 4px}
 .bar i{display:block;height:100%;background:linear-gradient(90deg,#58b368,#8fd07a);border-radius:4px}
 .bar.low i{background:linear-gradient(90deg,#d05858,#e08a7a)}
-.mp i{background:linear-gradient(90deg,#4f7fd0,#7ab3e8)}
 .down{opacity:.45}
 .row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin-top:8px}
 button{font-family:inherit;border:none;border-radius:10px;padding:10px 8px;font-size:13px;font-weight:700;background:var(--paper);color:var(--ink);box-shadow:0 2px 0 #cbbfa5;cursor:pointer;flex:1;min-width:0;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
@@ -859,7 +858,7 @@ function fleeMonster(m){
 }
 var G = null;
 function newMember(kind, name, x, y, hp, atk, range, interval, speed){
-  return {kind:kind, name:name, x:x, y:y, hp:hp, maxhp:hp, gauge:0, mp:30, maxmp:30,
+  return {kind:kind, name:name, x:x, y:y, hp:hp, maxhp:hp, gauge:0,
     atk:atk, range:range, interval:interval, speed:speed, cd:0, down:false,
     tx:x, ty:y, face:1, walk:0, invuln:0, focus:null, stance:1, animT:9, animX:0, animY:0, bubble:'', bubbleT:0, equip:null, ranged:false, poisonT:0, poisonTick:0, armorRed:0};
 }
@@ -2046,8 +2045,8 @@ function stepRewind(dt){
   if(G.rewind.t >= G.rewind.need){
     G.rewind = null; G.rewindCharge--;
     var p = G.player, g = G.gyutan;
-    p.down = false; p.hp = p.maxhp; p.mp = p.maxmp; p.x = G.sero.x-44; p.y = G.sero.y+18; p.tx = p.x; p.ty = p.y; p.invuln = 2;
-    g.down = false; g.hp = g.maxhp; g.mp = g.maxmp; g.x = G.sero.x+44; g.y = G.sero.y+18; g.tx = g.x; g.ty = g.y; g.invuln = 2;
+    p.down = false; p.hp = p.maxhp; p.x = G.sero.x-44; p.y = G.sero.y+18; p.tx = p.x; p.ty = p.y; p.invuln = 2;
+    g.down = false; g.hp = g.maxhp; g.x = G.sero.x+44; g.y = G.sero.y+18; g.tx = g.x; g.ty = g.y; g.invuln = 2;
     addPart(p.x, p.y, '#ffe98a', 16); addPart(g.x, g.y, '#ffe98a', 16);
     addFx('ring', p.x, p.y, {col:'#ffe98a', r:52, dur:0.4}); addFx('ring', g.x, g.y, {col:'#ffe98a', r:52, dur:0.4});
     addFx('sparkle', p.x, p.y - 10, {col:'#ffe98a', r:40, dur:0.5}); addFx('sparkle', g.x, g.y - 10, {col:'#ffe98a', r:40, dur:0.5});
@@ -6203,10 +6202,10 @@ var INN_REST_COST = 10;
 function innRest(){
   if(!innState.open) return 'closed';
   var P = party();
-  var need = P.some(function(m){ return m.down || m.hp < m.maxhp || m.mp < m.maxmp || (m.poisonT || 0) > 0; });
+  var need = P.some(function(m){ return m.down || m.hp < m.maxhp || (m.poisonT || 0) > 0; });
   if(!need) return 'full';
   if(!spendLate(INN_REST_COST)) return 'poor';
-  P.forEach(function(m){ m.hp = m.maxhp; m.mp = m.maxmp; m.down = false; m.poisonT = 0; });
+  P.forEach(function(m){ m.hp = m.maxhp; m.down = false; m.poisonT = 0; });
   sfx('clear');
   return 'rested';
 }
