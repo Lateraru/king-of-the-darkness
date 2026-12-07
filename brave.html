@@ -775,7 +775,17 @@ function goArea(n, entry){
   G.area = n;
   var rejoinLine = null;
   if(n === 'plaza') leavePartyForPlaza();
-  else if(n === 1 && entry === 'plaza') rejoinLine = rejoinPartyFromPlaza();
+  else if(n === 1 && entry === 'plaza'){
+    var awayBack = ['sero','gyutan'].filter(function(k){ return G.joined[k] && G.away && G.away[k]; });
+    rejoinPartyFromPlaza();
+    if(awayBack.length){
+      var rnames = {sero:'星狼', gyutan:'ぎゅーたん'};
+      rejoinLine = awayBack.map(function(k){
+        var pool = REJOIN_LINES[k];
+        return rnames[k] + '「' + pool[Math.floor(Math.random()*pool.length)] + '」';
+      }).join('\n');
+    }
+  }
   if(!G.areaMobs[n]){ G.mobs = []; G.areaMobs[n] = G.mobs; if(n === 2) spawnStage3Mobs(); else if(n === 3) spawnCastleMobs(); }
   else G.mobs = G.areaMobs[n];
   G.circle = null; G.steer = null; G.playerMove = null; G.travelCd = 1.0; G.areaBannerT = 2.4;
@@ -794,8 +804,8 @@ function goArea(n, entry){
   if(P[3]){ P[3].x = ex; P[3].y = ey + 68; P[3].tx = P[3].x; P[3].ty = P[3].y; }
   if(n === 2 && !G.joined.gyutan){ G.gyutan.x = GYUTAN2_SPOT.x; G.gyutan.y = GYUTAN2_SPOT.y; G.gyutan.tx = G.gyutan.x; G.gyutan.ty = G.gyutan.y; }
   sfx('gate');
-  setMsg(AREA_NAMES[n] + 'に出た');
-  if(rejoinLine) setMsg(rejoinLine);
+  if(rejoinLine) setMsg(AREA_NAMES[n] + 'に出た\n' + rejoinLine);
+  else setMsg(AREA_NAMES[n] + 'に出た');
 }
 function loadGraduate(){
   try{
@@ -1511,6 +1521,11 @@ function collide(x, y, r, px, py){
       else if(pd <= 0.01){ y = pp3.y + pmin; }
     }
   }
+  if(G && G.area === 1 && G.mode === 'field'){
+    var hd2 = Math.hypot(x - HUT_BODY.x, y - HUT_BODY.y), hmin = HUT_BODY.r + r*0.5;
+    if(hd2 < hmin && hd2 > 0.01){ x = HUT_BODY.x + (x - HUT_BODY.x)/hd2*hmin; y = HUT_BODY.y + (y - HUT_BODY.y)/hd2*hmin; }
+    else if(hd2 <= 0.01){ y = HUT_BODY.y + hmin; }
+  }
   var TRS = curTrees();
   for(var i=0;i<TRS.length;i++){ var t=TRS[i];
     var d=Math.hypot(x-t.x,y-t.y), min=r+t.r*0.55;
@@ -1563,6 +1578,7 @@ function isoOn(){ return !!(G && G.mode === 'field' && imgOk(groundImg())); }
 var A_C = 0.5, A_S = 0.25, A_OX = 325, A_OY = 170;
 var HUT_W = 520, HUT_H = 400, H_OX = 240, H_OY = 205;
 var HUT_DOOR = {x: MON_SPOT.x - 92, y: MON_SPOT.y - 2};
+var HUT_BODY = {x: MON_SPOT.x - 92, y: MON_SPOT.y - 20, r: 34};
 var DRESSER = {x:452, y:150};
 function bossIso(){ return !!(G && G.mode === 'boss'); }
 function vx(x, y){
@@ -1767,7 +1783,7 @@ function attackFx(m, tx, ty){
 function gainGauge(m, v){ if(m) m.gauge = Math.min(100, (m.gauge || 0) + v); }
 
 /* ---------- 音（Web Audioで合成：曲も効果音もファイル不要） ---------- */
-var AU = {ctx:null, master:null, dead:false, muted:false, bgm:null, step:0, t:0, lastPlay:{}, fileSrc:null, bossBuf:null, bufStarted:false};
+var AU = {ctx:null, master:null, dead:false, muted:false, bgm:null, step:0, t:0, lastPlay:{}, fileSrc:null, fileKey:null, bossBuf:null, bufStarted:false, sceneBuf:null, sceneLoading:{}, bundleLoaded:{}};
 var BOSS_BGM = window.__BOSS_BGM || { stone:'', iron:'' }; /* ボス戦の曲（ポラリス作曲）：石の巨人=中ボス／鉄の巨人=大ボス */
 try { AU.muted = localStorage.getItem('braveSoundV1') === 'off'; } catch(e){}
 function auInit(){
@@ -1845,9 +1861,70 @@ var BGM_BOSS = {bpm:138,
   lead:[69,0,0,72,0,0,71,0, 69,0,0,76,0,74,0,72, 69,0,0,72,0,0,71,0, 64,0,67,0,68,0,0,0],
   bass8:[45,45,45,45,41,41,41,41, 43,43,43,43,40,40,40,40, 45,45,45,45,41,41,41,41, 43,43,43,43,44,44,44,44]};
 function bgmSet(mode){
-  if(AU.bgm === mode){ bossFileSync(); return; }
+  if(AU.bgm === mode){ bossFileSync(); if(SCENE_KEYS[mode]) ensureSceneTrack(mode); return; }
   AU.bgm = mode; AU.step = 0; AU.t = 0;
+  if(SCENE_KEYS[mode]) ensureSceneTrack(mode);
   bossFileSync();
+}
+/* ---------- シーン曲（ポラリス作曲）：場面ごとの実曲を遅延ロードしてループ再生 ---------- */
+var SCENE_KEYS = {title:1, field1:1, field2:1, field3:1, plaza:1, tavern:1, hut:1, castle:1, raid:1};
+var SCENE_PARTS = {title:2, field1:2, field2:2, field3:3, plaza:3, tavern:3, hut:4, castle:4, raid:4};
+function sceneData(key){ return (window.__SCENE_BGM || {})[key] || null; }
+function decodeSceneBuf(key){
+  if(!AU.ctx || !AU.ctx.decodeAudioData || typeof fetch !== 'function') return;
+  AU.sceneBuf = AU.sceneBuf || {};
+  if(AU.sceneBuf[key] || AU.sceneLoading[key]) return;
+  var uri = sceneData(key);
+  if(!uri) return;
+  AU.sceneLoading[key] = true;
+  try {
+    fetch(uri).then(function(r){ return r.arrayBuffer(); }).then(function(ab){
+      return new Promise(function(res, rej){
+        var done = false;
+        function ok(b){ if(!done){ done = true; res(b); } }
+        function ng(e){ if(!done){ done = true; rej(e); } }
+        var p = null;
+        try { p = AU.ctx.decodeAudioData(ab, ok, ng); } catch(e){ ng(e); }
+        if(p && p.then) p.then(ok, ng);
+      });
+    }).then(function(buf){ AU.sceneBuf[key] = buf; AU.sceneLoading[key] = false; bossFileSync(); })
+      .catch(function(){ AU.sceneLoading[key] = false; });
+  } catch(e){ AU.sceneLoading[key] = false; }
+}
+function ensureSceneTrack(key){
+  if(!AU.ctx) return;
+  AU.sceneBuf = AU.sceneBuf || {};
+  if(AU.sceneBuf[key]){ bossFileSync(); return; }
+  if(sceneData(key)){ decodeSceneBuf(key); return; }
+  var part = SCENE_PARTS[key];
+  if(!part || AU.bundleLoaded[part]) return;
+  AU.bundleLoaded[part] = true;
+  try {
+    var sc = document.createElement('script');
+    sc.src = 'assets/audio' + part + '.js';
+    sc.onload = function(){ decodeSceneBuf(key); };
+    sc.onerror = function(){};
+    (document.head || document.body || document.documentElement).appendChild(sc);
+  } catch(e){}
+}
+function desiredBgm(){
+  if(!G) return null;
+  if(G.over) return null;
+  if(G.mode === 'boss') return (G.boss && G.boss.hp > 0) ? 'boss' : null;
+  if(!G.started) return 'title';
+  if(G.mode === 'tavern') return 'tavern';
+  if(G.mode === 'hut') return 'hut';
+  if(G.mode === 'castle') return 'castle';
+  if(G.area === 'raid') return 'raid';
+  if(G.area === 'plaza') return 'plaza';
+  if(G.area === 3) return 'field3';
+  if(G.area === 2) return 'field2';
+  return 'field1';
+}
+function syncSceneBgm(){
+  var want = desiredBgm();
+  if(want !== AU.bgm) bgmSet(want);
+  else if(SCENE_KEYS[want]) ensureSceneTrack(want);
 }
 function bossBufLoad(){
   if(AU.bufStarted || !AU.ctx || !AU.ctx.decodeAudioData || typeof fetch !== 'function') return;
@@ -1868,15 +1945,22 @@ function bossBufLoad(){
   });
 }
 function bossFileSync(){
-  var want = !!(AU.bgm === 'boss' && !AU.muted && AU.ctx && typeof G !== 'undefined' && G && G.boss && AU.bossBuf && AU.bossBuf[G.boss.kind]);
-  if(AU.fileSrc && !want){ try { AU.fileSrc.stop(); } catch(e){} AU.fileSrc = null; }
-  if(want && !AU.fileSrc){
+  var wantKey = null, wantBuf = null, vol = 0.9;
+  if(!AU.muted && AU.ctx){
+    if(AU.bgm === 'boss' && typeof G !== 'undefined' && G && G.boss && AU.bossBuf && AU.bossBuf[G.boss.kind]){
+      wantKey = 'boss:' + G.boss.kind; wantBuf = AU.bossBuf[G.boss.kind]; vol = 0.9;
+    } else if(SCENE_KEYS[AU.bgm] && AU.sceneBuf && AU.sceneBuf[AU.bgm]){
+      wantKey = 'scene:' + AU.bgm; wantBuf = AU.sceneBuf[AU.bgm]; vol = 0.5;
+    }
+  }
+  if(AU.fileSrc && AU.fileKey !== wantKey){ try { AU.fileSrc.stop(); } catch(e){} AU.fileSrc = null; AU.fileKey = null; }
+  if(wantKey && !AU.fileSrc){
     try {
       var src = AU.ctx.createBufferSource();
-      src.buffer = AU.bossBuf[G.boss.kind]; src.loop = true;
-      var g = AU.ctx.createGain(); g.gain.value = 0.9;
+      src.buffer = wantBuf; src.loop = true;
+      var g = AU.ctx.createGain(); g.gain.value = vol;
       src.connect(g); g.connect(AU.master); src.start();
-      AU.fileSrc = src;
+      AU.fileSrc = src; AU.fileKey = wantKey;
     } catch(e){}
   }
 }
@@ -2445,12 +2529,25 @@ var BOSS_DEFS = {
 function enterHut(){
   G.mode = 'hut';
   var p = G.ctrl; p.x = HUT_W/2; p.y = HUT_H - 84; p.tx = p.x; p.ty = p.y; p.focus = null; p.walk = 0;
-  setMsg('魔王城の小屋\n魔王っちで育てたモンスターがここでぼうけんの仲間になります（仲間入りは準備中）');
+  var waits = [];
+  if(G.joined.sero && !G.sero.down && !(G.away && G.away.sero)) waits.push('星狼「着替えなら外で待っているぞ」');
+  if(G.joined.gyutan && !G.gyutan.down && !(G.away && G.away.gyutan)) waits.push('ぎゅーたん「終わったら声かけてね」');
+  var hutMsg = '魔王城の小屋\n魔王っちで育てたモンスターがここでぼうけんの仲間になります（仲間入りは準備中）';
+  if(waits.length) hutMsg += '\n' + waits.join('\n');
+  setMsg(hutMsg);
 }
 function exitHut(){
   G.mode = 'field';
   var p = G.ctrl; p.x = HUT_DOOR.x; p.y = HUT_DOOR.y + 54; p.tx = p.x; p.ty = p.y; p.focus = null; p.walk = 0;
   G.travelCd = 1.5;
+}
+var HUT_PROPS = [[452, 150, 26], [414, 252, 30], [96, 296, 22]];
+function hutResolve(p){
+  for(var i=0;i<HUT_PROPS.length;i++){ var hp = HUT_PROPS[i];
+    var d = Math.hypot(p.x-hp[0], p.y-hp[1]);
+    if(d < hp[2] && d > 0.01){ p.x = hp[0] + (p.x-hp[0])/d*hp[2]; p.y = hp[1] + (p.y-hp[1])/d*hp[2]; p.tx = p.x; p.ty = p.y; }
+    else if(d <= 0.01){ p.y = hp[1] + hp[2]; p.tx = p.x; p.ty = p.y; }
+  }
 }
 function stepHut(dt){
   var p = G.ctrl; if(!p || p.down) return;
@@ -2461,6 +2558,7 @@ function stepHut(dt){
   else p.walk = 0;
   p.x = Math.max(34, Math.min(HUT_W - 34, p.x));
   p.y = Math.max(118, Math.min(HUT_H - 22, p.y));
+  hutResolve(p);
   if(Math.hypot(p.x - DRESSER.x, p.y - DRESSER.y) < 62 && G.t - (G.dressHintT || -9) > 6){ G.dressHintT = G.t; setMsg('タンスをタップすると着替えられます'); }
   if(p.y > HUT_H - 48 && Math.abs(p.x - HUT_W/2) < 54) exitHut();
 }
@@ -5685,7 +5783,7 @@ function wrapText(str, maxW){
   return lines;
 }
 function dialogPortraitRect(line){
-  var img = line.kind === 'sero' ? IMG.seroChibi : line.kind === 'gyutan' ? IMG.gyutanChibi : line.kind === 'rateraru' ? IMG.npc_rateraru : line.kind === 'lateko' ? IMG.npc_lateko : null;
+  var img = line.kind === 'sero' ? IMG.seroChibi : line.kind === 'gyutan' ? IMG.gyutanChibi : line.kind === 'rateraru' ? npcCleanImg('npc_rateraru') : line.kind === 'lateko' ? npcCleanImg('npc_lateko') : null;
   if(!img || !imgOk(img)) return null;
   var PH = (line.kind === 'rateraru' || line.kind === 'lateko') ? 300 : 340, PW = PH * img.naturalWidth / img.naturalHeight;
   return {img:img, x: (line.kind === 'gyutan' || line.kind === 'lateko') ? W - PW : 0, y: 558 - PH, w: PW, h: PH};
@@ -6078,7 +6176,7 @@ function loop(ts){
   requestAnimationFrame(loop);
   if(!lastTs) lastTs = ts;
   var dt = Math.min(0.05, (ts - lastTs)/1000); lastTs = ts;
-  if(dt > 0){ if(G.started) step(dt); draw(); updateHud(); statusTick(); potionTick(); shopTick(); audioTick(dt); }
+  if(dt > 0){ if(G.started) step(dt); draw(); updateHud(); statusTick(); potionTick(); shopTick(); syncSceneBgm(); audioTick(dt); }
 }
 freshGame();
 requestAnimationFrame(loop);
@@ -6374,7 +6472,7 @@ function mpOnError(code){
 function mpHandleMsg(j){
   if(!j || typeof j.type !== 'string') return;
   if(j.type === 'welcome'){
-    MP.myId = j.id; MP.area = j.area; MP.phase = 'joined'; MP.failCount = 0; MP.joinError = '';
+    MP.myId = j.id; MP.area = j.area; MP.phase = 'joined'; MP.failCount = 0; MP.joinError = ''; MP.downLogged = false;
     MP.peers = {};
     (j.peers || []).forEach(function(pv){ mpAddPeer(pv); });
     MP.sentX = null; MP.sentY = null; MP.sentDir = '';
@@ -6434,7 +6532,7 @@ function mpOnClose(){
     MP.retryAt = Date.now() + 30000;
     MP.peers = {}; MP.myId = null;
     mpClosePrompt();
-    mpLogPush('', '接続が切れました', true);
+    if(!MP.downLogged){ MP.downLogged = true; mpLogPush('', '接続が切れました', true); }
   }
   MP.uiKey = '';
 }
@@ -6793,7 +6891,7 @@ function mpPeerDrawList(draws){
 /* テスト用ハンドル */
 var TEX_STATS = {rock:0, earth:0, steps:0};
 window.__BR = { get G(){ return G; }, IMG:IMG, freshGame:freshGame, step:step, enterBoss:enterBoss,
-  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, PLAZA_GATE:PLAZA_GATE, PLAZA_BACK:PLAZA_BACK, TAVERN_DOOR:TAVERN_DOOR, FOUNTAIN:FOUNTAIN, TAVERN_NPC:TAVERN_NPC, TAVERN_W:TAVERN_W, TAVERN_H:TAVERN_H, enterTavern:enterTavern, exitTavern:exitTavern, startTavernDialog:startTavernDialog, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, customSave:customSave, customDef:customDef, selectCustomChibi:selectCustomChibi, registerCustomChibi:registerCustomChibi, chooseCustomClass:chooseCustomClass, verifyPetgenImage:verifyPetgenImage, verifyPetgenFull:verifyPetgenFull, customSheetFromFile:customSheetFromFile, customFlipX:customFlipX, presetFlipX:presetFlipX, onCustomFile:onCustomFile, customReg:customReg, CUSTOM_KEY:CUSTOM_KEY, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack, FINISHERS:FINISHERS, stepFinSeq:stepFinSeq, bossBodyRed:bossBodyRed, bossAtkMul:bossAtkMul, bossStateLabels:bossStateLabels, readingOrder:readingOrder, drawBossOverlay:drawBossOverlay, LEAVE_REASONS:LEAVE_REASONS, leavePartyForPlaza:leavePartyForPlaza, rejoinPartyFromPlaza:rejoinPartyFromPlaza, REJOIN_LINES:REJOIN_LINES, spendLate:spendLate, getLate:getLate, AREA_W:AREA_W, AREA_H:AREA_H, PLAZA_BUILDINGS:PLAZA_BUILDINGS, ONLINE_GATE:ONLINE_GATE, shopDoor:shopDoor, shopState:shopState, openShop:openShop, closeShop:closeShop, renderShop:renderShop, buyItem:buyItem, buyWeapon:buyWeapon, buyArmor:buyArmor, SHOP_WEAPONS:SHOP_WEAPONS, ARMORS:ARMORS, SHOP_SAVE:SHOP_SAVE, armorOf:armorOf, applyArmor:applyArmor, equipArmor:equipArmor, allWeapons:allWeapons, isShopWeapon:isShopWeapon, POTION_MAX:POTION_MAX, ANTIDOTE_MAX:ANTIDOTE_MAX, applyPoison:applyPoison, stepPoison:stepPoison, useAntidoteOn:useAntidoteOn, anyPoisoned:anyPoisoned, innState:innState, openInn:openInn, closeInn:closeInn, makeTransferCode:makeTransferCode, applyTransferCode:applyTransferCode, TRANSFER_KEYS:TRANSFER_KEYS, areaHudName:areaHudName, AREA_HUD_NAMES:AREA_HUD_NAMES, stepPlazaAnimals:stepPlazaAnimals, makePlazaAnimals:makePlazaAnimals, BIRD_PERCHES:BIRD_PERCHES, MP:MP, mpTick:mpTick, mpCurArea:mpCurArea, mpConnect:mpConnect, mpJoin:mpJoin, mpLeave:mpLeave, mpSendChat:mpSendChat, mpOpenPrompt:mpOpenPrompt, mpClosePrompt:mpClosePrompt, mpCancelPrompt:mpCancelPrompt, mpHandleMsg:mpHandleMsg, mpAddPeer:mpAddPeer, mpPeerList:mpPeerList, drawPeer:drawPeer, mpMyAvatar:mpMyAvatar, MP_PRESETS:MP_PRESETS, mpSendPreset:mpSendPreset, MP_CUSTOM:MP_CUSTOM, get MP_ORDER(){ return MP_ORDER; }, MP_ORDER_KEY:MP_ORDER_KEY, MP_CUSTOM_MAX:MP_CUSTOM_MAX, MP_CUSTOM_LEN:MP_CUSTOM_LEN, MP_CUSTOM_KEY:MP_CUSTOM_KEY, mpCustomSaveAt:mpCustomSaveAt, mpCustomDeleteAt:mpCustomDeleteAt, mpToggleCustomPanel:mpToggleCustomPanel, get MP_CUSTOM_OPEN(){ return MP_CUSTOM_OPEN; }, RD:RD, enterRaid:enterRaid, exitRaid:exitRaid, raidRevive:raidRevive, RAID_EXIT:RAID_EXIT, weaponDispName:weaponDispName, weaponDispDesc:weaponDispDesc, skillDefFor:skillDefFor, playerSkillDef:playerSkillDef, MAGIC_WEAPON_NAMES:MAGIC_WEAPON_NAMES, cleanAlphaBorder:cleanAlphaBorder, npcCleanImg:npcCleanImg, castlePlaceParty:castlePlaceParty, mpFinCast:mpFinCast, raidOnState:raidOnState, stepRaidSync:stepRaidSync, drawRaidBoss:drawRaidBoss, raidTetherLimit:raidTetherLimit, tavernInfoState:tavernInfoState, openTavernInfo:openTavernInfo, closeTavernInfo:closeTavernInfo, tavernInfoHtml:tavernInfoHtml, loadBossBest:loadBossBest, recordBossClear:recordBossClear, fmtFightTime:fmtFightTime, BOSS_BEST_KEY:BOSS_BEST_KEY, TAVERN_PATRONS:TAVERN_PATRONS, TAVERN_RUMORS:TAVERN_RUMORS, LEGEND_RECORDS:LEGEND_RECORDS, startPatronDialog:startPatronDialog, tavernResolve:tavernResolve, TAVERN_TABLES:TAVERN_TABLES, TAVERN_BARRELS:TAVERN_BARRELS, TAVERN_BOARD:TAVERN_BOARD, tavernCamUpdate:tavernCamUpdate, drawSignGlyph:drawSignGlyph, collide:collide };
+  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, PLAZA_GATE:PLAZA_GATE, PLAZA_BACK:PLAZA_BACK, TAVERN_DOOR:TAVERN_DOOR, FOUNTAIN:FOUNTAIN, TAVERN_NPC:TAVERN_NPC, TAVERN_W:TAVERN_W, TAVERN_H:TAVERN_H, enterTavern:enterTavern, exitTavern:exitTavern, startTavernDialog:startTavernDialog, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, customSave:customSave, customDef:customDef, selectCustomChibi:selectCustomChibi, registerCustomChibi:registerCustomChibi, chooseCustomClass:chooseCustomClass, verifyPetgenImage:verifyPetgenImage, verifyPetgenFull:verifyPetgenFull, customSheetFromFile:customSheetFromFile, customFlipX:customFlipX, presetFlipX:presetFlipX, onCustomFile:onCustomFile, customReg:customReg, CUSTOM_KEY:CUSTOM_KEY, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack, FINISHERS:FINISHERS, stepFinSeq:stepFinSeq, bossBodyRed:bossBodyRed, bossAtkMul:bossAtkMul, bossStateLabels:bossStateLabels, readingOrder:readingOrder, drawBossOverlay:drawBossOverlay, LEAVE_REASONS:LEAVE_REASONS, leavePartyForPlaza:leavePartyForPlaza, rejoinPartyFromPlaza:rejoinPartyFromPlaza, REJOIN_LINES:REJOIN_LINES, spendLate:spendLate, getLate:getLate, AREA_W:AREA_W, AREA_H:AREA_H, PLAZA_BUILDINGS:PLAZA_BUILDINGS, ONLINE_GATE:ONLINE_GATE, shopDoor:shopDoor, shopState:shopState, openShop:openShop, closeShop:closeShop, renderShop:renderShop, buyItem:buyItem, buyWeapon:buyWeapon, buyArmor:buyArmor, SHOP_WEAPONS:SHOP_WEAPONS, ARMORS:ARMORS, SHOP_SAVE:SHOP_SAVE, armorOf:armorOf, applyArmor:applyArmor, equipArmor:equipArmor, allWeapons:allWeapons, isShopWeapon:isShopWeapon, POTION_MAX:POTION_MAX, ANTIDOTE_MAX:ANTIDOTE_MAX, applyPoison:applyPoison, stepPoison:stepPoison, useAntidoteOn:useAntidoteOn, anyPoisoned:anyPoisoned, innState:innState, openInn:openInn, closeInn:closeInn, makeTransferCode:makeTransferCode, applyTransferCode:applyTransferCode, TRANSFER_KEYS:TRANSFER_KEYS, areaHudName:areaHudName, AREA_HUD_NAMES:AREA_HUD_NAMES, stepPlazaAnimals:stepPlazaAnimals, makePlazaAnimals:makePlazaAnimals, BIRD_PERCHES:BIRD_PERCHES, MP:MP, mpTick:mpTick, mpCurArea:mpCurArea, mpConnect:mpConnect, mpJoin:mpJoin, mpLeave:mpLeave, mpSendChat:mpSendChat, mpOpenPrompt:mpOpenPrompt, mpClosePrompt:mpClosePrompt, mpCancelPrompt:mpCancelPrompt, mpHandleMsg:mpHandleMsg, mpAddPeer:mpAddPeer, mpPeerList:mpPeerList, drawPeer:drawPeer, mpMyAvatar:mpMyAvatar, MP_PRESETS:MP_PRESETS, mpSendPreset:mpSendPreset, MP_CUSTOM:MP_CUSTOM, get MP_ORDER(){ return MP_ORDER; }, MP_ORDER_KEY:MP_ORDER_KEY, MP_CUSTOM_MAX:MP_CUSTOM_MAX, MP_CUSTOM_LEN:MP_CUSTOM_LEN, MP_CUSTOM_KEY:MP_CUSTOM_KEY, mpCustomSaveAt:mpCustomSaveAt, mpCustomDeleteAt:mpCustomDeleteAt, mpToggleCustomPanel:mpToggleCustomPanel, get MP_CUSTOM_OPEN(){ return MP_CUSTOM_OPEN; }, RD:RD, enterRaid:enterRaid, exitRaid:exitRaid, raidRevive:raidRevive, RAID_EXIT:RAID_EXIT, weaponDispName:weaponDispName, weaponDispDesc:weaponDispDesc, skillDefFor:skillDefFor, playerSkillDef:playerSkillDef, MAGIC_WEAPON_NAMES:MAGIC_WEAPON_NAMES, cleanAlphaBorder:cleanAlphaBorder, npcCleanImg:npcCleanImg, castlePlaceParty:castlePlaceParty, mpFinCast:mpFinCast, raidOnState:raidOnState, stepRaidSync:stepRaidSync, drawRaidBoss:drawRaidBoss, raidTetherLimit:raidTetherLimit, tavernInfoState:tavernInfoState, openTavernInfo:openTavernInfo, closeTavernInfo:closeTavernInfo, tavernInfoHtml:tavernInfoHtml, loadBossBest:loadBossBest, recordBossClear:recordBossClear, fmtFightTime:fmtFightTime, BOSS_BEST_KEY:BOSS_BEST_KEY, TAVERN_PATRONS:TAVERN_PATRONS, TAVERN_RUMORS:TAVERN_RUMORS, LEGEND_RECORDS:LEGEND_RECORDS, startPatronDialog:startPatronDialog, tavernResolve:tavernResolve, TAVERN_TABLES:TAVERN_TABLES, TAVERN_BARRELS:TAVERN_BARRELS, TAVERN_BOARD:TAVERN_BOARD, tavernCamUpdate:tavernCamUpdate, drawSignGlyph:drawSignGlyph, collide:collide, desiredBgm:desiredBgm, syncSceneBgm:syncSceneBgm, SCENE_KEYS:SCENE_KEYS, SCENE_PARTS:SCENE_PARTS, ensureSceneTrack:ensureSceneTrack, decodeSceneBuf:decodeSceneBuf, HUT_BODY:HUT_BODY, hutResolve:hutResolve, HUT_PROPS:HUT_PROPS };
 </script>
 </body>
 </html>
