@@ -126,6 +126,10 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
 #customClassBtns .prBtn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;background:rgba(44,33,69,.9);color:#f3e9ff;box-shadow:none;text-shadow:0 1px 3px rgba(0,0,0,.85)}
 #customClassBtns .prName{font-weight:800;font-size:14px}
 #customClassBtns .prStat{font-size:10.5px;color:#cbb8ec}
+#gateOv{position:absolute;inset:8px;background:rgba(20,14,34,.93);border:1px solid rgba(255,217,77,.35);border-radius:10px;display:none;z-index:11;padding:14px;color:#f3e9ff;text-align:left;flex-direction:column;text-shadow:0 1px 3px rgba(0,0,0,.85)}
+#gateOv .stTitle{font-size:17px;font-weight:800;color:#ffd94d;margin-bottom:6px}
+#gateOv .inAsk{font-size:12.5px;line-height:1.7;margin:2px 0 10px}
+#gateOv>button{flex:0 0 auto;margin-top:8px}
 #mpOv{position:absolute;inset:8px;background:rgba(20,14,34,.93);border:1px solid rgba(255,217,77,.35);border-radius:10px;display:none;z-index:10;padding:14px;color:#f3e9ff;text-align:left;flex-direction:column;text-shadow:0 1px 3px rgba(0,0,0,.85)}
 #mpOv .mpTitle{font-size:17px;font-weight:800;color:#ffd94d;margin-bottom:8px}
 #mpOv .mpAsk{font-size:12.5px;line-height:1.7;margin:0 0 6px}
@@ -294,11 +298,19 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
     <button id="btnInnClose" type="button">閉じる</button>
   </div>
   <p class="inAsk">ここは冒険の記録を持ち運ぶための宿屋です<br>今のブラウザの記録をコードにして出すことと、コードから記録を戻すことができます<br>コードを読み込むと、今の記録はコードの内容に上書きされます</p>
+  <button type="button" id="btnInnRest">10ラテで休む（仲間全員が全回復）</button>
   <button type="button" id="btnInnMake">引き継ぎコードを出す</button>
   <textarea id="innOut" readonly rows="3" placeholder="ここにコードが出ます"></textarea>
   <textarea id="innIn" rows="3" placeholder="読み込むコードをここに貼ってください"></textarea>
   <button type="button" id="btnInnLoad">コードを読み込む</button>
   <div id="innMsg"></div>
+</div>
+<div id="gateOv">
+  <div class="stTitle">噴水広場の入口</div>
+  <p class="inAsk">噴水広場に入ります<br>オンラインでは、他のプレイヤーと顔合わせできます</p>
+  <button type="button" id="btnGateOnline">オンラインで中に入る</button>
+  <button type="button" id="btnGateOffline">オフラインで中に入る</button>
+  <button type="button" id="btnGateBack">フィールドに戻る</button>
 </div>
 <div id="mpLogOv"><div id="mpLogOvText"></div><button type="button" id="btnMpLog">ログ</button></div>
 </div>
@@ -2487,7 +2499,7 @@ function stepField(dt){
     } else if(G.area === 3 && dist(G.ctrl, CASTLE_DOOR) < 44){
       enterCastle();
     } else if(G.area === 1 && dist(G.ctrl, PLAZA_GATE) < 48){
-      goArea('plaza');
+      if(!gateState.open) openGateChoice();
     } else if(G.area === 'plaza' && dist(G.ctrl, PLAZA_BACK) < 64){
       goArea(1, 'plaza');
     } else if(G.area === 'plaza' && dist(G.ctrl, TAVERN_DOOR) < 44){
@@ -3009,12 +3021,19 @@ function drawTavernRoom(){
   ctx.fillStyle = '#ffd94d'; ctx.beginPath(); ctx.ellipse(fp[0], fp[1] - 36, 6.5 * fl, 11 * fl, 0, 0, 7); ctx.fill();
   /* 店主（カウンターの向こう） */
   drawTavernNpc();
-  /* カウンター */
+  /* カウンター（奥行きに沿って斜めに描く。横一文字の帯だと店主の体が隠れてしまう） */
   var cA = tavernPt(300, 158), cB = tavernPt(620, 158);
-  ctx.fillStyle = '#5d4230'; ctx.fillRect(cA[0] - 8, cA[1] - 34, (cB[0] - cA[0]) + 16, 40);
-  ctx.fillStyle = '#7d5f3e'; ctx.fillRect(cA[0] - 12, cA[1] - 40, (cB[0] - cA[0]) + 24, 9);
-  ctx.fillStyle = '#c9a227'; ctx.fillRect(cA[0] + 26, cA[1] - 47, 7, 8); ctx.fillRect(cA[0] + 44, cA[1] - 47, 7, 8);
-  ctx.fillStyle = '#e8e2d2'; ctx.beginPath(); ctx.ellipse(cB[0] - 26, cB[1] - 42, 8, 3.4, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#5d4230';
+  ctx.beginPath();
+  ctx.moveTo(cA[0] - 8, cA[1] - 30); ctx.lineTo(cB[0] + 8, cB[1] - 30); ctx.lineTo(cB[0] + 8, cB[1] + 10); ctx.lineTo(cA[0] - 8, cA[1] + 10); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#7d5f3e';
+  ctx.beginPath();
+  ctx.moveTo(cA[0] - 12, cA[1] - 38); ctx.lineTo(cB[0] + 12, cB[1] - 38); ctx.lineTo(cB[0] + 12, cB[1] - 29); ctx.lineTo(cA[0] - 12, cA[1] - 29); ctx.closePath(); ctx.fill();
+  var m1 = [cA[0] + (cB[0]-cA[0])*0.22, cA[1] + (cB[1]-cA[1])*0.22 - 45];
+  var m2 = [cA[0] + (cB[0]-cA[0])*0.34, cA[1] + (cB[1]-cA[1])*0.34 - 45];
+  ctx.fillStyle = '#c9a227'; ctx.fillRect(m1[0] - 3.5, m1[1], 7, 8); ctx.fillRect(m2[0] - 3.5, m2[1], 7, 8);
+  var pl9 = [cA[0] + (cB[0]-cA[0])*0.85, cA[1] + (cB[1]-cA[1])*0.85 - 40];
+  ctx.fillStyle = '#e8e2d2'; ctx.beginPath(); ctx.ellipse(pl9[0], pl9[1], 8, 3.4, 0, 0, Math.PI*2); ctx.fill();
   /* テーブルと椅子、樽 */
   TAVERN_TABLES.forEach(function(tb){ drawTavernTable(tb.x, tb.y); });
   TAVERN_BARRELS.forEach(function(br){ drawBarrel(br.x, br.y); });
@@ -6146,6 +6165,17 @@ function applyTransferCode(str){
   });
   return true;
 }
+var INN_REST_COST = 10;
+function innRest(){
+  if(!innState.open) return 'closed';
+  var P = party();
+  var need = P.some(function(m){ return m.down || m.hp < m.maxhp || m.mp < m.maxmp || (m.poisonT || 0) > 0; });
+  if(!need) return 'full';
+  if(!spendLate(INN_REST_COST)) return 'poor';
+  P.forEach(function(m){ m.hp = m.maxhp; m.mp = m.maxmp; m.down = false; m.poisonT = 0; });
+  sfx('clear');
+  return 'rested';
+}
 function openInn(){
   if(!G || !G.started || G.over || G.clear) return;
   innState.open = true; G.shopCd = 1.2;
@@ -6153,6 +6183,11 @@ function openInn(){
   var msg = document.getElementById('innMsg'); if(msg) msg.textContent = '';
 }
 function closeInn(){ innState.open = false; if(G) G.shopCd = 1.2; var ov = document.getElementById('innOv'); if(ov) ov.style.display = 'none'; }
+document.getElementById('btnInnRest').addEventListener('click', function(){
+  var r = innRest();
+  var msg = document.getElementById('innMsg');
+  if(msg) msg.textContent = r === 'rested' ? 'みんな全回復しました　ゆっくり休んでください' : r === 'full' ? 'みんな元気いっぱいです' : r === 'poor' ? 'ラテが足りません' : '';
+});
 document.getElementById('btnInnClose').addEventListener('click', closeInn);
 document.getElementById('btnInnClose').addEventListener('pointerdown', function(e){ e.preventDefault(); closeInn(); });
 document.getElementById('btnInnMake').addEventListener('click', function(){
@@ -6169,6 +6204,34 @@ document.getElementById('btnInnLoad').addEventListener('click', function(){
   if(msg) msg.textContent = okc ? '読み込みました　画面を読み直します' : 'コードが違うようです　もう一度確かめてください';
   if(okc){ try{ location.reload(); }catch(e){} }
 });
+
+/* ---------- 噴水広場の入口（3択） ---------- */
+var gateState = {open:false};
+function openGateChoice(){
+  if(gateState.open || !G || !G.ctrl) return;
+  gateState.open = true; G.travelCd = 0.6;
+  G.ctrl.tx = G.ctrl.x; G.ctrl.ty = G.ctrl.y;
+  var ov = document.getElementById('gateOv'); if(ov) ov.style.display = 'flex';
+}
+function closeGateChoice(){
+  gateState.open = false;
+  var ov = document.getElementById('gateOv'); if(ov) ov.style.display = 'none';
+}
+function gateChoose(mode){
+  closeGateChoice();
+  if(!G) return;
+  if(mode === 'back'){
+    var p = G.ctrl; p.x = PLAZA_GATE.x; p.y = PLAZA_GATE.y + 96; p.tx = p.x; p.ty = p.y;
+    G.travelCd = 1.0;
+    return;
+  }
+  MP.offlineVisit = (mode === 'offline');
+  if(mode === 'offline') MP.promptArmed = false;
+  goArea('plaza');
+}
+document.getElementById('btnGateOnline').addEventListener('click', function(){ gateChoose('online'); });
+document.getElementById('btnGateOffline').addEventListener('click', function(){ gateChoose('offline'); });
+document.getElementById('btnGateBack').addEventListener('click', function(){ gateChoose('back'); });
 
 /* ---------- ループ ---------- */
 var lastTs = 0;
@@ -6578,6 +6641,7 @@ function mpSetPromptMsg(t){
 }
 function mpOpenPrompt(){
   var area = mpCurArea(); if(!area) return;
+  MP.offlineVisit = false;
   if(MP.phase === 'off' || MP.phase === 'failed') MP.phase = 'prompt';
   var ov = document.getElementById('mpOv'); if(ov) ov.style.display = 'flex';
   var nameEl = document.getElementById('mpName');
@@ -6749,11 +6813,11 @@ function mpTick(dt){
   var cur = mpCurArea();
   if(!cur){
     if(MP.phase !== 'off' || MP.ws) mpLeave();
-    MP.promptArmed = true;
+    MP.promptArmed = true; MP.offlineVisit = false;
     mpUiTick(null);
     return;
   }
-  if(MP.phase === 'off' && MP.promptArmed && mpWsCtor()){
+  if(MP.phase === 'off' && MP.promptArmed && !MP.offlineVisit && mpWsCtor()){
     MP.promptArmed = false;
     mpOpenPrompt();
   }
@@ -6891,7 +6955,7 @@ function mpPeerDrawList(draws){
 /* テスト用ハンドル */
 var TEX_STATS = {rock:0, earth:0, steps:0};
 window.__BR = { get G(){ return G; }, IMG:IMG, freshGame:freshGame, step:step, enterBoss:enterBoss,
-  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, PLAZA_GATE:PLAZA_GATE, PLAZA_BACK:PLAZA_BACK, TAVERN_DOOR:TAVERN_DOOR, FOUNTAIN:FOUNTAIN, TAVERN_NPC:TAVERN_NPC, TAVERN_W:TAVERN_W, TAVERN_H:TAVERN_H, enterTavern:enterTavern, exitTavern:exitTavern, startTavernDialog:startTavernDialog, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, customSave:customSave, customDef:customDef, selectCustomChibi:selectCustomChibi, registerCustomChibi:registerCustomChibi, chooseCustomClass:chooseCustomClass, verifyPetgenImage:verifyPetgenImage, verifyPetgenFull:verifyPetgenFull, customSheetFromFile:customSheetFromFile, customFlipX:customFlipX, presetFlipX:presetFlipX, onCustomFile:onCustomFile, customReg:customReg, CUSTOM_KEY:CUSTOM_KEY, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack, FINISHERS:FINISHERS, stepFinSeq:stepFinSeq, bossBodyRed:bossBodyRed, bossAtkMul:bossAtkMul, bossStateLabels:bossStateLabels, readingOrder:readingOrder, drawBossOverlay:drawBossOverlay, LEAVE_REASONS:LEAVE_REASONS, leavePartyForPlaza:leavePartyForPlaza, rejoinPartyFromPlaza:rejoinPartyFromPlaza, REJOIN_LINES:REJOIN_LINES, spendLate:spendLate, getLate:getLate, AREA_W:AREA_W, AREA_H:AREA_H, PLAZA_BUILDINGS:PLAZA_BUILDINGS, ONLINE_GATE:ONLINE_GATE, shopDoor:shopDoor, shopState:shopState, openShop:openShop, closeShop:closeShop, renderShop:renderShop, buyItem:buyItem, buyWeapon:buyWeapon, buyArmor:buyArmor, SHOP_WEAPONS:SHOP_WEAPONS, ARMORS:ARMORS, SHOP_SAVE:SHOP_SAVE, armorOf:armorOf, applyArmor:applyArmor, equipArmor:equipArmor, allWeapons:allWeapons, isShopWeapon:isShopWeapon, POTION_MAX:POTION_MAX, ANTIDOTE_MAX:ANTIDOTE_MAX, applyPoison:applyPoison, stepPoison:stepPoison, useAntidoteOn:useAntidoteOn, anyPoisoned:anyPoisoned, innState:innState, openInn:openInn, closeInn:closeInn, makeTransferCode:makeTransferCode, applyTransferCode:applyTransferCode, TRANSFER_KEYS:TRANSFER_KEYS, areaHudName:areaHudName, AREA_HUD_NAMES:AREA_HUD_NAMES, stepPlazaAnimals:stepPlazaAnimals, makePlazaAnimals:makePlazaAnimals, BIRD_PERCHES:BIRD_PERCHES, MP:MP, mpTick:mpTick, mpCurArea:mpCurArea, mpConnect:mpConnect, mpJoin:mpJoin, mpLeave:mpLeave, mpSendChat:mpSendChat, mpOpenPrompt:mpOpenPrompt, mpClosePrompt:mpClosePrompt, mpCancelPrompt:mpCancelPrompt, mpHandleMsg:mpHandleMsg, mpAddPeer:mpAddPeer, mpPeerList:mpPeerList, drawPeer:drawPeer, mpMyAvatar:mpMyAvatar, MP_PRESETS:MP_PRESETS, mpSendPreset:mpSendPreset, MP_CUSTOM:MP_CUSTOM, get MP_ORDER(){ return MP_ORDER; }, MP_ORDER_KEY:MP_ORDER_KEY, MP_CUSTOM_MAX:MP_CUSTOM_MAX, MP_CUSTOM_LEN:MP_CUSTOM_LEN, MP_CUSTOM_KEY:MP_CUSTOM_KEY, mpCustomSaveAt:mpCustomSaveAt, mpCustomDeleteAt:mpCustomDeleteAt, mpToggleCustomPanel:mpToggleCustomPanel, get MP_CUSTOM_OPEN(){ return MP_CUSTOM_OPEN; }, RD:RD, enterRaid:enterRaid, exitRaid:exitRaid, raidRevive:raidRevive, RAID_EXIT:RAID_EXIT, weaponDispName:weaponDispName, weaponDispDesc:weaponDispDesc, skillDefFor:skillDefFor, playerSkillDef:playerSkillDef, MAGIC_WEAPON_NAMES:MAGIC_WEAPON_NAMES, cleanAlphaBorder:cleanAlphaBorder, npcCleanImg:npcCleanImg, castlePlaceParty:castlePlaceParty, mpFinCast:mpFinCast, raidOnState:raidOnState, stepRaidSync:stepRaidSync, drawRaidBoss:drawRaidBoss, raidTetherLimit:raidTetherLimit, tavernInfoState:tavernInfoState, openTavernInfo:openTavernInfo, closeTavernInfo:closeTavernInfo, tavernInfoHtml:tavernInfoHtml, loadBossBest:loadBossBest, recordBossClear:recordBossClear, fmtFightTime:fmtFightTime, BOSS_BEST_KEY:BOSS_BEST_KEY, TAVERN_PATRONS:TAVERN_PATRONS, TAVERN_RUMORS:TAVERN_RUMORS, LEGEND_RECORDS:LEGEND_RECORDS, startPatronDialog:startPatronDialog, tavernResolve:tavernResolve, TAVERN_TABLES:TAVERN_TABLES, TAVERN_BARRELS:TAVERN_BARRELS, TAVERN_BOARD:TAVERN_BOARD, tavernCamUpdate:tavernCamUpdate, drawSignGlyph:drawSignGlyph, collide:collide, desiredBgm:desiredBgm, syncSceneBgm:syncSceneBgm, SCENE_KEYS:SCENE_KEYS, SCENE_PARTS:SCENE_PARTS, ensureSceneTrack:ensureSceneTrack, decodeSceneBuf:decodeSceneBuf, HUT_BODY:HUT_BODY, hutResolve:hutResolve, HUT_PROPS:HUT_PROPS };
+  hurtMember:hurtMember, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, PLAZA_GATE:PLAZA_GATE, PLAZA_BACK:PLAZA_BACK, TAVERN_DOOR:TAVERN_DOOR, FOUNTAIN:FOUNTAIN, TAVERN_NPC:TAVERN_NPC, TAVERN_W:TAVERN_W, TAVERN_H:TAVERN_H, enterTavern:enterTavern, exitTavern:exitTavern, startTavernDialog:startTavernDialog, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, customSave:customSave, customDef:customDef, selectCustomChibi:selectCustomChibi, registerCustomChibi:registerCustomChibi, chooseCustomClass:chooseCustomClass, verifyPetgenImage:verifyPetgenImage, verifyPetgenFull:verifyPetgenFull, customSheetFromFile:customSheetFromFile, customFlipX:customFlipX, presetFlipX:presetFlipX, onCustomFile:onCustomFile, customReg:customReg, CUSTOM_KEY:CUSTOM_KEY, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack, FINISHERS:FINISHERS, stepFinSeq:stepFinSeq, bossBodyRed:bossBodyRed, bossAtkMul:bossAtkMul, bossStateLabels:bossStateLabels, readingOrder:readingOrder, drawBossOverlay:drawBossOverlay, LEAVE_REASONS:LEAVE_REASONS, leavePartyForPlaza:leavePartyForPlaza, rejoinPartyFromPlaza:rejoinPartyFromPlaza, REJOIN_LINES:REJOIN_LINES, spendLate:spendLate, getLate:getLate, AREA_W:AREA_W, AREA_H:AREA_H, PLAZA_BUILDINGS:PLAZA_BUILDINGS, ONLINE_GATE:ONLINE_GATE, shopDoor:shopDoor, shopState:shopState, openShop:openShop, closeShop:closeShop, renderShop:renderShop, buyItem:buyItem, buyWeapon:buyWeapon, buyArmor:buyArmor, SHOP_WEAPONS:SHOP_WEAPONS, ARMORS:ARMORS, SHOP_SAVE:SHOP_SAVE, armorOf:armorOf, applyArmor:applyArmor, equipArmor:equipArmor, allWeapons:allWeapons, isShopWeapon:isShopWeapon, POTION_MAX:POTION_MAX, ANTIDOTE_MAX:ANTIDOTE_MAX, applyPoison:applyPoison, stepPoison:stepPoison, useAntidoteOn:useAntidoteOn, anyPoisoned:anyPoisoned, innState:innState, openInn:openInn, closeInn:closeInn, makeTransferCode:makeTransferCode, applyTransferCode:applyTransferCode, TRANSFER_KEYS:TRANSFER_KEYS, areaHudName:areaHudName, AREA_HUD_NAMES:AREA_HUD_NAMES, stepPlazaAnimals:stepPlazaAnimals, makePlazaAnimals:makePlazaAnimals, BIRD_PERCHES:BIRD_PERCHES, MP:MP, mpTick:mpTick, mpCurArea:mpCurArea, mpConnect:mpConnect, mpJoin:mpJoin, mpLeave:mpLeave, mpSendChat:mpSendChat, mpOpenPrompt:mpOpenPrompt, mpClosePrompt:mpClosePrompt, mpCancelPrompt:mpCancelPrompt, mpHandleMsg:mpHandleMsg, mpAddPeer:mpAddPeer, mpPeerList:mpPeerList, drawPeer:drawPeer, mpMyAvatar:mpMyAvatar, MP_PRESETS:MP_PRESETS, mpSendPreset:mpSendPreset, MP_CUSTOM:MP_CUSTOM, get MP_ORDER(){ return MP_ORDER; }, MP_ORDER_KEY:MP_ORDER_KEY, MP_CUSTOM_MAX:MP_CUSTOM_MAX, MP_CUSTOM_LEN:MP_CUSTOM_LEN, MP_CUSTOM_KEY:MP_CUSTOM_KEY, mpCustomSaveAt:mpCustomSaveAt, mpCustomDeleteAt:mpCustomDeleteAt, mpToggleCustomPanel:mpToggleCustomPanel, get MP_CUSTOM_OPEN(){ return MP_CUSTOM_OPEN; }, RD:RD, enterRaid:enterRaid, exitRaid:exitRaid, raidRevive:raidRevive, RAID_EXIT:RAID_EXIT, weaponDispName:weaponDispName, weaponDispDesc:weaponDispDesc, skillDefFor:skillDefFor, playerSkillDef:playerSkillDef, MAGIC_WEAPON_NAMES:MAGIC_WEAPON_NAMES, cleanAlphaBorder:cleanAlphaBorder, npcCleanImg:npcCleanImg, castlePlaceParty:castlePlaceParty, mpFinCast:mpFinCast, raidOnState:raidOnState, stepRaidSync:stepRaidSync, drawRaidBoss:drawRaidBoss, raidTetherLimit:raidTetherLimit, tavernInfoState:tavernInfoState, openTavernInfo:openTavernInfo, closeTavernInfo:closeTavernInfo, tavernInfoHtml:tavernInfoHtml, loadBossBest:loadBossBest, recordBossClear:recordBossClear, fmtFightTime:fmtFightTime, BOSS_BEST_KEY:BOSS_BEST_KEY, TAVERN_PATRONS:TAVERN_PATRONS, TAVERN_RUMORS:TAVERN_RUMORS, LEGEND_RECORDS:LEGEND_RECORDS, startPatronDialog:startPatronDialog, tavernResolve:tavernResolve, TAVERN_TABLES:TAVERN_TABLES, TAVERN_BARRELS:TAVERN_BARRELS, TAVERN_BOARD:TAVERN_BOARD, tavernCamUpdate:tavernCamUpdate, drawSignGlyph:drawSignGlyph, collide:collide, desiredBgm:desiredBgm, syncSceneBgm:syncSceneBgm, SCENE_KEYS:SCENE_KEYS, SCENE_PARTS:SCENE_PARTS, ensureSceneTrack:ensureSceneTrack, decodeSceneBuf:decodeSceneBuf, HUT_BODY:HUT_BODY, hutResolve:hutResolve, HUT_PROPS:HUT_PROPS, gateState:gateState, openGateChoice:openGateChoice, gateChoose:gateChoose, innRest:innRest, INN_REST_COST:INN_REST_COST };
 </script>
 </body>
 </html>
