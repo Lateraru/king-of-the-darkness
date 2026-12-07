@@ -610,6 +610,11 @@ loadImg('animal_dog', 'assets/img/animal_dog.webp');
 loadImg('animal_cat', 'assets/img/animal_cat.webp');
 loadImg('animal_bird', 'assets/img/animal_bird.webp');
 loadImg('sign_items', 'assets/img/sign_items.webp');
+loadImg('bld_items', 'assets/img/bld_items.webp');
+loadImg('bld_weapons', 'assets/img/bld_weapons.webp');
+loadImg('bld_armor', 'assets/img/bld_armor.webp');
+loadImg('bld_inn', 'assets/img/bld_inn.webp');
+loadImg('bld_tavern', 'assets/img/bld_tavern.webp');
 loadImg('sign_weapons', 'assets/img/sign_weapons.webp');
 loadImg('sign_armor', 'assets/img/sign_armor.webp');
 loadImg('sign_inn', 'assets/img/sign_inn.webp');
@@ -3218,6 +3223,7 @@ function drawBuildingDeco(bx, by, type, roofCol){
 /* 酒場の外観（広場の北西） */
 function drawTavernExt(){
   var bx = vx(TAVERN_DOOR.x, TAVERN_DOOR.y), by = vy(TAVERN_DOOR.x, TAVERN_DOOR.y);
+  if(drawBuildingSprite(bx, by, 'bld_tavern', '酒場', '#ffe98a')) return;
   groundShadow(bx, by + 10, 168, 13);
   ctx.fillStyle = '#6e5138'; ctx.fillRect(bx - 150, by - 108, 300, 108);
   ctx.fillStyle = '#7d5f42'; ctx.fillRect(bx - 150, by - 108, 300, 10);
@@ -3248,9 +3254,37 @@ function drawTavernExt(){
   ctx.fillText('酒場', bx, by - 126);
   ctx.textAlign = 'left';
 }
+/* 生成イラストの建物スプライト（あれば優先、なければプログラム描画に落ちる） */
+var BLD_SIGN = {
+  bld_items:   {fx:0.392, fy:0.471, col:'#4a2f16'},
+  bld_weapons: {fx:0.410, fy:0.479, col:'#ffe98a'},
+  bld_armor:   {fx:0.722, fy:0.454, col:'#4a2f16'},
+  bld_inn:     {fx:0.298, fy:0.622, col:'#4a2f16'},
+  bld_tavern:  {fx:0.934, fy:0.527, col:'#ffe98a'}
+};
+function drawBuildingSprite(bx, by, key, name, signCol){
+  var im = IMG[key];
+  if(!imgOk(im)) return false;
+  var DW = 344;
+  var DH = DW * (im.naturalHeight || im.height) / (im.naturalWidth || im.width);
+  groundShadow(bx, by + 10, 172, 13);
+  ctx.drawImage(im, bx - DW/2, by + 8 - DH, DW, DH);
+  /* 生成イラスト側の無地看板の上に店名を書く */
+  var sp = BLD_SIGN[key];
+  if(sp){
+    var tx = bx - DW/2 + DW * sp.fx, ty = by + 8 - DH + DH * sp.fy;
+    ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(40,24,10,0.55)';
+    ctx.strokeText(name, tx, ty + 5);
+    ctx.fillStyle = sp.col; ctx.fillText(name, tx, ty + 5);
+    ctx.textAlign = 'left';
+  }
+  return true;
+}
 /* 商店の外観（酒場と同じ描き味で、看板と色だけ変える） */
 function drawShopExt(b){
   var bx = vx(b.door.x, b.door.y), by = vy(b.door.x, b.door.y);
+  if(drawBuildingSprite(bx, by, 'bld_' + b.type, b.name, b.sign)) return;
   groundShadow(bx, by + 10, 168, 13);
   ctx.fillStyle = b.wall; ctx.fillRect(bx - 150, by - 108, 300, 108);
   ctx.fillStyle = 'rgba(255,255,255,0.13)'; ctx.fillRect(bx - 150, by - 108, 300, 10);
