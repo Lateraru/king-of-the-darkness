@@ -181,7 +181,7 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
 #mpPresets{display:none;flex-wrap:nowrap;gap:4px;margin-bottom:6px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;padding-bottom:2px}
 #mpPresets button{padding:5px 10px;font-size:11.5px;border-radius:12px;flex:0 0 auto;white-space:nowrap}
 #mpCustomPanel{max-height:150px;overflow-y:auto}
-#mpInputRow{display:none;margin-top:6px;background:rgba(20,12,36,.92);border:1px solid rgba(255,217,77,.25);border-radius:10px;padding:7px 8px}
+#mpInputRow{position:absolute;left:14px;right:14px;bottom:14px;z-index:6;background:rgba(20,12,36,.92);border:1px solid rgba(255,217,77,.25);border-radius:10px;padding:7px 8px;box-shadow:0 4px 14px rgba(0,0,0,.4)}
 #mpCustomPanel{display:none;margin-bottom:6px;background:rgba(10,6,20,.55);border:1px solid rgba(255,217,77,.15);border-radius:6px;padding:6px}
 #mpCustomPanel .mpCRow{display:flex;gap:4px;align-items:center;margin-bottom:4px}
 #mpCustomPanel input{flex:1;min-width:0;padding:6px;font-size:13px;border-radius:6px;border:1px solid rgba(255,217,77,.3);background:rgba(10,6,20,.85);color:#fff}
@@ -197,6 +197,14 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
 <p class="sub">フィールドで戦い、奥のボスに挑む試作版です</p>
 <div class="stage">
 <canvas id="cv" width="540" height="720"></canvas>
+<div id="mpInputRow" style="display:none">
+  <div class="mpRow2">
+    <span id="mpStatus">オンライン：未参加</span>
+    <button type="button" id="btnMpJoin">オンライン参加</button>
+    <input id="mpChatInput" type="text" maxlength="120" placeholder="みんなに話しかける" style="display:none" autocomplete="off">
+    <button type="button" id="btnMpSend" style="display:none">言う</button>
+  </div>
+</div>
 <div id="titleOv">
   <div class="tTitle">魔王ブレイブ</div>
   <div class="tSub">試作版</div>
@@ -331,18 +339,6 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
   <button class="fin" id="btnFin0">主人公：断空落とし</button>
   <button class="fin" id="btnFin1">星狼：星辰落とし</button>
   <button class="fin" id="btnFin2">ぎゅーたん：断頭の円舞</button>
-</div>
-<div class="row">
-  <button class="stance" id="btnStatus" type="button">ステータス</button>
-  <button class="stance" id="btnRetry">はじめから</button>
-</div>
-<div id="mpInputRow" style="display:none">
-  <div class="mpRow2">
-    <span id="mpStatus">オンライン：未参加</span>
-    <button type="button" id="btnMpJoin">オンライン参加</button>
-    <input id="mpChatInput" type="text" maxlength="120" placeholder="みんなに話しかける" style="display:none" autocomplete="off">
-    <button type="button" id="btnMpSend" style="display:none">言う</button>
-  </div>
 </div>
 <div class="msg" id="msg"></div>
 <p class="note">あそび方：画面を押したまま、進みたい方向へ指を滑らせると主人公がその方向へ歩きます　「画面固定」を入れると、画面がスクロールしなくなります　上の名前をタップすると、その仲間を操作できます　ステータスでは装備の変更と特技・魔法の確認ができます　近くの敵とは自動で戦います　星狼さんとぎゅーたんさんは、進むにつれて合流する仲間のNPCで、自動で助けてくれます　北の門の先に巨人がいます　必殺ゲージが100%たまると、それぞれの必殺技が使えます　「ステータス」では装備の変更と特技・魔法の確認ができます（開いている間も戦いは続きます）</p>
@@ -1480,6 +1476,10 @@ var TREES_P = [];
     if(plazaBlocked(x, y)) continue;
     var nearBld = Math.hypot(x - TAVERN_DOOR.x, y - TAVERN_DOOR.y) < 190 || Math.hypot(x - TAVERN_ENTRY.x, y - TAVERN_ENTRY.y) < 190;
     for(var nb=0; nb<PLAZA_BUILDINGS.length; nb++){ var bb = PLAZA_BUILDINGS[nb], ee = bb.entry || bb.door; if(Math.hypot(x - bb.door.x, y - bb.door.y) < 190 || Math.hypot(x - ee.x, y - ee.y) < 190) nearBld = true; }
+    /* 建物の正面（看板と入口がある側）には木を生やさない：画面座標で建物の足元から手前150まで、幅170以内を除外 */
+    var frontOf = function(ax, ay){ var dx = x - ax, dy = y - ay, sx = (dx - dy) * 0.5, sy = (dx + dy) * 0.25; return sy > -20 && sy < 150 && Math.abs(sx) < 170; };
+    if(frontOf(TAVERN_DOOR.x, TAVERN_DOOR.y)) nearBld = true;
+    for(var nf=0; nf<PLAZA_BUILDINGS.length; nf++){ if(frontOf(PLAZA_BUILDINGS[nf].door.x, PLAZA_BUILDINGS[nf].door.y)) nearBld = true; }
     if(nearBld) continue;
     if(Math.abs(x - 800) < 110 && y > 900) continue;
     TREES_P.push({x: Math.round(x), y: Math.round(y), r: 19 + rnd()*9, kind: null}); }
@@ -4840,7 +4840,6 @@ function statusTick(){
   statusState.last = now;
   if(statusSig() !== statusState.sig) renderStatus();
 }
-document.getElementById('btnStatus').addEventListener('click', openStatus);
 /* ---------- やくそう：使う相手を選ぶ ---------- */
 var potionState = {open:false, sig:'', mode:'heal'};
 function potionSig(){ if(!G) return ''; return potionState.mode + '|' + party().map(function(m){ return m.kind + ':' + Math.ceil(m.hp) + ':' + (m.down ? 1 : 0) + ':' + Math.ceil(m.poisonT || 0); }).join('|') + '|' + G.potions + '|' + (G.antidotes || 0); }
@@ -5171,11 +5170,6 @@ document.getElementById('btnFin2').addEventListener('click', function(){
   setMsg('ぎゅーたんの必殺技「断頭の円舞」　大鎌が大きく円を描いた');
 });
 var STANCE_NAMES = ['がんがん','バランス','まもり','回避'];
-document.getElementById('btnRetry').addEventListener('click', function(){
-  freshGame();
-  document.getElementById('btnPotion').textContent = 'やくそう ×' + G.potions;
-  document.getElementById('titleOv').style.display = 'flex';
-});
 /* ---------- オープニング（YouTube連動） ----------
    冒頭の会話シーンは、らてまりチャンネルで公開されるオープニング動画と連動させる（魔王様決定 2026-12-01）
    動画が公開されたら OP_YOUTUBE_ID に動画IDを入れるだけで有効になる
