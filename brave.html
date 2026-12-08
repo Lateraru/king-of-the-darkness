@@ -178,6 +178,7 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
 #mpLog{font-size:11.5px;line-height:1.55;color:#d9ccf5;white-space:pre-line;margin-bottom:6px;max-height:88px;overflow:hidden}
 #mpLog:empty{display:none}
 .mpRow2{display:flex;gap:6px;align-items:center}
+#mpInputRow.kbOpen #mpStatus{display:none}
 #mpPresets{display:none;flex-wrap:nowrap;gap:4px;margin-bottom:6px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;padding-bottom:2px}
 #mpPresets button{padding:5px 10px;font-size:11.5px;border-radius:12px;flex:0 0 auto;white-space:nowrap}
 #mpCustomPanel{max-height:150px;overflow-y:auto}
@@ -7712,13 +7713,15 @@ function mpKbWire(){
     if(!row || !row.style) return;
     var topPx = 120;
     var cv = document.getElementById('cv');
-    if(cv && cv.getBoundingClientRect){ var r = cv.getBoundingClientRect(); topPx = r.top + r.height * 0.15 + 6; }
+    if(cv && cv.getBoundingClientRect){ var r = cv.getBoundingClientRect(); topPx = r.top + r.height * 0.075 + 5; }
     row.style.position = 'fixed'; row.style.left = '8px'; row.style.right = '8px'; row.style.bottom = 'auto';
     row.style.top = Math.max(8, Math.round(topPx)) + 'px'; row.style.zIndex = '70';
+    if(row.classList) row.classList.add('kbOpen');
   }
   function unfloat(){
     if(!row || !row.style) return;
     row.style.position = ''; row.style.left = ''; row.style.right = ''; row.style.top = ''; row.style.bottom = ''; row.style.zIndex = '';
+    if(row.classList) row.classList.remove('kbOpen');
   }
   inp.addEventListener('focus', function(){ lock(); applyFloat(); });
   inp.addEventListener('blur', function(){ setTimeout(function(){ unlock(); unfloat(); }, 80); });
