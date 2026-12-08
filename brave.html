@@ -170,16 +170,18 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
 #innOv textarea{width:100%;box-sizing:border-box;margin:6px 0;padding:9px;font-size:12px;border-radius:6px;border:1px solid rgba(255,217,77,.4);background:rgba(10,6,20,.85);color:#fff;font-family:inherit}
 #innOv>button{flex:0 0 auto}
 #innMsg{font-size:12px;margin-top:8px;line-height:1.6;color:#ffe9a8;min-height:1em}
-#mpBar{margin-top:8px;background:rgba(20,14,34,.92);border:1px solid rgba(255,217,77,.25);border-radius:8px;padding:8px;position:sticky;bottom:6px;z-index:15;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+#mpBar{position:fixed;left:0;right:0;bottom:0;margin:0 auto;width:100%;max-width:560px;box-sizing:border-box;background:rgba(20,14,34,.94);border:1px solid rgba(255,217,77,.25);border-bottom:none;border-radius:10px 10px 0 0;padding:8px;z-index:40;box-shadow:0 -4px 14px rgba(0,0,0,.4)}
 #mpLogOv{position:absolute;left:6px;right:6px;bottom:6px;z-index:6;display:none;pointer-events:none}
 #mpLogOvText{background:rgba(16,10,28,.72);border:1px solid rgba(255,217,77,.18);border-radius:8px;padding:6px 34px 6px 8px;font-size:11.5px;line-height:1.5;color:#eee6ff;white-space:pre-line;text-shadow:0 1px 2px #000}
 #mpLogOvText:empty{display:none}
 #btnMpLog{position:absolute;right:4px;bottom:4px;pointer-events:auto;padding:3px 9px;font-size:10.5px;border-radius:6px}
-#mpLog{font-size:11.5px;line-height:1.55;color:#d9ccf5;white-space:pre-line;margin-bottom:6px}
+#mpLog{font-size:11.5px;line-height:1.55;color:#d9ccf5;white-space:pre-line;margin-bottom:6px;max-height:88px;overflow:hidden}
 #mpLog:empty{display:none}
 #mpBar .mpRow2{display:flex;gap:6px;align-items:center}
-#mpPresets{display:none;flex-wrap:wrap;gap:4px;margin-bottom:6px}
-#mpPresets button{padding:5px 10px;font-size:11.5px;border-radius:12px}
+#mpPresets{display:none;flex-wrap:nowrap;gap:4px;margin-bottom:6px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+#mpPresets button{padding:5px 10px;font-size:11.5px;border-radius:12px;flex:0 0 auto;white-space:nowrap}
+#mpCustomPanel{max-height:150px;overflow-y:auto}
+#mpBar .mpRow2 input{flex:1;min-width:0}
 #mpCustomPanel{display:none;margin-bottom:6px;background:rgba(10,6,20,.55);border:1px solid rgba(255,217,77,.15);border-radius:6px;padding:6px}
 #mpCustomPanel .mpCRow{display:flex;gap:4px;align-items:center;margin-bottom:4px}
 #mpCustomPanel input{flex:1;min-width:0;padding:6px;font-size:13px;border-radius:6px;border:1px solid rgba(255,217,77,.3);background:rgba(10,6,20,.85);color:#fff}
@@ -208,6 +210,7 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
   </div>
   <div class="tParty">ゲスト（あなた）　進むにつれて星狼・ぎゅーたんが合流します</div>
   <button id="btnStart" type="button">冒険に出る</button>
+  <div id="loadPct" style="font-size:12px;color:#cbb8ea;margin-top:2px">読み込み中 0%</div>
   <button id="btnOp" type="button" style="display:none">オープニングを見る</button>
   <p class="tNote">試作版です<br>遊んだ感想をいただけると助かります</p>
 </div>
@@ -356,7 +359,23 @@ var cv = document.getElementById('cv');
 var ctx = cv.getContext('2d');
 /* ---------- 素材画像（森タイル＆スプライト、WebP埋め込み） ---------- */
 var IMG = {};
-function loadImg(key, src){ var d = (window.__IMG_DATA || {})[key]; var im = null; try { im = new Image(); im.src = d || src; } catch(e) { im = null; } IMG[key] = im; }
+/* 読み込み進捗（開始前ロードのパーセント表示用）：キー単位で完了を数える */
+var LOAD_KEYS = {};
+function loadImg(key, src){ var d = (window.__IMG_DATA || {})[key]; var im = null; try { im = new Image(); im.src = d || src; } catch(e) { im = null; } IMG[key] = im; LOAD_KEYS[key] = im; }
+function loadProgress(){
+  var ks = Object.keys(LOAD_KEYS), done = 0;
+  for(var i = 0; i < ks.length; i++){ var im = LOAD_KEYS[ks[i]]; if(im && (im.complete || im.__cv)) done++; }
+  return ks.length ? Math.floor(done/ks.length*100) : 100;
+}
+var LOAD_TIMER = null;
+function loadTick(){
+  var elp = null; try { elp = document.getElementById('loadPct'); } catch(e) {}
+  if(!elp) return;
+  var pct = loadProgress();
+  if(pct >= 100){ elp.textContent = '読み込み完了'; if(LOAD_TIMER){ clearInterval(LOAD_TIMER); LOAD_TIMER = null; } }
+  else elp.textContent = '読み込み中 ' + pct + '%';
+}
+try { LOAD_TIMER = setInterval(loadTick, 200); } catch(e) {}
 function imgOk(im){ return !!(im && ((im.complete && im.naturalWidth > 0) || im.__cv)); }
 /* エリア3の地面：暗い石畳をプログラム生成したキャンバス（一枚絵の代わり） */
 function makeDarkMap(){
@@ -545,25 +564,62 @@ function makeRaidMap(area){
     return cv;
   } catch(e){ return null; }
 }
+/* 地面の一枚絵（画質強化 第2段）：場面ごとの遅延バンドル img4/img5 から読み、
+   読み終わるまでは従来のプログラム生成マップで代替する（初期読み込みは増やさない） */
+var IMG_BUNDLE_STATE = {};
+function ensureImgBundle(name, keys){
+  if(IMG_BUNDLE_STATE[name]) return;
+  IMG_BUNDLE_STATE[name] = 1;
+  try {
+    var sc = document.createElement('script');
+    sc.src = 'assets/' + name + '.js';
+    sc.async = true;
+    sc.onload = function(){ (keys || []).forEach(function(k){ loadImg(k, 'assets/img/' + k + '.webp'); }); };
+    (document.head || document.documentElement).appendChild(sc);
+  } catch(e) {}
+}
+function groundPaintingFor(area){
+  if(area === 'plaza'){ ensureImgBundle('img4', ['ground_plaza', 'ground_area3']); return IMG.ground_plaza; }
+  if(area === 3){ ensureImgBundle('img4', ['ground_plaza', 'ground_area3']); return IMG.ground_area3; }
+  if(area === 4){ ensureImgBundle('img5', ['ground_area4', 'ground_area5', 'ground_raid']); return IMG.ground_area4; }
+  if(area === 5){ ensureImgBundle('img5', ['ground_area4', 'ground_area5', 'ground_raid']); return IMG.ground_area5; }
+  if(isRaid(area)){ ensureImgBundle('img5', ['ground_area4', 'ground_area5', 'ground_raid']); return IMG.ground_raid; }
+  return null;
+}
+/* 地面の一枚絵は開始前の読み込みでまとめて先読みする（開始前ロードは長くてよい・パーセント表示つき） */
+ensureImgBundle('img4', ['ground_plaza', 'ground_area3']);
+ensureImgBundle('img5', ['ground_area4', 'ground_area5', 'ground_raid']);
+ensureImgBundle('img6', ['gate_boss', 'gate_field', 'gate_castle', 'gate_road', 'gate_road2', 'gate_plaza', 'gate_forest', 'gate_war', 'gate_raid', 'gate_return', 'gate_capital']);
+function groundPaintingReady(area){
+  var gp = groundPaintingFor(area);
+  var key = (area === 'plaza') ? 'ground_plaza' : (isRaid(area) ? 'ground_raid' : ('ground_area' + area));
+  /* バンドルのデータが実際に届いた時だけ採用する（プレースホルダのパスの誤検出を防ぐ） */
+  return (gp && imgOk(gp) && (window.__IMG_DATA || {})[key]) ? gp : null;
+}
 function groundImg(){
   if(G && isRaid(G.area)){
+    var rp = groundPaintingReady(G.area); if(rp) return rp;
     var rk = 'raidmap_' + G.area, tk = '__raidTried_' + G.area;
     if(!IMG[rk] && !IMG[tk]){ IMG[tk] = 1; IMG[rk] = makeRaidMap(G.area); }
     if(IMG[rk]) return IMG[rk];
   }
   if(G && G.area === 3){
+    var p3 = groundPaintingReady(3); if(p3) return p3;
     if(!IMG.darkmap && !IMG.__darkTried){ IMG.__darkTried = 1; IMG.darkmap = makeDarkMap(); }
     if(IMG.darkmap) return IMG.darkmap;
   }
   if(G && G.area === 5){
+    var p5 = groundPaintingReady(5); if(p5) return p5;
     if(!IMG.capmap && !IMG.__capTried){ IMG.__capTried = 1; IMG.capmap = makeCapitalMap(); }
     if(IMG.capmap) return IMG.capmap;
   }
   if(G && G.area === 4){
+    var p4 = groundPaintingReady(4); if(p4) return p4;
     if(!IMG.roadmap && !IMG.__roadTried){ IMG.__roadTried = 1; IMG.roadmap = makeRoadMap(); }
     if(IMG.roadmap) return IMG.roadmap;
   }
   if(G && G.area === 'plaza'){
+    var pp = groundPaintingReady('plaza'); if(pp) return pp;
     if(!IMG.plazamap && !IMG.__plazaTried){ IMG.__plazaTried = 1; IMG.plazamap = makePlazaMap(); }
     if(IMG.plazamap) return IMG.plazamap;
   }
@@ -700,6 +756,7 @@ loadImg('npc_poet', 'assets/img/npc_poet.webp');
 loadImg('npc_elder', 'assets/img/npc_elder.webp');
 loadImg('flower_bush', 'assets/img/flower_bush.webp');
 loadImg('boss_body', 'assets/img/boss_body.webp');
+loadImg('boss_guard', 'assets/img/boss_guard.webp');
 loadImg('boss_raid', 'assets/img/boss_raid.webp');
 loadImg('boss_arm_r', 'assets/img/boss_arm_r.webp');
 loadImg('boss_arm_l', 'assets/img/boss_arm_l.webp');
@@ -710,6 +767,11 @@ loadImg('mushroom', 'assets/img/mushroom.webp');
 
 /* 一枚絵マップ＋崖帯（2026-11-25 追加素材） */
 loadImg('map', 'assets/img/map.webp');
+loadImg('ground_plaza', 'assets/img/ground_plaza.webp');
+loadImg('ground_area3', 'assets/img/ground_area3.webp');
+loadImg('ground_area4', 'assets/img/ground_area4.webp');
+loadImg('ground_area5', 'assets/img/ground_area5.webp');
+loadImg('ground_raid', 'assets/img/ground_raid.webp');
 loadImg('npc_lateko', 'assets/img/npc_lateko.webp');
 loadImg('npc_rateraru', 'assets/img/npc_rateraru.webp');
 loadImg('animal_dog', 'assets/img/animal_dog.webp');
@@ -851,6 +913,9 @@ var PLAZA_GATE = {x: 480, y: AREA_H[1] - 70, r: 52};
 var PLAZA_BACK = {x: 800, y: AREA_H.plaza - 70, r: 52};
 var FOUNTAIN = {x: 800, y: 560, r: 96};
 var TAVERN_DOOR = {x: 430, y: 384, r: 44};
+/* 酒場の見た目の入口（絵の中のドア位置）と壁ライン。判定は看板位置ではなくこちらを使う */
+var TAVERN_ENTRY = {x: 293, y: 133};
+var TAVERN_GEOM = {hw:172, wsy:-106, dsx:57};
 var TAVERN_NPC = {id: 'keeper', name: '酒場の店主', x: 460, y: 116, img: 'npc_keeper', h: 66};
 /* 酒場の常連客：タップで噂話が聞ける（酒場だけでできる情報収集） */
 var TAVERN_PATRONS = [
@@ -860,6 +925,7 @@ var TAVERN_PATRONS = [
 var TAVERN_BOARD = {x: 150, y: 200};
 var TAVERN_RUMORS = [
   '石の巨人は右腕から壊すとひるむらしいぞ　星読みの印が順番を教えてくれる',
+  '巨人が力を溜め始めたら合図だ　殴り倒して止めるか、挑発とガードで受けて回復するかだな',
   '鉄の巨人の衝撃波は、遠くで受けるほど痛くないそうだ　守護陣の中ならなお安全だ',
   '奥地の野原のトレントは毒を吐く　毒消し草は道具屋で買えるよ',
   '防具は一人ずつ買うものだ　防具屋で仲間の分も見てやるといい',
@@ -877,18 +943,24 @@ var LEGEND_RECORDS = [
 /* 広場の商店（東の商店街と南東の宿屋）。ドアに近づくと購入パネルが開く（内装マップなし）
    建物の当たり判定は酒場と同じ形：ドア中心 x±164、y はドア-234〜ドア-20、ドア回廊は x±28 を空ける */
 var PLAZA_BUILDINGS = [
-  {type:'items',  name:'道具屋', door:{x:1560, y:470, r:44}, wall:'#4d6b4f', roof:'#2e4a34', sign:'#ffe98a'},
-  {type:'weapons',name:'武器屋', door:{x:1880, y:470, r:44}, wall:'#6b4d3a', roof:'#4a2e22', sign:'#ffe98a'},
-  {type:'armor',  name:'防具屋', door:{x:2200, y:470, r:44}, wall:'#4a5570', roof:'#2c3550', sign:'#ffe98a'},
-  {type:'inn',    name:'宿屋',   door:{x:1880, y:1180, r:44}, wall:'#75604a', roof:'#54402c', sign:'#ffe98a'}
+  {type:'items',  name:'道具屋', door:{x:1560, y:470, r:44}, entry:{x:1460, y:545}, geom:{hw:172, wsy:-16, dsx:-88}, wall:'#4d6b4f', roof:'#2e4a34', sign:'#ffe98a'},
+  {type:'weapons',name:'武器屋', door:{x:1880, y:470, r:44}, entry:{x:1768, y:389}, geom:{hw:131, wsy:-54, dsx:-16}, wall:'#6b4d3a', roof:'#4a2e22', sign:'#ffe98a'},
+  {type:'armor',  name:'防具屋', door:{x:2200, y:470, r:44}, entry:{x:2140, y:266}, geom:{hw:172, wsy:-72, dsx:72}, wall:'#4a5570', roof:'#2c3550', sign:'#ffe98a'},
+  {type:'inn',    name:'宿屋',   door:{x:1880, y:1180, r:44}, entry:{x:1772, y:1186}, geom:{hw:172, wsy:-33, dsx:-57}, wall:'#75604a', roof:'#54402c', sign:'#ffe98a'}
 ];
-function shopDoor(type){ for(var i=0;i<PLAZA_BUILDINGS.length;i++) if(PLAZA_BUILDINGS[i].type === type) return PLAZA_BUILDINGS[i].door; return null; }
+function shopDoor(type){ for(var i=0;i<PLAZA_BUILDINGS.length;i++) if(PLAZA_BUILDINGS[i].type === type) return (PLAZA_BUILDINGS[i].entry || PLAZA_BUILDINGS[i].door); return null; }
 /* オンライン挑戦用ゲートの予定地（北東）：今回は場所の確保と案内表示のみ */
 var ONLINE_GATE = {x: 2200, y: 66, r: 52};
 var GYUTAN2_SPOT = {x: 1150, y: 620};
 var AREA_NAMES = {1:'北の森', 2:'門の向こうの荒野', 3:'魔王城周辺', 4:'王都への街道', 5:'王都への街道2', plaza:'噴水広場'};
 /* 画面左下に常時出すエリア名（内装モードは部屋名、ボス戦中はそのフィールド側の名前） */
 var AREA_HUD_NAMES = {1:'はじまりの野原', 2:'奥地の野原', 3:'魔王城周辺', 4:'王都への街道', 5:'王都への街道2', plaza:'噴水広場', raid1:'共闘の戦場・その1', raid2:'共闘の戦場・その2', raid3:'共闘の戦場・その3', raidboss:'決戦の間'};
+/* 攻略推奨レベル（戦闘のあるフィールドのみ。広場や室内には付けない） */
+var AREA_REC_LV = {1:1, 2:4, 3:8, 4:11, 5:14, raid1:12, raid2:15, raid3:18, raidboss:20};
+function areaRecLv(){
+  if(!G || G.mode === 'hut' || G.mode === 'tavern' || G.mode === 'castle') return 0;
+  return AREA_REC_LV[G.area] || 0;
+}
 function areaHudName(){
   if(!G) return '';
   if(G.mode === 'hut') return '小屋';
@@ -1071,7 +1143,7 @@ function freshGame(){
     potions:3, antidotes:0, shopCd:0,
     slashCd:0, reading:0, readingCd:0, circle:null, circleCd:0, sweepCd:0,
     rewindCharge:1, rewind:null,
-    boss:null, focusTarget:null, steer:null, camLock:false, joined:{sero:false, gyutan:false}, away:{sero:false, gyutan:false}, stage:1, gateHintT:-9, ironDown:false, castleRoom:'hall', castleMet:false, castleHintT:-9,
+    boss:null, bossRush:[], bossAdds:[], focusTarget:null, steer:null, camLock:false, joined:{sero:false, gyutan:false}, away:{sero:false, gyutan:false}, stage:1, gateHintT:-9, ironDown:false, guardDown:false, castleRoom:'hall', castleMet:false, castleHintT:-9,
     msgTimer:0, introStep:0, shake:0
   };
   loadItems();
@@ -1379,13 +1451,23 @@ var FF_CELLS5 = {};
 var TCOLS_P = 60, TROWS_P = 40;
 var HMAP_P = [], RAMPS_P = {};
 (function(){ for(var i = 0; i < TCOLS_P*TROWS_P; i++) HMAP_P.push(0); })();
+/* 建物の壁ライン判定（画面空間）：壁の足元ラインより北の帯を壁とし、ドア前だけ通れる。
+   建物の絵は看板位置（door＝絵の足元中央）を基点に描かれるが、実際の入口は絵の中のドア位置（entry） */
+function plazaBldBlocked(b, x, y){
+  var g = b.geom; if(!g) return false;
+  var dx = x - b.door.x, dy = y - b.door.y;
+  var sx = (dx - dy) * 0.5, sy = (dx + dy) * 0.25;
+  if(Math.abs(sx) >= g.hw) return false;
+  if(sy >= g.wsy + 2 || sy <= g.wsy - 120) return false;
+  if(Math.abs(sx - g.dsx) < 30 && sy > g.wsy - 12) return false;
+  return true;
+}
 function plazaBlocked(x, y){
   if(Math.abs(x - FOUNTAIN.x) < 320 && Math.abs(y - FOUNTAIN.y) < 280) return true;
   if(x > 220 && x < 640 && y > 100 && y < 420) return true;
   if(Math.abs(x - PLAZA_BACK.x) < 120 && y > AREA_H.plaza - 190) return true;
-  if(Math.abs(x - TAVERN_DOOR.x) < 90 && Math.abs(y - TAVERN_DOOR.y) < 110) return true;
-  for(var i=0;i<PLAZA_BUILDINGS.length;i++){ var d = PLAZA_BUILDINGS[i].door;
-    if(x > d.x - 190 && x < d.x + 190 && y > d.y - 260 && y < d.y + 60) return true; }
+  if(plazaBldBlocked({door:TAVERN_DOOR, geom:TAVERN_GEOM}, x, y)) return true;
+  for(var i=0;i<PLAZA_BUILDINGS.length;i++){ if(plazaBldBlocked(PLAZA_BUILDINGS[i], x, y)) return true; }
   if(Math.abs(x - ONLINE_GATE.x) < 130 && y < 200) return true;
   if(x > 1380 && y > 380 && y < 780) return true;
   return false;
@@ -1394,6 +1476,9 @@ var TREES_P = [];
 (function(){ var seed = 29; function rnd(){ seed = (seed*16807) % 2147483647; return seed/2147483647; }
   for(var i = 0; i < 52; i++){ var x = 50 + rnd()*2300, y = 70 + rnd()*1460;
     if(plazaBlocked(x, y)) continue;
+    var nearBld = Math.hypot(x - TAVERN_DOOR.x, y - TAVERN_DOOR.y) < 100;
+    for(var nb=0; nb<PLAZA_BUILDINGS.length; nb++){ if(Math.hypot(x - PLAZA_BUILDINGS[nb].door.x, y - PLAZA_BUILDINGS[nb].door.y) < 100) nearBld = true; }
+    if(nearBld) continue;
     if(Math.abs(x - 800) < 110 && y > 900) continue;
     TREES_P.push({x: Math.round(x), y: Math.round(y), r: 19 + rnd()*9, kind: null}); }
 })();
@@ -1466,16 +1551,13 @@ function pickAnimalTarget(a){
   a.tx = a.x; a.ty = a.y;
 }
 function animalResolve(a){
-  /* 建物（ドア回廊を含む）には入らない */
-  var rects = [{x0:258, x1:602, y0:142, y1:372}];
-  for(var i=0;i<PLAZA_BUILDINGS.length;i++){ var d = PLAZA_BUILDINGS[i].door;
-    rects.push({x0:d.x - 172, x1:d.x + 172, y0:d.y - 242, y1:d.y - 12}); }
-  for(var j=0;j<rects.length;j++){ var rc = rects[j];
-    if(a.x > rc.x0 && a.x < rc.x1 && a.y > rc.y0 && a.y < rc.y1){
-      var dl = a.x - rc.x0, dr = rc.x1 - a.x, du = a.y - rc.y0, db = rc.y1 - a.y;
-      var mn = Math.min(dl, dr, du, db);
-      if(mn === dl) a.x = rc.x0; else if(mn === dr) a.x = rc.x1; else if(mn === du) a.y = rc.y0; else a.y = rc.y1;
-    }
+  /* 建物の壁ラインには入らない（壁の南側へ押し出す） */
+  var bldsA = [{door:TAVERN_DOOR, geom:TAVERN_GEOM}].concat(PLAZA_BUILDINGS);
+  for(var j=0;j<bldsA.length;j++){ var bb2 = bldsA[j];
+    if(!plazaBldBlocked(bb2, a.x, a.y)) continue;
+    var adx = a.x - bb2.door.x, ady = a.y - bb2.door.y;
+    var asx = (adx - ady) * 0.5, asy = bb2.geom.wsy + 6;
+    a.x = bb2.door.x + asx + 2 * asy; a.y = bb2.door.y + 2 * asy - asx;
   }
 }
 function stepBird(a, dt){
@@ -1807,13 +1889,21 @@ function collide(x, y, r, px, py){
   if(G && G.area === 'plaza'){
     var fd = Math.hypot(x - FOUNTAIN.x, y - FOUNTAIN.y), fmin = r + FOUNTAIN.r - 14;
     if(fd < fmin && fd > 0.01){ x = FOUNTAIN.x + (x - FOUNTAIN.x)/fd*fmin; y = FOUNTAIN.y + (y - FOUNTAIN.y)/fd*fmin; }
-    var blds = [{door:TAVERN_DOOR}].concat(PLAZA_BUILDINGS);
-    for(var bi=0; bi<blds.length; bi++){ var bd2 = blds[bi].door;
-      var bx0 = bd2.x - 164, bx1 = bd2.x + 164, by0 = bd2.y - 234, by1 = bd2.y - 20;
-      /* 建物は全面が壁。ドア前の回廊も含めてすり抜け不可（入店はドア判定の距離44で発火する） */
-      if(x > bx0 && x < bx1 && y > by0 && y < by1){
-        if(px <= bx0) x = bx0; else if(px >= bx1) x = bx1; else if(py >= by1) y = by1; else y = by0;
-      }
+    var blds = [{door:TAVERN_DOOR, geom:TAVERN_GEOM}].concat(PLAZA_BUILDINGS);
+    for(var bi=0; bi<blds.length; bi++){ var bb = blds[bi];
+      if(!bb.geom || !plazaBldBlocked(bb, x, y)) continue;
+      /* 壁ラインの帯から、画面空間で一番近い辺へ押し出す（入店は入口の距離44で発火する） */
+      var bdx = x - bb.door.x, bdy = y - bb.door.y;
+      var bsx = (bdx - bdy) * 0.5, bsy = (bdx + bdy) * 0.25;
+      var outs = [
+        {d: Math.abs(bsy - (bb.geom.wsy + 2)), sx: bsx, sy: bb.geom.wsy + 2},
+        {d: Math.abs(bsy - (bb.geom.wsy - 120)), sx: bsx, sy: bb.geom.wsy - 120},
+        {d: Math.abs(bsx - bb.geom.hw), sx: bb.geom.hw, sy: bsy},
+        {d: Math.abs(bsx + bb.geom.hw), sx: -bb.geom.hw, sy: bsy}
+      ];
+      outs.sort(function(a1, a2){ return a1.d - a2.d; });
+      var oo = outs[0];
+      x = bb.door.x + oo.sx + 2 * oo.sy; y = bb.door.y + 2 * oo.sy - oo.sx;
     }
     /* 街灯とベンチにも当たり判定（従来はすり抜けていた） */
     for(var pi2=0; pi2<PROPS_P.length; pi2++){ var pp3 = PROPS_P[pi2];
@@ -2849,7 +2939,8 @@ function stepField(dt){
     } else if(G.area === 2 && dist(G.ctrl, GATE2_BACK) < 64){
       goArea(1);
     } else if(G.area === 2 && dist(G.ctrl, GATE3) < 48){
-      if(ironDown()) goArea(3);
+      if(ironDown() && !G.guardDown) enterBoss('guard');
+      else if(ironDown()) goArea(3);
       else if(G.t - (G.gateHintT || -9) > 5){ G.gateHintT = G.t; setMsg('魔王城への門は固く閉ざされている\n鉄の巨人を倒すと開くという'); addFloat(GATE3.x, GATE3.y - 30, '鉄の巨人を倒すと開く', '#ffd94d'); }
     } else if(G.area === 3 && dist(G.ctrl, GATE3_BACK) < 64){
       goArea(2, 'gate3');
@@ -2869,12 +2960,12 @@ function stepField(dt){
       if(!gateState.open) openGateChoice();
     } else if(G.area === 'plaza' && dist(G.ctrl, PLAZA_BACK) < 64){
       goArea(1, 'plaza');
-    } else if(G.area === 'plaza' && dist(G.ctrl, TAVERN_DOOR) < 44){
+    } else if(G.area === 'plaza' && dist(G.ctrl, TAVERN_ENTRY) < 44){
       enterTavern();
     }
     if(G.area === 'plaza' && (G.shopCd || 0) <= 0 && !shopState.open && !innState.open){
       for(var sbi=0; sbi<PLAZA_BUILDINGS.length; sbi++){ var sb = PLAZA_BUILDINGS[sbi];
-        if(dist(G.ctrl, sb.door) < 44){ if(sb.type === 'inn') openInn(); else openShop(sb.type); break; } }
+        if(dist(G.ctrl, sb.entry || sb.door) < 44){ if(sb.type === 'inn') openInn(); else openShop(sb.type); break; } }
     }
     if(G.area === 'plaza' && dist(G.ctrl, ONLINE_GATE) < 76){
       if(MP.phase === 'joined') enterRaid();
@@ -2905,8 +2996,9 @@ function stepField(dt){
 
 /* ---------- ボス戦（鉄の巨人） ---------- */
 var BOSS_DEFS = {
-  stone: {name:'石の巨人', hp:1500, armHp:260, atk:3.4, slam:12, sweep:10, rings:false, reward:100},
-  iron:  {name:'鉄の巨人', hp:1800, armHp:380, atk:2.6, slam:26, sweep:20, rings:true, reward:300}
+  stone: {name:'石の巨人', hp:1500, armHp:260, atk:3.4, slam:12, sweep:10, rings:false, reward:100, punch:18, chargeCd:13, dash:620},
+  iron:  {name:'鉄の巨人', hp:1800, armHp:380, atk:2.6, slam:26, sweep:20, rings:true, reward:300, punch:30, chargeCd:11, dash:700},
+  guard: {name:'魔城の守護巨神', hp:2600, armHp:520, atk:2.4, slam:34, sweep:26, rings:true, reward:500, punch:40, chargeCd:10, dash:720}
 };
 function enterHut(){
   G.mode = 'hut';
@@ -3063,7 +3155,7 @@ function enterTavern(){
 }
 function exitTavern(){
   G.mode = 'field';
-  var p = G.ctrl; p.x = TAVERN_DOOR.x; p.y = TAVERN_DOOR.y + 54; p.tx = p.x; p.ty = p.y; p.focus = null; p.walk = 0;
+  var p = G.ctrl; p.x = TAVERN_ENTRY.x + 60; p.y = TAVERN_ENTRY.y + 60; p.tx = p.x; p.ty = p.y; p.focus = null; p.walk = 0;
   G.travelCd = 1.5;
 }
 function stepTavern(dt){
@@ -3678,6 +3770,12 @@ function drawShopExt(b){
 }
 function enterBoss(kind){
   kind = kind || 'iron';
+  /* フィールドで交わした雑魚（門の近くにいた生き残り）が、ボス戦の最中に追いついて合流する */
+  var rushList = [];
+  if(G.mobs && G.player){ G.mobs.forEach(function(m){ if(m.hp > 0){ var dd = Math.hypot(m.x - G.player.x, m.y - G.player.y); if(dd < 850) rushList.push({kind:m.kind, d:dd}); } }); }
+  rushList.sort(function(a, b2){ return a.d - b2.d; });
+  G.bossRush = rushList.slice(0, 10).map(function(r){ return r.kind; });
+  G.bossAdds = [];
   var def = BOSS_DEFS[kind];
   G.mode = 'boss'; G.mobs = []; G.cam.x = 0; G.cam.y = 0;
   G.rewindCharge = 1; G.focusTarget = 'armR'; G.playerMove = null; G.circle = null;
@@ -3688,12 +3786,19 @@ function enterBoss(kind){
   if(P[3]){ P[3].x = 270; P[3].y = 672; P[3].tx = 270; P[3].ty = 672; }
   G.boss = { kind:kind, def:def, name:def.name, x:270, y:238, hp:def.hp, maxhp:def.hp, dead:false, fightT:0,
     armR:{hp:def.armHp, maxhp:def.armHp, broken:false}, armL:{hp:def.armHp, maxhp:def.armHp, broken:false},
-    atkT:2.2, stun:0, rage:0, firstBroken:null, teles:[], rings:[], walk:0, bubble:'', bubbleT:0 };
+    atkT:2.2, stun:0, rage:0, firstBroken:null, teles:[], rings:[], walk:0, bubble:'', bubbleT:0,
+    chargeCd:6, charge:null, channelCd:8, channel:null, chargePower:0, recoverT:0, channelDmg:0, addT:10 };
   sfx('gate'); sfx('roar'); bgmSet('boss');
   if(kind === 'stone'){
     startDialog([
       {kind:'boss', name:'石の巨人', text:'…ココハ　通サナイ　全員　粉々ニ　シテヤル'},
       {kind:'sero', name:'星狼', text:'腕を順番に壊すのが弱点のようだ\n腕をタップすると、狙う相手を変えられる'}
+    ]);
+  } else if(kind === 'guard'){
+    startDialog([
+      {kind:'boss', name:'守護巨神', text:'…ココハ　魔王城ノ　玄関　…侵入者ハ　通サナイ'},
+      {kind:'sero', name:'星狼', text:'で、でかい…！\n石や鉄の巨人の比じゃないぞ'},
+      {kind:'gyutan', name:'ぎゅーたん', text:'でも、ここを通らないと魔王様のところへ行けないよ\nみんなで倒そう！'}
     ]);
   } else {
     startDialog([
@@ -3724,6 +3829,7 @@ function bossAtkMul(b){ return 1 - 0.2 * bossBrokenArms(b); }
 /* ボスの状態ラベル（頭上に緑文字で可視化する） */
 function bossStateLabels(b){
   if(!b || b.dead) return [];
+  if(b.channel) return ['力を溜めている（次の攻撃' + (b.channel.stage >= 2 ? 3 : 2) + '倍）', '無防備！'];
   if(bossBrokenArms(b) === 0) return ['腕が守っている'];
   return ['守備力ダウン中', '弱体化中'];
 }
@@ -3735,12 +3841,15 @@ function readingOrder(b){
   out.push({id:'body', x:b.x, y:b.y+4});
   return out;
 }
-function bossHit(t, dmg, from, crit){
+function bossHit(t, dmg, from, crit, inner){
   var b = G.boss; if(!b || b.dead) return;
+  if(b.charge && b.charge.phase === 'recover') dmg = Math.round(dmg * 1.25);
+  else if(b.recoverT > 0) dmg = Math.round(dmg * 1.25);
+  if(b.channel && !inner){ dmg = Math.round(dmg * 1.5); b.channelDmg = (b.channelDmg || 0) + dmg; }
   sfx(crit ? 'crit' : 'bosshit'); b.shakeT = 0.09;
   if(t.id === 'armR' || t.id === 'armL'){
     var arm = t.id === 'armR' ? b.armR : b.armL;
-    if(arm.broken){ bossHit(bossBodyTarget(), dmg, from, crit); return; }
+    if(arm.broken){ bossHit(bossBodyTarget(), dmg, from, crit, true); return; }
     arm.hp -= dmg; gainGauge(from, 0.35);
     addFloat(t.x+(Math.random()*14-7), t.y-30, ''+dmg, '#fff');
     if(arm.hp <= 0) breakArm(t.id, from);
@@ -3750,6 +3859,13 @@ function bossHit(t, dmg, from, crit){
     b.hp -= d2; gainGauge(from, 0.35);
     addFloat(b.x+(Math.random()*36-18), b.y-88, ''+d2, '#fff');
     if(b.hp <= 0) bossDie();
+  }
+  if(b.channel && !b.dead && b.channelDmg >= 130){
+    b.channel = null; b.chargePower = 0; b.channelDmg = 0;
+    b.stun = Math.max(b.stun, 2.0);
+    b.bubble = 'ぐっ…！'; b.bubbleT = 1.2;
+    sfx('break');
+    addFloat(b.x, b.y - 100, '溜めを阻止した！', '#ffd94d');
   }
 }
 function breakArm(id, from){
@@ -3787,12 +3903,13 @@ function recordBossClear(kind, sec, partyN){
 }
 function bossDie(){
   var b = G.boss; b.dead = true; sfx('break');
+  G.bossAdds = []; G.bossRush = [];
   var clearSec = b.fightT || 0;
   var wasBest = recordBossClear(b.kind, clearSec, party().length);
   var clearMsg = '討伐タイム　' + fmtFightTime(clearSec) + (wasBest ? '　自己ベスト更新！' : '');
   addPart(b.x, b.y, '#ffd94d', 30); addPart(b.x, b.y, '#ffb35c', 20);
   var gBoss = addLate(b.def.reward); G.coins += gBoss;
-  gainPartyXp(b.kind === 'iron' ? 250 : 150);
+  gainPartyXp(b.kind === 'iron' ? 250 : (b.kind === 'guard' ? 400 : 150));
   if(b.kind === 'stone'){
     bgmSet('field');
     G.stage = 3; G.boss = null; G.focusTarget = null; G.circle = null;
@@ -3803,6 +3920,22 @@ function bossDie(){
     G.mode = 'field';
     setMsg('石の巨人を倒した\n門の向こうの荒野に出た　この先でぎゅーたんが待っている\n' + clearMsg);
     G.sero.bubble = 'よし倒したぞ　先へ進もう'; G.sero.bubbleT = 2.8;
+    return;
+  }
+  if(b.kind === 'guard'){
+    G.guardDown = true; G.stage = 5; bgmSet(null); sfx('clear');
+    startDialog([
+      {kind:'sero', name:'星狼', text:'やった…！\n守護巨神が崩れた'},
+      {kind:'gyutan', name:'ぎゅーたん', text:'これで魔王城に入れるね！\n魔王様が待ってるよ'}
+    ], function(){
+      bgmSet('field');
+      G.boss = null; G.focusTarget = null; G.circle = null; G.steer = null; G.playerMove = null;
+      party().forEach(function(m){ m.hp = m.maxhp; m.down = false; });
+      if(G.potions < 3) G.potions = 3; saveItems();
+      goArea(3);
+      G.mode = 'field';
+      setMsg('守護巨神を倒した\n魔王城への道が開けた\n' + clearMsg);
+    });
     return;
   }
   G.ironDown = true; G.stage = 4; bgmSet(null); sfx('clear');
@@ -3828,9 +3961,10 @@ function bossDie(){
 function bossAttack(){
   var b = G.boss;
   var alive = aliveParty(); if(!alive.length) return;
+  var pw = b.chargePower || 1; if(pw > 1) b.chargePower = 0;
   var lead = G.reading > 0 ? 1.9 : 1.1;
   if(b.armR.broken && b.armL.broken && b.def.rings){
-    b.rings.push({r:20, hit:{}}); sfx('ring');
+    b.rings.push({r:20, hit:{}, pw:pw}); sfx('ring');
     b.bubble = '震撃'; b.bubbleT = 1.5;
     return;
   }
@@ -3839,10 +3973,10 @@ function bossAttack(){
     var wp = G.player, nearW = 0;
     alive.forEach(function(m){ if(Math.hypot(m.x - wp.x, m.y - wp.y) < 140) nearW++; });
     if(nearW >= 2 && Math.random() < 0.55){
-      b.teles.push({kind:'sweep', x:wp.x, y:wp.y, r:140, t:lead*0.8, lead:lead*0.8, dmg:Math.round(b.def.sweep*bossAtkMul(b))}); sfx('warn');
+      b.teles.push({kind:'sweep', x:wp.x, y:wp.y, r:140, t:lead*0.8, lead:lead*0.8, dmg:Math.round(b.def.sweep*bossAtkMul(b)*pw), powered:pw>1}); sfx('warn');
       b.bubble = 'なぎ払い'; b.bubbleT = 1.5;
     } else {
-      b.teles.push({kind:'slam', x:wp.x, y:wp.y, r:86, t:lead, lead:lead, dmg:Math.round(b.def.slam*bossAtkMul(b))}); sfx('warn');
+      b.teles.push({kind:'slam', x:wp.x, y:wp.y, r:86, t:lead, lead:lead, dmg:Math.round(b.def.slam*bossAtkMul(b)*pw), powered:pw>1}); sfx('warn');
       b.bubble = '叩きつけ'; b.bubbleT = 1.5;
     }
     return;
@@ -3850,12 +3984,73 @@ function bossAttack(){
   var near = 0;
   alive.forEach(function(m){ if(dist(m, b) < 138) near++; });
   if(near >= 2 && Math.random() < 0.55){
-    b.teles.push({kind:'sweep', x:b.x, y:b.y, r:140, t:lead*0.8, lead:lead*0.8, dmg:Math.round(b.def.sweep*bossAtkMul(b))}); sfx('warn');
+    b.teles.push({kind:'sweep', x:b.x, y:b.y, r:140, t:lead*0.8, lead:lead*0.8, dmg:Math.round(b.def.sweep*bossAtkMul(b)*pw), powered:pw>1}); sfx('warn');
     b.bubble = 'なぎ払い'; b.bubbleT = 1.5;
   } else {
     var tgt = alive[Math.floor(Math.random()*alive.length)];
-    b.teles.push({kind:'slam', x:tgt.x, y:tgt.y, r:86, t:lead, lead:lead, dmg:Math.round(b.def.slam*bossAtkMul(b))}); sfx('warn');
+    b.teles.push({kind:'slam', x:tgt.x, y:tgt.y, r:86, t:lead, lead:lead, dmg:Math.round(b.def.slam*bossAtkMul(b)*pw), powered:pw>1}); sfx('warn');
     b.bubble = '叩きつけ'; b.bubbleT = 1.5;
+  }
+}
+function stepBossAdds(dt){
+  var b = G.boss; if(!b) return;
+  G.bossAdds = G.bossAdds || [];
+  if(G.bossRush && G.bossRush.length){
+    b.addT = (b.addT == null ? 10 : b.addT) - dt;
+    if(b.addT <= 0){
+      b.addT = 13;
+      var n = Math.min(3, G.bossRush.length);
+      for(var wi=0; wi<n; wi++){
+        var kind = G.bossRush.shift();
+        var def = MOB_TYPES[kind]; if(!def) continue;
+        var ax = 120 + (wi + 1) * (300 / (n + 1)) + (Math.random()*30 - 15);
+        G.bossAdds.push({kind:kind, hp:def.hp, maxhp:def.hp, atk:def.atk, spd:def.spd, range:def.range || 46, r:def.r || 16, coins:def.coins || 5, x:ax, y:648, atkT:0.6, walk:Math.random()*6, elite:false, flash:0});
+        addFloat(ax, 600, '追いついてきた！', '#ff9a5c');
+      }
+      if(G.sero && !G.sero.down && G.joined && G.joined.sero){ G.sero.bubble = '雑魚が追いついてきたぞ！'; G.sero.bubbleT = 2.2; }
+      sfx('warn');
+    }
+  }
+  for(var i=G.bossAdds.length-1; i>=0; i--){
+    var a = G.bossAdds[i];
+    if(a.flash > 0) a.flash -= dt;
+    var tgt = null, td = 1e9;
+    aliveParty().forEach(function(m){ var d = Math.hypot(m.x - a.x, m.y - a.y); if(d < td){ td = d; tgt = m; } });
+    if(!tgt) continue;
+    a.atkT -= dt;
+    var reach = a.range * 0.5 + (tgt.r || 14);
+    if(td > reach){
+      var sp = a.spd * 0.62;
+      a.x += (tgt.x - a.x) / td * sp * dt; a.y += (tgt.y - a.y) / td * sp * dt;
+      a.walk += dt * 7;
+    } else if(a.atkT <= 0){
+      a.atkT = 0.95;
+      hurtMember(tgt, a.atk, '追いついた敵');
+      attackFx(a, tgt.x, tgt.y);
+    }
+    for(var j=0; j<G.bossAdds.length; j++){ if(j === i) continue; var o = G.bossAdds[j];
+      var dd2 = Math.hypot(o.x - a.x, o.y - a.y);
+      if(dd2 > 0.01 && dd2 < 26){ a.x -= (o.x - a.x) / dd2 * (26 - dd2) * 0.5; a.y -= (o.y - a.y) / dd2 * (26 - dd2) * 0.5; } }
+    a.x = Math.max(36, Math.min(504, a.x)); a.y = Math.max(130, Math.min(664, a.y));
+  }
+}
+function nearestBossAdd(p){
+  var best = null, bd = 1e9;
+  (G.bossAdds || []).forEach(function(a){ var d = Math.hypot(a.x - p.x, a.y - p.y); if(d < bd){ bd = d; best = a; } });
+  return best;
+}
+function hitBossAdd(a, dmg, from){
+  a.hp -= dmg; a.flash = 0.12;
+  addFloat(a.x + (Math.random()*14 - 7), a.y - 30, '' + dmg, '#fff');
+  sfx('hit');
+  if(a.hp <= 0){
+    var i = G.bossAdds.indexOf(a); if(i >= 0) G.bossAdds.splice(i, 1);
+    G.kills++;
+    var gCoin = addLate(a.coins); G.coins += gCoin;
+    gainPartyXp(MOB_XP[a.kind] || 8);
+    addFloat(a.x, a.y - 20, gCoin > 0 ? gCoin + 'ラテ' : 'ラテは本日の上限です', '#ffd94d');
+    addPart(a.x, a.y, '#ffe98a', 8); addPart(a.x, a.y, '#ffb35c', 5);
+    sfx('coin');
   }
 }
 function stepBossEntity(dt){
@@ -3866,6 +4061,7 @@ function stepBossEntity(dt){
   for(i=b.teles.length-1;i>=0;i--){ tg = b.teles[i]; tg.t -= dt;
     if(tg.t <= 0){ b.teles.splice(i,1); G.shake = 0.25; sfx(tg.kind === 'slam' ? 'slam' : 'sweep');
       aliveParty().forEach(function(m){ if(dist(m, tg) < tg.r) hurtMember(m, tg.dmg, b.name); });
+      if(tg.powered) b.recoverT = Math.max(b.recoverT || 0, 1.4);
       addPart(tg.x, tg.y, '#c9b8a6', 10);
       addFx('ring', tg.x, tg.y, {col:'#d8c9b8', r:tg.r, dur:0.3});
       addBurstFx(tg.x, tg.y - 6, '#e8dcc8', 30);
@@ -3877,16 +4073,86 @@ function stepBossEntity(dt){
       if(!rg.hit[key] && Math.abs(bd9 - rg.r) < 24){ rg.hit[key] = 1;
         if(!(G.circle && dist(m, G.circle) < G.circle.r)){
           var rf = Math.max(0.25, 1 - Math.max(0, bd9 - 120) / 380 * 0.75);
-          hurtMember(m, Math.max(1, Math.round(16 * rf * bossAtkMul(b))), b.name);
+          hurtMember(m, Math.max(1, Math.round(16 * rf * bossAtkMul(b) * (rg.pw || 1))), b.name);
         } } });
-    if(rg.r > 620) b.rings.splice(i,1);
+    if(rg.r > 620){ if(rg.pw > 1) b.recoverT = Math.max(b.recoverT || 0, 1.4); b.rings.splice(i,1); }
   }
   if(b.shakeT > 0) b.shakeT -= dt;
   if(b.stun > 0){ b.stun -= dt; return; }
   if(b.rage > 0) b.rage -= dt;
+  if(b.recoverT > 0) b.recoverT -= dt;
+  /* 力を溜める：溜めている間は無防備（被ダメ1.5倍）。溜め切ると次の攻撃が2倍から3倍になり、その後は反動で無防備になる */
+  if(b.channelCd > 0) b.channelCd -= dt;
+  if(!b.channel && !b.charge && !b.chargePower && b.recoverT <= 0 && b.channelCd <= 0){
+    b.channel = {t:0, stage:1};
+    b.channelDmg = 0;
+    b.channelCd = 15 + Math.random() * 4;
+    b.bubble = '力を溜めている'; b.bubbleT = 1.4;
+    sfx('warn');
+  }
+  if(b.channel){
+    b.channel.t += dt;
+    if(b.channel.t >= 1.2) b.channel.stage = 2;
+    if(Math.random() < 0.5) addPart(b.x + (Math.random()*70 - 35), b.y + 30, '#c9a6ff', 1);
+    if(b.channel.t >= 2.4){
+      b.chargePower = b.channel.stage >= 2 ? 3 : 2;
+      b.channel = null;
+      sfx('roar');
+      bossAttack();
+      b.atkT = Math.max(b.atkT, 2.0);
+    }
+    return;
+  }
   var tgt = null, td = 1e9;
   aliveParty().forEach(function(m){ var d = dist(b, m); if(d < td){ td = d; tgt = m; } });
   if(G.tauntT > 0 && !G.player.down){ tgt = G.player; td = dist(b, G.player); }
+  /* 突進：遠くの相手に狙いを定め、一気に駆け寄って殴りかかる */
+  if(b.chargeCd > 0) b.chargeCd -= dt;
+  if(!b.charge && b.chargeCd <= 0 && b.recoverT <= 0 && tgt && td > 230){
+    b.charge = {phase:'tele', t:0.85, x:tgt.x, y:tgt.y};
+    b.chargeCd = b.def.chargeCd || 13;
+    b.bubble = '突進'; b.bubbleT = 1.2;
+    sfx('warn');
+  }
+  if(b.charge){
+    var ch = b.charge;
+    if(ch.phase === 'tele'){
+      ch.t -= dt;
+      if(ch.t <= 0){ ch.phase = 'dash'; sfx('roar'); }
+    } else if(ch.phase === 'dash'){
+      var cdx = ch.x - b.x, cdy = ch.y - b.y, cd = Math.max(1, Math.hypot(cdx, cdy));
+      var csp = (b.def.dash || 640) * dt;
+      ch.dt2 = (ch.dt2 || 0) + dt;
+      var arrived = cd <= Math.max(18, csp);
+      if(!arrived){
+        var ox2 = b.x, oy2 = b.y;
+        b.x += cdx / cd * csp; b.y += cdy / cd * csp; b.walk += dt * 16;
+        b.x = Math.max(70, Math.min(W - 70, b.x)); b.y = Math.max(150, Math.min(580, b.y));
+        if(Math.random() < 0.7) addPart(b.x, b.y + 30, '#b8a88e', 1);
+        b.stepT = (b.stepT || 0) - dt; if(b.stepT <= 0){ b.stepT = 0.16; sfx('step'); }
+        if(Math.hypot(b.x - ox2, b.y - oy2) < 1 || ch.dt2 > 0.9) arrived = true;
+      }
+      if(arrived){
+        ch.phase = 'recover'; ch.t = 0.7;
+        G.shake = Math.max(G.shake, 0.5); sfx('slam');
+        var pdmg = Math.round((b.def.punch || 18) * bossAtkMul(b) * (b.chargePower || 1)); if(b.chargePower) b.chargePower = 0;
+        aliveParty().forEach(function(m){ if(Math.hypot(m.x - ch.x, m.y - ch.y) < 100) hurtMember(m, pdmg, b.name); });
+        addPart(ch.x, ch.y, '#c9b8a6', 14);
+        addFx('ring', ch.x, ch.y, {col:'#d8c9b8', r:100, dur:0.35});
+        addBurstFx(ch.x, ch.y - 6, '#e8dcc8', 26);
+      }
+    } else {
+      ch.t -= dt;
+      if(ch.t <= 0) b.charge = null;
+    }
+    return;
+  }
+  /* 突進で前に出過ぎたら、まず定位置へ戻る */
+  if(b.y > 440){
+    var rdx = 270 - b.x, rdy = 300 - b.y, rd = Math.max(1, Math.hypot(rdx, rdy));
+    b.x += rdx / rd * 60 * dt; b.y += rdy / rd * 60 * dt; b.walk += dt * 6;
+    return;
+  }
   if(tgt && td > 138){
     var dx = tgt.x-b.x, dy = tgt.y-b.y, d = Math.max(1, Math.hypot(dx,dy));
     b.x += dx/d*27*dt; b.y += dy/d*27*dt; b.walk += dt*3;
@@ -3905,6 +4171,17 @@ function stepPlayerBoss(dt){
     return;
   }
   if(G.guard){ p.walk = 0; return; }
+  var addN = nearestBossAdd(p);
+  if(addN && Math.hypot(p.x-addN.x, p.y-addN.y) <= p.range + addN.r * 0.45 + 8){
+    p.face = addN.x >= p.x ? 1 : -1; p.walk = 0;
+    if(p.cd <= 0){ p.cd = p.interval;
+      var cmulA = rollCritMul(p);
+      hitBossAdd(addN, Math.round(p.atk*(0.9+Math.random()*0.25)*(cmulA || 1)), p);
+      attackFx(p, addN.x, addN.y);
+      if(cmulA) addFloat(addN.x, addN.y-40, '会心', '#ffd94d');
+    }
+    return;
+  }
   var t = currentFocusPoint(); if(!t) return;
   var d = Math.hypot(p.x-t.x, p.y-t.y);
   if(d <= p.range + t.r*0.45){
@@ -4894,7 +5171,7 @@ document.getElementById('btnFin2').addEventListener('click', function(){
 var STANCE_NAMES = ['がんがん','バランス','まもり','回避'];
 document.getElementById('btnRetry').addEventListener('click', function(){
   freshGame();
-  document.getElementById('btnPotion').textContent = 'やくそう ×3';
+  document.getElementById('btnPotion').textContent = 'やくそう ×' + G.potions;
   document.getElementById('titleOv').style.display = 'flex';
 });
 /* ---------- オープニング（YouTube連動） ----------
@@ -5028,7 +5305,7 @@ function step(dt){
   else if(G.mode === 'hut') stepHut(dt);
   else if(G.mode === 'castle') stepCastle(dt);
   else if(G.mode === 'tavern') stepTavern(dt);
-  else { stepPlayerBoss(dt); party().forEach(function(m){ if(m !== G.ctrl) stepCompanion(m, dt, ANCHORS[m.kind]); }); stepBossEntity(dt); stepProjectiles(dt); separateParty(); }
+  else { stepPlayerBoss(dt); party().forEach(function(m){ if(m !== G.ctrl) stepCompanion(m, dt, ANCHORS[m.kind]); }); stepBossEntity(dt); stepBossAdds(dt); stepProjectiles(dt); separateParty(); }
   if(G.healCd > 0) G.healCd -= dt;
   if(G.priestHealCd > 0) G.priestHealCd -= dt;
   if(G.areaBannerT > 0) G.areaBannerT -= dt;
@@ -5632,6 +5909,12 @@ function drawProp(p){
     return;
   }
   if(p.kind === 'capitalgate'){
+    if(imgOk(IMG.gate_capital)){
+      var CGW = 320 * p.s;
+      groundShadow(x, y + 5, 150*p.s, 8);
+      ctx.drawImage(IMG.gate_capital, x - CGW / 2, y + 6 - CGW * 0.86, CGW, CGW * 0.86);
+      return;
+    }
     groundShadow(x, y + 5, 150*p.s, 8);
     ctx.fillStyle = '#565b63';
     ctx.fillRect(x - 92*p.s, y - 168*p.s, 40*p.s, 168*p.s);
@@ -5704,8 +5987,75 @@ function drawProp(p){
     circle(x, y-9, 8*p.s, '#d84a3a'); circle(x, y-3, 3*p.s, '#f2e8d8');
   }
 }
-function drawGateAt(NG, label){
+/* フィールド端の石壁（大ボスへの道のエリア1〜3）。門の場所だけ開ける */
+var WALL_BLOCKS = null;
+function buildWallBlocks(){
+  var defs = {
+    1: {w: AREA_W[1], h: AREA_H[1], skip: [GATE, PLAZA_GATE, HUT_DOOR]},
+    2: {w: AREA_W[2], h: AREA_H[2], skip: [GATE2, GATE2_BACK, GATE3]},
+    3: {w: AREA_W[3], h: AREA_H[3], skip: [GATE3_BACK, GATE4, CASTLE_DOOR]}
+  };
+  WALL_BLOCKS = {};
+  for(var a in defs){ var d = defs[a], out = [], IN = 30;
+    var edges = [
+      {x0:IN, y0:IN, x1:d.w-IN, y1:IN}, {x0:d.w-IN, y0:IN, x1:d.w-IN, y1:d.h-IN},
+      {x0:d.w-IN, y0:d.h-IN, x1:IN, y1:d.h-IN}, {x0:IN, y0:d.h-IN, x1:IN, y1:IN}
+    ];
+    edges.forEach(function(e){
+      var len = Math.hypot(e.x1 - e.x0, e.y1 - e.y0), n = Math.max(1, Math.floor(len / 76));
+      for(var i=0;i<=n;i++){ var t = i / n;
+        var x = e.x0 + (e.x1 - e.x0) * t, y = e.y0 + (e.y1 - e.y0) * t;
+        var near = false;
+        d.skip.forEach(function(gp){ if(Math.hypot(x - gp.x, y - gp.y) < 130) near = true; });
+        if(!near) out.push({x: Math.round(x), y: Math.round(y), dx: (e.x1 - e.x0) / len, dy: (e.y1 - e.y0) / len});
+      }
+    });
+    WALL_BLOCKS[a] = out;
+  }
+}
+function wallBlocksFor(a){ if(!WALL_BLOCKS) buildWallBlocks(); return WALL_BLOCKS[a] || null; }
+function drawWallBlock(b){
+  var cx = vx(b.x, b.y), cy = vy(b.x, b.y);
+  if(cx < -100 || cx > W + 100 || cy < -140 || cy > H + 80) return;
+  var hl = 38, hd = 13;
+  var px = b.dx, py = b.dy, qx = -b.dy, qy = b.dx;
+  var c = [
+    [b.x + px*hl + qx*hd, b.y + py*hl + qy*hd], [b.x + px*hl - qx*hd, b.y + py*hl - qy*hd],
+    [b.x - px*hl - qx*hd, b.y - py*hl - qy*hd], [b.x - px*hl + qx*hd, b.y - py*hl + qy*hd]
+  ];
+  var sp = c.map(function(pt){ return [vx(pt[0], pt[1]), vy(pt[0], pt[1])]; });
+  var HH = 30, cen = (sp[0][1] + sp[1][1] + sp[2][1] + sp[3][1]) / 4;
+  ctx.fillStyle = '#655f55';
+  for(var e2=0;e2<4;e2++){ var a2 = sp[e2], b2 = sp[(e2+1)%4];
+    if((a2[1] + b2[1]) / 2 < cen) continue;
+    ctx.beginPath(); ctx.moveTo(a2[0], a2[1] - HH); ctx.lineTo(b2[0], b2[1] - HH); ctx.lineTo(b2[0], b2[1]); ctx.lineTo(a2[0], a2[1]); ctx.closePath(); ctx.fill();
+  }
+  ctx.fillStyle = '#8d867a';
+  ctx.beginPath(); ctx.moveTo(sp[0][0], sp[0][1] - HH); for(var k2=1;k2<4;k2++) ctx.lineTo(sp[k2][0], sp[k2][1] - HH); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(40,36,30,0.5)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(sp[0][0], sp[0][1] - HH); for(var k3=1;k3<4;k3++) ctx.lineTo(sp[k3][0], sp[k3][1] - HH); ctx.closePath(); ctx.stroke();
+}
+function drawGateAt(NG, label, imgKey, sealed){
   var x = vx(NG.x, NG.y), y = vy(NG.x, NG.y);
+  if(imgKey && imgOk(IMG[imgKey])){
+    var GW = 216;
+    groundShadow(x, y + 20, 92, 10);
+    ctx.drawImage(IMG[imgKey], x - GW / 2, y + 22 - GW, GW, GW);
+    if(sealed){
+      var pu = 0.5 + 0.5 * Math.sin((G.t || 0) * 2.4);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(178,102,255,' + (0.55 + 0.3 * pu) + ')';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(x, y - 52, 44, 52, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(178,102,255,' + (0.35 + 0.2 * pu) + ')';
+      ctx.beginPath(); ctx.moveTo(x - 52, y - 96); ctx.lineTo(x + 52, y - 8); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + 52, y - 96); ctx.lineTo(x - 52, y - 8); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.fillStyle = '#ffd94d'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(label, x, y - GW - 2);
+    return;
+  }
   ctx.fillStyle = 'rgba(0,0,0,0.25)';
   ctx.beginPath(); ctx.ellipse(x, y+16, 66, 8, 0, 0, Math.PI*2); ctx.fill();
   ctx.fillStyle = '#5c554e'; ctx.fillRect(x-64, y-58, 26, 78); ctx.fillRect(x+38, y-58, 26, 78);
@@ -5715,7 +6065,7 @@ function drawGateAt(NG, label){
   ctx.fillStyle = '#ffd94d'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
   ctx.fillText(label, x, y-82);
 }
-function drawGate(){ drawGateAt(northGate(), 'ボスの門'); }
+function drawGate(){ drawGateAt(northGate(), 'ボスの門', 'gate_boss'); }
 /* ---------- アイソメ描画（フィールド試作） ---------- */
 function isoCTM(lift){
   ctx.translate(0, -lift);
@@ -6013,33 +6363,36 @@ function drawField(){
     if(!isoOn() && (pr.x < cam.x-60 || pr.x > cam.x+W+60 || pr.y < cam.y-60 || pr.y > cam.y+VH+60)) continue;
     (function(pp){ draws.push({y:skey(pp.x, pp.y), f:function(){ drawProp(pp); }}); })(pr);
   }
+  if(!WALL_BLOCKS) buildWallBlocks();
+  var WBS = WALL_BLOCKS[G.area];
+  if(WBS){ for(var wi2=0; wi2<WBS.length; wi2++){ (function(wb){ draws.push({y:skey(wb.x, wb.y), f:function(){ drawWallBlock(wb); }}); })(WBS[wi2]); } }
   var NGd = northGate();
   if(NGd) draws.push({y:skey(NGd.x, NGd.y), f:drawGate});
-  if(G.area === 2) draws.push({y:skey(GATE3.x, GATE3.y), f:function(){ drawGateAt(GATE3, ironDown() ? '魔王城への門' : '魔王城への門（封印）'); }});
-  if(G.area === 2) draws.push({y:skey(GATE2_BACK.x, GATE2_BACK.y), f:function(){ drawGateAt(GATE2_BACK, '始まりの野原'); }});
+  if(G.area === 2) draws.push({y:skey(GATE3.x, GATE3.y), f:function(){ drawGateAt(GATE3, ironDown() ? '魔王城への門' : '魔王城への門（封印）', 'gate_castle', !ironDown()); }});
+  if(G.area === 2) draws.push({y:skey(GATE2_BACK.x, GATE2_BACK.y), f:function(){ drawGateAt(GATE2_BACK, '始まりの野原', 'gate_field'); }});
   if(G.area === 3){
-    draws.push({y:skey(GATE4.x, GATE4.y), f:function(){ drawGateAt(GATE4, '王都への街道'); }});
-    draws.push({y:skey(GATE3_BACK.x, GATE3_BACK.y), f:function(){ drawGateAt(GATE3_BACK, '荒野への門'); }});
+    draws.push({y:skey(GATE4.x, GATE4.y), f:function(){ drawGateAt(GATE4, '王都への街道', 'gate_road'); }});
+    draws.push({y:skey(GATE3_BACK.x, GATE3_BACK.y), f:function(){ drawGateAt(GATE3_BACK, '荒野への門', 'gate_castle'); }});
     draws.push({y:skey(CASTLE_DOOR.x, CASTLE_DOOR.y), f:drawCastleExt});
   }
   if(G.area === 4){
-    draws.push({y:skey(GATE4_BACK.x, GATE4_BACK.y), f:function(){ drawGateAt(GATE4_BACK, '魔王城への門'); }});
-    draws.push({y:skey(GATE5.x, GATE5.y), f:function(){ drawGateAt(GATE5, '王都への街道2'); }});
+    draws.push({y:skey(GATE4_BACK.x, GATE4_BACK.y), f:function(){ drawGateAt(GATE4_BACK, '魔王城への門', 'gate_road'); }});
+    draws.push({y:skey(GATE5.x, GATE5.y), f:function(){ drawGateAt(GATE5, '王都への街道2', 'gate_road2'); }});
   }
-  if(G.area === 5) draws.push({y:skey(GATE5_BACK.x, GATE5_BACK.y), f:function(){ drawGateAt(GATE5_BACK, '街道への門'); }});
-  if(G.area === 1) draws.push({y:skey(PLAZA_GATE.x, PLAZA_GATE.y), f:function(){ drawGateAt(PLAZA_GATE, '噴水広場'); }});
+  if(G.area === 5) draws.push({y:skey(GATE5_BACK.x, GATE5_BACK.y), f:function(){ drawGateAt(GATE5_BACK, '街道への門', 'gate_road2'); }});
+  if(G.area === 1) draws.push({y:skey(PLAZA_GATE.x, PLAZA_GATE.y), f:function(){ drawGateAt(PLAZA_GATE, '噴水広場', 'gate_plaza'); }});
   if(G.area === 'plaza'){
-    draws.push({y:skey(PLAZA_BACK.x, PLAZA_BACK.y), f:function(){ drawGateAt(PLAZA_BACK, '北の森'); }});
-    draws.push({y:skey(TAVERN_DOOR.x, TAVERN_DOOR.y), f:drawTavernExt});
-    PLAZA_BUILDINGS.forEach(function(b){ draws.push({y:skey(b.door.x, b.door.y), f:function(){ drawShopExt(b); }}); });
-    draws.push({y:skey(ONLINE_GATE.x, ONLINE_GATE.y), f:function(){ drawGateAt(ONLINE_GATE, '挑戦の門'); }});
+    draws.push({y:skey(PLAZA_BACK.x, PLAZA_BACK.y), f:function(){ drawGateAt(PLAZA_BACK, '北の森', 'gate_forest'); }});
+    draws.push({y:skey(TAVERN_DOOR.x + 2 * TAVERN_GEOM.wsy, TAVERN_DOOR.y + 2 * TAVERN_GEOM.wsy), f:drawTavernExt});
+    PLAZA_BUILDINGS.forEach(function(b){ draws.push({y:skey(b.door.x + 2 * b.geom.wsy, b.door.y + 2 * b.geom.wsy), f:function(){ drawShopExt(b); }}); });
+    draws.push({y:skey(ONLINE_GATE.x, ONLINE_GATE.y), f:function(){ drawGateAt(ONLINE_GATE, '挑戦の門', 'gate_war'); }});
     draws.push({y:skey(FOUNTAIN.x, FOUNTAIN.y), f:drawFountain});
   }
   if(isRaid(G.area)){
     (function(ga){
       var rf = RAID_FIELDS[ga];
-      draws.push({y:skey(RAID_EXIT.x, RAID_EXIT.y), f:function(){ drawGateAt(RAID_EXIT, rf.prev ? 'もどる' : '噴水広場'); }});
-      if(rf.next) draws.push({y:skey(RAID_NEXT.x, RAID_NEXT.y), f:function(){ drawGateAt(RAID_NEXT, ga === 'raid3' ? '決戦の間' : '次の戦場'); }});
+      draws.push({y:skey(RAID_EXIT.x, RAID_EXIT.y), f:function(){ drawGateAt(RAID_EXIT, rf.prev ? 'もどる' : '噴水広場', 'gate_return'); }});
+      if(rf.next) draws.push({y:skey(RAID_NEXT.x, RAID_NEXT.y), f:function(){ drawGateAt(RAID_NEXT, ga === 'raid3' ? '決戦の間' : '次の戦場', 'gate_raid'); }});
     })(G.area);
     if(RD.boss) draws.push({y:skey(RD.boss.x, RD.boss.y+56), f:drawRaidBoss});
   }
@@ -6119,10 +6472,59 @@ function drawBossBody(){
   if(b.shakeT > 0) bx += Math.random()*4 - 2;
   var bob = Math.sin(b.walk)*2;
   by += bob;
+  if(b.channel){
+    var cpw = 0.6 + 0.4 * Math.sin(G.t * 10);
+    ctx.strokeStyle = 'rgba(180,120,255,' + (0.45 + 0.3 * cpw) + ')'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.ellipse(bx, vy(b.x, b.y) + 62, 64 + b.channel.stage * 18 + cpw * 8, 16 + b.channel.stage * 5, 0, 0, Math.PI*2); ctx.stroke();
+    bx += (Math.random() * 2 - 1) * (1 + b.channel.stage);
+  }
   groundShadow(bx, vy(b.x, b.y) + 62, 104, 14);
+  ctx.save();
+  if(b.charge && b.charge.phase === 'tele'){ ctx.translate(bx, by + 70); ctx.scale(1.05, 0.93); ctx.translate(-bx, -(by + 70)); }
+  else if(b.charge && b.charge.phase === 'dash'){ var leanB = Math.max(-0.09, Math.min(0.09, (b.charge.x - b.x) / 900)); ctx.translate(bx, by + 70); ctx.rotate(leanB); ctx.translate(-bx, -(by + 70)); }
+  if(b.kind === 'guard' && imgOk(IMG.boss_guard)){
+    var GW2 = 248, gix = bx - GW2/2, giy = by + 76 - GW2;
+    if(b.charge && b.charge.phase === 'dash'){
+      var gdx = b.charge.x - b.x, gdy = b.charge.y - b.y, gdl = Math.max(1, Math.hypot(gdx, gdy));
+      ctx.save(); ctx.globalAlpha = 0.30;
+      ctx.drawImage(IMG.boss_guard, gix - gdx / gdl * 30, giy - gdy / gdl * 12, GW2, GW2);
+      ctx.restore();
+    }
+    ctx.drawImage(IMG.boss_guard, gix, giy, GW2, GW2);
+    var scorchG = function(sx2, sy2){
+      ctx.save();
+      ctx.fillStyle = 'rgba(18,14,12,0.55)';
+      ctx.beginPath(); ctx.ellipse(sx2, sy2, 34, 26, 0, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = 'rgba(10,8,8,0.7)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(sx2 - 22, sy2 - 12); ctx.lineTo(sx2 + 4, sy2 + 2); ctx.lineTo(sx2 - 8, sy2 + 14); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(sx2 + 20, sy2 - 16); ctx.lineTo(sx2 + 2, sy2 - 2); ctx.stroke();
+      ctx.restore();
+    };
+    if(b.armR.broken) scorchG(bx - GW2 * 0.33, by - GW2 * 0.30);
+    if(b.armL.broken) scorchG(bx + GW2 * 0.33, by - GW2 * 0.30);
+    var armBarG = function(side, arm){ if(arm.broken) return; var fx = bx + side * GW2 * 0.36;
+      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(fx - 26, by - 44, 52, 6);
+      ctx.fillStyle = '#ff9a5c'; ctx.fillRect(fx - 26, by - 44, 52 * Math.max(0, arm.hp / arm.maxhp), 6); };
+    armBarG(-1, b.armR); armBarG(1, b.armL);
+    if(b.armR.broken && b.armL.broken && Math.floor(G.t * 3) % 2 === 0){
+      ctx.strokeStyle = '#ffd94d'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(bx, by - 62, 28, 0, Math.PI*2); ctx.stroke();
+    }
+    if(b.stun > 0){ ctx.fillStyle = '#ffe98a'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('ひるんでいる', bx, by - 132); }
+    if(b.bubbleT > 0) drawBubble(bx, by - 144, b.bubble, b.bubbleT);
+    ctx.restore();
+    return;
+  }
   if(imgOk(IMG.boss_body) && imgOk(IMG.boss_arm_r) && imgOk(IMG.boss_arm_l)){
     var BW = 184, ix = bx - BW/2, iy = by + 70 - BW;
     var st = b.kind === 'stone';
+    if(b.charge && b.charge.phase === 'dash'){
+      var tdx = b.charge.x - b.x, tdy = b.charge.y - b.y, tdl = Math.max(1, Math.hypot(tdx, tdy));
+      ctx.save(); ctx.globalAlpha = 0.30;
+      ctx.drawImage(st ? tintedImg(IMG.boss_body, 'sb') : IMG.boss_body, ix - tdx / tdl * 26, iy - tdy / tdl * 10, BW, BW);
+      ctx.restore();
+    }
     ctx.drawImage(st ? tintedImg(IMG.boss_body, 'sb') : IMG.boss_body, ix, iy, BW, BW);
     if(!b.armR.broken) ctx.drawImage(st ? tintedImg(IMG.boss_arm_r, 'sr') : IMG.boss_arm_r, ix, iy, BW, BW);
     if(!b.armL.broken) ctx.drawImage(st ? tintedImg(IMG.boss_arm_l, 'sl') : IMG.boss_arm_l, ix, iy, BW, BW);
@@ -6136,6 +6538,7 @@ function drawBossBody(){
     if(b.stun > 0){ ctx.fillStyle = '#ffe98a'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
       ctx.fillText('ひるんでいる', bx, by-112); }
     if(b.bubbleT > 0) drawBubble(bx, by - 124, b.bubble, b.bubbleT);
+    ctx.restore();
     return;
   }
   var armCol = b.rage > 0 ? '#8a4a3a' : '#6d6a72';
@@ -6166,6 +6569,7 @@ function drawBossBody(){
   if(b.stun > 0){ ctx.fillStyle = '#ffe98a'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
     ctx.fillText('ひるんでいる', bx, by-112); }
   if(b.bubbleT > 0) drawBubble(bx, by - 100, b.bubble, b.bubbleT);
+  ctx.restore();
 }
 /* ボスの状態ラベル（緑文字）と星読みの討伐順バッジを、本体スプライトより後に（手前に）描く。
    以前は本体より先に描いていたため、順番マーカーがボスの絵に隠れて読めなかった */
@@ -6224,8 +6628,8 @@ function drawBoss(){
   ctx.beginPath(); ctx.moveTo(Lc[0], Lc[1]); ctx.lineTo(Bc[0], Bc[1]); ctx.lineTo(Rc[0], Rc[1]); ctx.stroke();
   ctx.save();
   ctx.transform(A_C, A_S, -A_C, A_S, A_OX, A_OY);
-  ctx.fillStyle = '#4c4453'; ctx.fillRect(0, 100, W, H-60);
-  ctx.fillStyle = '#554c60';
+  ctx.fillStyle = (b && b.kind === 'guard') ? '#38304a' : '#4c4453'; ctx.fillRect(0, 100, W, H-60);
+  ctx.fillStyle = (b && b.kind === 'guard') ? '#463a5e' : '#554c60';
   for(var ty=0; ty<9; ty++) for(var tx=0; tx<7; tx++)
     if((tx+ty)%2===0) ctx.fillRect(tx*80+4, 110+ty*76, 72, 68);
   ctx.strokeStyle = 'rgba(255,217,77,0.25)'; ctx.lineWidth = 3;
@@ -6242,6 +6646,15 @@ function drawBoss(){
       ctx.strokeStyle = 'rgba(255,150,90,0.85)'; ctx.lineWidth = 10;
       ctx.beginPath(); ctx.arc(b.x, b.y, rg.r, 0, Math.PI*2); ctx.stroke();
     });
+    if(b.charge && b.charge.phase === 'tele'){
+      var cp2 = b.charge, pp2 = 1 - Math.max(0, cp2.t) / 0.85;
+      ctx.strokeStyle = 'rgba(255,60,40,0.30)'; ctx.lineWidth = 40;
+      ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(cp2.x, cp2.y); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,60,40,' + (0.13 + 0.13 * pp2) + ')';
+      ctx.beginPath(); ctx.arc(cp2.x, cp2.y, 100, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,80,60,0.9)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(cp2.x, cp2.y, 100 * (1 - pp2 * 0.55), 0, Math.PI*2); ctx.stroke();
+    }
   }
   drawCircleZoneGround();
   ctx.restore();
@@ -6258,6 +6671,7 @@ function drawBoss(){
   }
   var draws = [];
   if(b && !b.dead) draws.push({y:skeyBoss(b.x, b.y+56), f:drawBossBody});
+  (G.bossAdds || []).forEach(function(ad){ draws.push({y:skeyBoss(ad.x, ad.y), f:function(){ drawMob(ad); }}); });
   party().forEach(function(mb){ draws.push({y:skeyBoss(mb.x, mb.y), f:function(){ drawChibi(mb); }}); });
   draws.sort(function(a, bb){ return a.y - bb.y; });
   draws.forEach(function(d){ d.f(); });
@@ -6376,6 +6790,8 @@ function drawAreaBanner(){
   ctx.fillStyle = 'rgba(16,10,30,0.55)'; ctx.fillRect(0, 296, W, 68);
   ctx.fillStyle = '#ffd94d'; ctx.font = 'bold 25px sans-serif'; ctx.textAlign = 'center';
   ctx.fillText(AREA_NAMES[G.area] || '', W/2, 340);
+  var brl = AREA_REC_LV[G.area] || 0;
+  if(brl){ ctx.fillStyle = '#ffe9a8'; ctx.font = 'bold 14px sans-serif'; ctx.fillText('推奨Lv ' + brl, W/2, 359); }
   ctx.restore();
 }
 function chipStatus(m){
@@ -6449,6 +6865,7 @@ function drawScreenHud(){
   }
   /* エリア名（左下隅に小さく常時表示） */
   var ahn = areaHudName();
+  var arl = areaRecLv(); if(arl) ahn += '　推奨Lv' + arl;
   if(ahn){
     ctx.font = 'bold 11px sans-serif';
     var aw = ctx.measureText(ahn).width + 16;
@@ -6462,6 +6879,8 @@ function drawScreenHud(){
 /* ---------- HUD ---------- */
 function updateHud(){
   if(!G) return;
+  var pb2 = document.getElementById('btnPotion');
+  if(pb2){ var plabel = 'やくそう ×' + G.potions; if(pb2.textContent !== plabel) pb2.textContent = plabel; }
   var f0b = document.getElementById('btnFin0');
   var f0label = '主人公：' + ((FINISHERS[G.player.cls] || FINISHERS.warrior).name);
   if(f0b.textContent !== f0label) f0b.textContent = f0label;
@@ -6843,9 +7262,19 @@ function stepRaidSync(dt){
   }
   var b = RD.boss;
   if(b){
+    b.breath = (b.breath || 0) + dt;
     var bdx = b.tx - b.x, bdy = b.ty - b.y, bd = Math.hypot(bdx, bdy);
-    if(bd > 2){ var bs = Math.min(bd, 130*dt); b.x += bdx/bd*bs; b.y += bdy/bd*bs; b.walk += dt*3; }
+    if(bd > 2 && b.alive){
+      var bs = Math.min(bd, 130*dt); b.x += bdx/bd*bs; b.y += bdy/bd*bs; b.walk += dt*3;
+      var prevStep = Math.floor((b.phase || 0) / Math.PI);
+      b.phase = (b.phase || 0) + bs / 24;
+      if(Math.floor(b.phase / Math.PI) > prevStep){
+        addPart(b.x - 26, b.y + 58, '#9a8a76', 2); addPart(b.x + 26, b.y + 58, '#9a8a76', 2);
+        if(G && G.player && Math.hypot(G.player.x - b.x, G.player.y - b.y) < 760) sfx('step');
+      }
+    }
     if(b.flash > 0) b.flash -= dt;
+    if(b.slamT > 0) b.slamT = Math.max(0, b.slamT - dt);
     if(b.respawnIn > 0) b.respawnIn = Math.max(0, b.respawnIn - dt);
     if(RD.bossT){ RD.bossT.x = b.x; RD.bossT.y = b.y; }
   }
@@ -6912,19 +7341,33 @@ function drawRaidBoss(){
     ctx.strokeText(rt, bx, by+30); ctx.fillStyle = '#e8e0f0'; ctx.fillText(rt, bx, by+30);
     return;
   }
-  if(imgOk(IMG.boss_raid)){
-    var BW2 = 232, ix2 = bx - BW2/2, iy2 = by + 76 - BW2;
+  var movingB = Math.hypot(b.tx - b.x, b.ty - b.y) > 2;
+  var phB = b.phase || 0, brB = b.breath || 0;
+  var bobB = movingB ? -Math.abs(Math.sin(phB)) * 5 : Math.sin(brB * 1.5) * 1.6;
+  var swayB = movingB ? Math.sin(phB) * 0.022 : Math.sin(brB * 0.9) * 0.006;
+  var telePulse = (RD.teleT > 0) ? (0.5 + 0.5 * Math.sin(brB * 26)) : 0;
+  var squashB = (b.slamT > 0) ? (b.slamT / 0.28) * 0.09 : 0;
+  if(RD.teleT > 0){
+    ctx.fillStyle = 'rgba(255,60,40,' + (0.10 + 0.08 * telePulse) + ')';
+    ctx.beginPath(); ctx.ellipse(bx, by + 58, 118, 20, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  if(imgOk(IMG.boss_raid) || (imgOk(IMG.boss_body) && imgOk(IMG.boss_arm_r) && imgOk(IMG.boss_arm_l))){
     ctx.save();
+    ctx.translate(bx, by + 76 + bobB);
+    ctx.rotate(swayB);
+    var scxB = (1 + Math.sin(brB * 1.5) * 0.008) * (1 + squashB * 0.7 + (RD.teleT > 0 ? 0.02 + 0.012 * telePulse : 0));
+    var scyB = (1 + Math.sin(brB * 1.5) * 0.008) * (1 - squashB);
+    ctx.scale(scxB, scyB);
     if(b.flash > 0){ try{ ctx.filter = 'brightness(2.2)'; }catch(e){} }
-    ctx.drawImage(IMG.boss_raid, ix2, iy2, BW2, BW2);
-    ctx.restore();
-  } else if(imgOk(IMG.boss_body) && imgOk(IMG.boss_arm_r) && imgOk(IMG.boss_arm_l)){
-    var BW = 184, ix = bx - BW/2, iy = by + 70 - BW;
-    ctx.save();
-    if(b.flash > 0){ try{ ctx.filter = 'brightness(2.2)'; }catch(e){} }
-    ctx.drawImage(raidTint(IMG.boss_body), ix, iy, BW, BW);
-    ctx.drawImage(raidTint(IMG.boss_arm_r), ix, iy, BW, BW);
-    ctx.drawImage(raidTint(IMG.boss_arm_l), ix, iy, BW, BW);
+    if(imgOk(IMG.boss_raid)){
+      var BW2 = 232;
+      ctx.drawImage(IMG.boss_raid, -BW2 / 2, -BW2, BW2, BW2);
+    } else {
+      var BW = 184;
+      ctx.drawImage(raidTint(IMG.boss_body), -BW / 2, -BW - 6, BW, BW);
+      ctx.drawImage(raidTint(IMG.boss_arm_r), -BW / 2, -BW - 6, BW, BW);
+      ctx.drawImage(raidTint(IMG.boss_arm_l), -BW / 2, -BW - 6, BW, BW);
+    }
     ctx.restore();
   }
   ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
@@ -7036,6 +7479,10 @@ function mpPeerList(){
   return out;
 }
 function mpLogPush(name, text, sys){
+  if(sys && MP.log.length){
+    var lastEn = MP.log[MP.log.length - 1];
+    if(lastEn.sys && lastEn.text === text) return;
+  }
   MP.log.push({name:name, text:text, sys:!!sys});
   if(MP.log.length > 30) MP.log.splice(0, MP.log.length - 30);
   mpRenderLog();
@@ -7104,6 +7551,7 @@ function mpHandleMsg(j){
     RD.tele = {x:j.x, y:j.y, r:j.r}; RD.teleT = 1.1;
   } else if(j.type === 'boss_slam'){
     sfx('slam');
+    if(RD.boss) RD.boss.slamT = 0.28;
     RD.tele = null; RD.teleT = 0;
     addFx('ring', j.x, j.y, {col:'#ff9a5c', r:j.r, dur:0.35}); addPart(j.x, j.y, '#ff8a6a', 10);
     if(G && G.player && Math.hypot(G.player.x - j.x, G.player.y - j.y) < j.r + 60) G.shake = Math.max(G.shake, 0.25);
@@ -7402,10 +7850,16 @@ function mpUiTick(cur){
   if(lov) lov.style.display = cur ? '' : 'none';
   if(!cur){
     if(bar.style.display !== 'none') bar.style.display = 'none';
+    if(document.body && document.body.style && document.body.style.paddingBottom) document.body.style.paddingBottom = '';
     MP.uiKey = '';
     return;
   }
   if(bar.style.display === 'none') bar.style.display = '';
+  MP.padN = (MP.padN || 0) + 1;
+  if(MP.padN % 20 === 1 && document.body && document.body.style){
+    var wantPad = ((bar.offsetHeight || 0) + 8) + 'px';
+    if(document.body.style.paddingBottom !== wantPad) document.body.style.paddingBottom = wantPad;
+  }
   var st = '';
   if(MP.phase === 'joined') st = 'オンライン：' + (mpPeerList().length + 1) + '人で顔合わせ中';
   else if(MP.phase === 'connecting') st = 'オンライン：接続中…';
@@ -7499,7 +7953,7 @@ function mpPeerDrawList(draws){
 /* テスト用ハンドル */
 var TEX_STATS = {rock:0, earth:0, steps:0};
 window.__BR = { get G(){ return G; }, IMG:IMG, freshGame:freshGame, step:step, enterBoss:enterBoss,
-  hurtMember:hurtMember, hitEnemy:hitEnemy, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, GATE4:GATE4, GATE4_BACK:GATE4_BACK, SEKIMON:SEKIMON, spawnRoadMobs:spawnRoadMobs, TREES4:TREES4, PROPS4:PROPS4, TCOLS4:TCOLS4, GATE5:GATE5, GATE5_BACK:GATE5_BACK, CAPITAL_GATE:CAPITAL_GATE, spawnCapitalMobs:spawnCapitalMobs, TREES5:TREES5, PROPS5:PROPS5, separateParty:separateParty, MOB_TYPES:MOB_TYPES, CASTLE_NPCS:CASTLE_NPCS, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, PLAZA_GATE:PLAZA_GATE, PLAZA_BACK:PLAZA_BACK, TAVERN_DOOR:TAVERN_DOOR, FOUNTAIN:FOUNTAIN, TAVERN_NPC:TAVERN_NPC, TAVERN_W:TAVERN_W, TAVERN_H:TAVERN_H, enterTavern:enterTavern, exitTavern:exitTavern, startTavernDialog:startTavernDialog, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, customSave:customSave, customDef:customDef, selectCustomChibi:selectCustomChibi, registerCustomChibi:registerCustomChibi, chooseCustomClass:chooseCustomClass, verifyPetgenImage:verifyPetgenImage, verifyPetgenFull:verifyPetgenFull, customSheetFromFile:customSheetFromFile, customFlipX:customFlipX, presetFlipX:presetFlipX, onCustomFile:onCustomFile, customReg:customReg, CUSTOM_KEY:CUSTOM_KEY, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack, FINISHERS:FINISHERS, stepFinSeq:stepFinSeq, bossBodyRed:bossBodyRed, bossAtkMul:bossAtkMul, bossStateLabels:bossStateLabels, readingOrder:readingOrder, drawBossOverlay:drawBossOverlay, LEAVE_REASONS:LEAVE_REASONS, leavePartyForPlaza:leavePartyForPlaza, rejoinPartyFromPlaza:rejoinPartyFromPlaza, REJOIN_LINES:REJOIN_LINES, spendLate:spendLate, getLate:getLate, AREA_W:AREA_W, AREA_H:AREA_H, PLAZA_BUILDINGS:PLAZA_BUILDINGS, ONLINE_GATE:ONLINE_GATE, shopDoor:shopDoor, shopState:shopState, openShop:openShop, closeShop:closeShop, renderShop:renderShop, buyItem:buyItem, buyWeapon:buyWeapon, buyArmor:buyArmor, SHOP_WEAPONS:SHOP_WEAPONS, ARMORS:ARMORS, SHOP_SAVE:SHOP_SAVE, armorOf:armorOf, applyArmor:applyArmor, equipArmor:equipArmor, allWeapons:allWeapons, isShopWeapon:isShopWeapon, POTION_MAX:POTION_MAX, ANTIDOTE_MAX:ANTIDOTE_MAX, applyPoison:applyPoison, stepPoison:stepPoison, useAntidoteOn:useAntidoteOn, anyPoisoned:anyPoisoned, innState:innState, openInn:openInn, closeInn:closeInn, makeTransferCode:makeTransferCode, applyTransferCode:applyTransferCode, TRANSFER_KEYS:TRANSFER_KEYS, areaHudName:areaHudName, AREA_HUD_NAMES:AREA_HUD_NAMES, stepPlazaAnimals:stepPlazaAnimals, makePlazaAnimals:makePlazaAnimals, BIRD_PERCHES:BIRD_PERCHES, MP:MP, mpTick:mpTick, mpCurArea:mpCurArea, mpConnect:mpConnect, mpJoin:mpJoin, mpLeave:mpLeave, mpSendChat:mpSendChat, mpOpenPrompt:mpOpenPrompt, mpClosePrompt:mpClosePrompt, mpCancelPrompt:mpCancelPrompt, mpHandleMsg:mpHandleMsg, mpAddPeer:mpAddPeer, mpPeerList:mpPeerList, drawPeer:drawPeer, mpMyAvatar:mpMyAvatar, MP_PRESETS:MP_PRESETS, mpSendPreset:mpSendPreset, MP_CUSTOM:MP_CUSTOM, get MP_ORDER(){ return MP_ORDER; }, MP_ORDER_KEY:MP_ORDER_KEY, MP_CUSTOM_MAX:MP_CUSTOM_MAX, MP_CUSTOM_LEN:MP_CUSTOM_LEN, MP_CUSTOM_KEY:MP_CUSTOM_KEY, mpCustomSaveAt:mpCustomSaveAt, mpCustomDeleteAt:mpCustomDeleteAt, mpToggleCustomPanel:mpToggleCustomPanel, get MP_CUSTOM_OPEN(){ return MP_CUSTOM_OPEN; }, RD:RD, enterRaid:enterRaid, exitRaid:exitRaid, enterRaidField:enterRaidField, isRaid:isRaid, RAID_FIELDS:RAID_FIELDS, RAID_NEXT:RAID_NEXT, raidRevive:raidRevive, RAID_EXIT:RAID_EXIT, weaponDispName:weaponDispName, weaponDispDesc:weaponDispDesc, skillDefFor:skillDefFor, playerSkillDef:playerSkillDef, MAGIC_WEAPON_NAMES:MAGIC_WEAPON_NAMES, cleanAlphaBorder:cleanAlphaBorder, npcCleanImg:npcCleanImg, castlePlaceParty:castlePlaceParty, mpFinCast:mpFinCast, raidOnState:raidOnState, stepRaidSync:stepRaidSync, drawRaidBoss:drawRaidBoss, raidTetherLimit:raidTetherLimit, tavernInfoState:tavernInfoState, openTavernInfo:openTavernInfo, closeTavernInfo:closeTavernInfo, tavernInfoHtml:tavernInfoHtml, loadBossBest:loadBossBest, recordBossClear:recordBossClear, fmtFightTime:fmtFightTime, BOSS_BEST_KEY:BOSS_BEST_KEY, TAVERN_PATRONS:TAVERN_PATRONS, TAVERN_RUMORS:TAVERN_RUMORS, LEGEND_RECORDS:LEGEND_RECORDS, startPatronDialog:startPatronDialog, tavernResolve:tavernResolve, TAVERN_TABLES:TAVERN_TABLES, TAVERN_BARRELS:TAVERN_BARRELS, TAVERN_BOARD:TAVERN_BOARD, tavernCamUpdate:tavernCamUpdate, drawSignGlyph:drawSignGlyph, collide:collide, desiredBgm:desiredBgm, syncSceneBgm:syncSceneBgm, SCENE_KEYS:SCENE_KEYS, SCENE_PARTS:SCENE_PARTS, ensureSceneTrack:ensureSceneTrack, decodeSceneBuf:decodeSceneBuf, HUT_BODY:HUT_BODY, hutResolve:hutResolve, HUT_PROPS:HUT_PROPS, gateState:gateState, openGateChoice:openGateChoice, gateChoose:gateChoose, innRest:innRest, INN_REST_COST:INN_REST_COST, gainPartyXp:gainPartyXp, xpNext:xpNext, LV_CAP:LV_CAP, LEVELS:LEVELS, levelOf:levelOf, allocStat:allocStat, respecAlloc:respecAlloc, allocCritRate:allocCritRate, allocCdrRate:allocCdrRate, applyLevelStats:applyLevelStats, MOB_XP:MOB_XP, ITEMS_KEY:ITEMS_KEY, saveItems:saveItems, loadItems:loadItems, bossDie:bossDie };
+  hurtMember:hurtMember, hitEnemy:hitEnemy, groundImg: groundImg, groundPaintingFor: groundPaintingFor, ensureImgBundle: ensureImgBundle, loadProgress: loadProgress, LOAD_KEYS: LOAD_KEYS, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, GATE4:GATE4, GATE4_BACK:GATE4_BACK, SEKIMON:SEKIMON, spawnRoadMobs:spawnRoadMobs, TREES4:TREES4, PROPS4:PROPS4, TCOLS4:TCOLS4, GATE5:GATE5, GATE5_BACK:GATE5_BACK, CAPITAL_GATE:CAPITAL_GATE, spawnCapitalMobs:spawnCapitalMobs, TREES5:TREES5, PROPS5:PROPS5, separateParty:separateParty, MOB_TYPES:MOB_TYPES, CASTLE_NPCS:CASTLE_NPCS, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, PLAZA_GATE:PLAZA_GATE, PLAZA_BACK:PLAZA_BACK, TAVERN_DOOR:TAVERN_DOOR, FOUNTAIN:FOUNTAIN, TAVERN_NPC:TAVERN_NPC, TAVERN_W:TAVERN_W, TAVERN_H:TAVERN_H, enterTavern:enterTavern, exitTavern:exitTavern, TAVERN_ENTRY:TAVERN_ENTRY, TAVERN_GEOM:TAVERN_GEOM, plazaBldBlocked:plazaBldBlocked, wallBlocksFor:wallBlocksFor, startTavernDialog:startTavernDialog, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, customSave:customSave, customDef:customDef, selectCustomChibi:selectCustomChibi, registerCustomChibi:registerCustomChibi, chooseCustomClass:chooseCustomClass, verifyPetgenImage:verifyPetgenImage, verifyPetgenFull:verifyPetgenFull, customSheetFromFile:customSheetFromFile, customFlipX:customFlipX, presetFlipX:presetFlipX, onCustomFile:onCustomFile, customReg:customReg, CUSTOM_KEY:CUSTOM_KEY, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack, FINISHERS:FINISHERS, stepFinSeq:stepFinSeq, bossBodyRed:bossBodyRed, bossAtkMul:bossAtkMul, bossStateLabels:bossStateLabels, readingOrder:readingOrder, drawBossOverlay:drawBossOverlay, LEAVE_REASONS:LEAVE_REASONS, leavePartyForPlaza:leavePartyForPlaza, rejoinPartyFromPlaza:rejoinPartyFromPlaza, REJOIN_LINES:REJOIN_LINES, spendLate:spendLate, getLate:getLate, AREA_W:AREA_W, AREA_H:AREA_H, PLAZA_BUILDINGS:PLAZA_BUILDINGS, ONLINE_GATE:ONLINE_GATE, shopDoor:shopDoor, shopState:shopState, openShop:openShop, closeShop:closeShop, renderShop:renderShop, buyItem:buyItem, buyWeapon:buyWeapon, buyArmor:buyArmor, SHOP_WEAPONS:SHOP_WEAPONS, ARMORS:ARMORS, SHOP_SAVE:SHOP_SAVE, armorOf:armorOf, applyArmor:applyArmor, equipArmor:equipArmor, allWeapons:allWeapons, isShopWeapon:isShopWeapon, POTION_MAX:POTION_MAX, ANTIDOTE_MAX:ANTIDOTE_MAX, applyPoison:applyPoison, stepPoison:stepPoison, useAntidoteOn:useAntidoteOn, anyPoisoned:anyPoisoned, innState:innState, openInn:openInn, closeInn:closeInn, makeTransferCode:makeTransferCode, applyTransferCode:applyTransferCode, TRANSFER_KEYS:TRANSFER_KEYS, areaHudName:areaHudName, AREA_HUD_NAMES:AREA_HUD_NAMES, AREA_REC_LV:AREA_REC_LV, areaRecLv:areaRecLv, stepPlazaAnimals:stepPlazaAnimals, makePlazaAnimals:makePlazaAnimals, BIRD_PERCHES:BIRD_PERCHES, MP:MP, mpTick:mpTick, mpCurArea:mpCurArea, mpConnect:mpConnect, mpJoin:mpJoin, mpLeave:mpLeave, mpSendChat:mpSendChat, mpLogPush:mpLogPush, mpOpenPrompt:mpOpenPrompt, mpClosePrompt:mpClosePrompt, mpCancelPrompt:mpCancelPrompt, mpHandleMsg:mpHandleMsg, mpAddPeer:mpAddPeer, mpPeerList:mpPeerList, drawPeer:drawPeer, mpMyAvatar:mpMyAvatar, MP_PRESETS:MP_PRESETS, mpSendPreset:mpSendPreset, MP_CUSTOM:MP_CUSTOM, get MP_ORDER(){ return MP_ORDER; }, MP_ORDER_KEY:MP_ORDER_KEY, MP_CUSTOM_MAX:MP_CUSTOM_MAX, MP_CUSTOM_LEN:MP_CUSTOM_LEN, MP_CUSTOM_KEY:MP_CUSTOM_KEY, mpCustomSaveAt:mpCustomSaveAt, mpCustomDeleteAt:mpCustomDeleteAt, mpToggleCustomPanel:mpToggleCustomPanel, get MP_CUSTOM_OPEN(){ return MP_CUSTOM_OPEN; }, RD:RD, enterRaid:enterRaid, exitRaid:exitRaid, enterRaidField:enterRaidField, isRaid:isRaid, RAID_FIELDS:RAID_FIELDS, RAID_NEXT:RAID_NEXT, raidRevive:raidRevive, RAID_EXIT:RAID_EXIT, weaponDispName:weaponDispName, weaponDispDesc:weaponDispDesc, skillDefFor:skillDefFor, playerSkillDef:playerSkillDef, MAGIC_WEAPON_NAMES:MAGIC_WEAPON_NAMES, cleanAlphaBorder:cleanAlphaBorder, npcCleanImg:npcCleanImg, castlePlaceParty:castlePlaceParty, mpFinCast:mpFinCast, raidOnState:raidOnState, stepRaidSync:stepRaidSync, drawRaidBoss:drawRaidBoss, raidTetherLimit:raidTetherLimit, tavernInfoState:tavernInfoState, openTavernInfo:openTavernInfo, closeTavernInfo:closeTavernInfo, tavernInfoHtml:tavernInfoHtml, loadBossBest:loadBossBest, recordBossClear:recordBossClear, fmtFightTime:fmtFightTime, BOSS_BEST_KEY:BOSS_BEST_KEY, TAVERN_PATRONS:TAVERN_PATRONS, TAVERN_RUMORS:TAVERN_RUMORS, LEGEND_RECORDS:LEGEND_RECORDS, startPatronDialog:startPatronDialog, tavernResolve:tavernResolve, TAVERN_TABLES:TAVERN_TABLES, TAVERN_BARRELS:TAVERN_BARRELS, TAVERN_BOARD:TAVERN_BOARD, tavernCamUpdate:tavernCamUpdate, drawSignGlyph:drawSignGlyph, collide:collide, desiredBgm:desiredBgm, syncSceneBgm:syncSceneBgm, SCENE_KEYS:SCENE_KEYS, SCENE_PARTS:SCENE_PARTS, ensureSceneTrack:ensureSceneTrack, decodeSceneBuf:decodeSceneBuf, HUT_BODY:HUT_BODY, hutResolve:hutResolve, HUT_PROPS:HUT_PROPS, gateState:gateState, openGateChoice:openGateChoice, gateChoose:gateChoose, innRest:innRest, INN_REST_COST:INN_REST_COST, gainPartyXp:gainPartyXp, xpNext:xpNext, LV_CAP:LV_CAP, LEVELS:LEVELS, levelOf:levelOf, allocStat:allocStat, respecAlloc:respecAlloc, allocCritRate:allocCritRate, allocCdrRate:allocCdrRate, applyLevelStats:applyLevelStats, MOB_XP:MOB_XP, ITEMS_KEY:ITEMS_KEY, saveItems:saveItems, loadItems:loadItems, bossDie:bossDie, stepBossAdds:stepBossAdds, hitBossAdd:hitBossAdd, nearestBossAdd:nearestBossAdd };
 </script>
 </body>
 </html>
