@@ -7706,35 +7706,28 @@ function mpKbWire(){
     if(window.scrollTo) window.scrollTo(0, savedY);
   }
   var row = document.getElementById('mpInputRow');
-  function curKb(){
-    var vv = window.visualViewport; if(!vv) return -1;
-    return Math.max(0, (window.innerHeight || 0) - (vv.height + vv.offsetTop));
-  }
-  function applyFloat(kb){
+  /* 入力中はチャット窓をHP表示窓の真下まで上げる（魔王様指定 2026-12-08）。
+     ブラウザの浮動バー（URLピル等）は画面下部に出るので、上部なら何にも重ならない */
+  function applyFloat(){
     if(!row || !row.style) return;
-    row.style.position = 'fixed'; row.style.left = '8px'; row.style.right = '8px'; row.style.top = 'auto';
-    row.style.bottom = (kb + 104) + 'px'; row.style.zIndex = '70';
+    var topPx = 120;
+    var cv = document.getElementById('cv');
+    if(cv && cv.getBoundingClientRect){ var r = cv.getBoundingClientRect(); topPx = r.top + r.height * 0.15 + 6; }
+    row.style.position = 'fixed'; row.style.left = '8px'; row.style.right = '8px'; row.style.bottom = 'auto';
+    row.style.top = Math.max(8, Math.round(topPx)) + 'px'; row.style.zIndex = '70';
   }
   function unfloat(){
     if(!row || !row.style) return;
     row.style.position = ''; row.style.left = ''; row.style.right = ''; row.style.top = ''; row.style.bottom = ''; row.style.zIndex = '';
   }
-  var estKb = 320;
-  inp.addEventListener('focus', function(){
-    lock();
-    estKb = Math.round((window.innerHeight || 700) * 0.44);
-    applyFloat(estKb);
-  });
+  inp.addEventListener('focus', function(){ lock(); applyFloat(); });
   inp.addEventListener('blur', function(){ setTimeout(function(){ unlock(); unfloat(); }, 80); });
   if(window.visualViewport && window.visualViewport.addEventListener){
-    window.visualViewport.addEventListener('resize', function(){
-      if(document.activeElement !== inp) return;
-      var k = curKb(); applyFloat(k > 40 ? k : estKb);
-    });
+    window.visualViewport.addEventListener('resize', function(){ if(document.activeElement === inp) applyFloat(); });
     window.visualViewport.addEventListener('scroll', function(){
       if(document.activeElement !== inp) return;
       if(window.scrollTo) window.scrollTo(0, savedY);
-      var k = curKb(); applyFloat(k > 40 ? k : estKb);
+      applyFloat();
     });
   }
 }
