@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, interactive-widget=resizes-content">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>魔王ブレイブ 試作版｜魔王らてらる・魔王らて子のファンサイト</title>
 <meta name="description" content="ファンサイトの新作ゲーム試作版　フィールドでザコと戦い、奥のボス「鉄の巨人」に挑む、仲間と共に戦うアクションRPG">
 <style>
@@ -7682,16 +7682,21 @@ function mpKbWire(){
   if(MP_KB_WIRED) return;
   var inp = document.getElementById('mpChatInput'); if(!inp || !inp.addEventListener) return;
   MP_KB_WIRED = true;
-  var fix = function(){
-    setTimeout(function(){
-      if(document.activeElement !== inp) return;
-      var cv = document.getElementById('cv'); if(!cv || !cv.getBoundingClientRect) return;
-      var top = cv.getBoundingClientRect().top + (window.scrollY || 0) - 4;
-      if((window.scrollY || 0) > top + 24) window.scrollTo(0, Math.max(0, top));
-    }, 350);
-  };
-  inp.addEventListener('focus', fix);
-  if(window.visualViewport && window.visualViewport.addEventListener) window.visualViewport.addEventListener('resize', function(){ if(document.activeElement === inp) fix(); });
+  var savedY = 0, locked = false;
+  function lock(){
+    if(locked) return; locked = true;
+    savedY = window.scrollY || 0;
+    var b = document.body; if(!b || !b.style) return;
+    b.style.position = 'fixed'; b.style.top = (-savedY) + 'px'; b.style.left = '0'; b.style.right = '0'; b.style.width = '100%';
+  }
+  function unlock(){
+    if(!locked) return; locked = false;
+    var b = document.body; if(!b || !b.style) return;
+    b.style.position = ''; b.style.top = ''; b.style.left = ''; b.style.right = ''; b.style.width = '';
+    if(window.scrollTo) window.scrollTo(0, savedY);
+  }
+  inp.addEventListener('focus', lock);
+  inp.addEventListener('blur', function(){ setTimeout(unlock, 80); });
 }
 function mpSendChat(){
   var inp = document.getElementById('mpChatInput'); if(!inp) return;
