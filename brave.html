@@ -6646,8 +6646,9 @@ function applyTransferCode(str){
   if(!payload || !payload.data || typeof payload.data !== 'object') return false;
   TRANSFER_KEYS.forEach(function(k){
     try{
+      /* コードに無い項目は消さない。古いコードには新しい保存項目が含まれて
+         いないため、消すと武器・防具やレベルまで巻き込んで消えてしまう */
       if(typeof payload.data[k] === 'string') localStorage.setItem(k, payload.data[k]);
-      else localStorage.removeItem(k);
     }catch(e){}
   });
   return true;
