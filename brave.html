@@ -630,8 +630,8 @@ function shadowCanvas(){
     var c = document.createElement('canvas'); c.width = 64; c.height = 64;
     var g2 = c.getContext('2d');
     var gr = g2.createRadialGradient(32, 32, 2, 32, 32, 31);
-    gr.addColorStop(0, 'rgba(0,0,0,0.30)');
-    gr.addColorStop(0.55, 'rgba(0,0,0,0.16)');
+    gr.addColorStop(0, 'rgba(0,0,0,0.38)');
+    gr.addColorStop(0.55, 'rgba(0,0,0,0.20)');
     gr.addColorStop(1, 'rgba(0,0,0,0)');
     g2.fillStyle = gr; g2.fillRect(0, 0, 64, 64);
     SHADOW_CV = c;
@@ -651,13 +651,26 @@ function drawVignette(){
     try { g = ctx.createRadialGradient(W/2, H/2, H*0.34, W/2, H/2, H*0.80); } catch(e) { g = null; }
     if(!g){ ctx.fillStyle = 'rgba(10,5,22,0.05)'; ctx.fillRect(0, 0, W, H); POLISH_STATS.vignette++; return; }
     g.addColorStop(0, 'rgba(10,5,22,0)');
-    g.addColorStop(0.75, 'rgba(10,5,22,0.045)');
-    g.addColorStop(1, 'rgba(10,5,22,0.12)');
+    g.addColorStop(0.75, 'rgba(10,5,22,0.07)');
+    g.addColorStop(1, 'rgba(10,5,22,0.19)');
     VIG_GRAD = g;
   }
   ctx.fillStyle = VIG_GRAD;
   ctx.fillRect(0, 0, W, H);
   POLISH_STATS.vignette++;
+}
+/* 場面ごとの色づけ：均一な明るさをやめ、場所の空気を薄く重ねる */
+function drawGrade(){
+  if(!G) return;
+  var c = null;
+  if(G.mode === 'boss') c = 'rgba(52,22,44,0.10)';
+  else if(G.mode === 'tavern') c = 'rgba(64,32,10,0.10)';
+  else if(G.mode === 'hut') c = 'rgba(64,38,16,0.08)';
+  else if(G.mode === 'castle' || G.area === 3) c = 'rgba(36,46,96,0.12)';
+  else if(isRaid(G.area)) c = 'rgba(112,36,26,0.09)';
+  else if(G.area === 'plaza') c = 'rgba(255,182,84,0.05)';
+  else c = 'rgba(255,204,110,0.04)';
+  if(c){ ctx.fillStyle = c; ctx.fillRect(0, 0, W, H); }
 }
 
 loadImg('grassA', 'assets/img/grassA.webp');
@@ -2420,6 +2433,7 @@ function hitEnemy(e, dmg, from, crit){
     return;
   }
   e.hp -= dmg; e.flash = 0.12; gainGauge(from, 0.35); sfx(crit ? 'crit' : 'hit');
+  if(from && from !== e){ var kx = e.x - from.x, ky = e.y - from.y, kd = Math.hypot(kx, ky) || 1; e.x += kx/kd*3; e.y += ky/kd*3; }
   addFloat(e.x+(Math.random()*16-8), e.y-e.r-8, ''+dmg, '#fff');
   if(e.hp <= 0 && G.mode==='field') killMob(e);
 }
@@ -3723,7 +3737,7 @@ function readingOrder(b){
 }
 function bossHit(t, dmg, from, crit){
   var b = G.boss; if(!b || b.dead) return;
-  sfx(crit ? 'crit' : 'bosshit');
+  sfx(crit ? 'crit' : 'bosshit'); b.shakeT = 0.09;
   if(t.id === 'armR' || t.id === 'armL'){
     var arm = t.id === 'armR' ? b.armR : b.armL;
     if(arm.broken){ bossHit(bossBodyTarget(), dmg, from, crit); return; }
@@ -3867,6 +3881,7 @@ function stepBossEntity(dt){
         } } });
     if(rg.r > 620) b.rings.splice(i,1);
   }
+  if(b.shakeT > 0) b.shakeT -= dt;
   if(b.stun > 0){ b.stun -= dt; return; }
   if(b.rage > 0) b.rage -= dt;
   var tgt = null, td = 1e9;
@@ -4974,6 +4989,19 @@ document.getElementById('btnOpSkip').addEventListener('click', closeOp);
 document.getElementById('btnOp').addEventListener('click', function(){ if(OP_YOUTUBE_ID) openOp(true); });
 if(OP_YOUTUBE_ID) document.getElementById('btnOp').style.display = '';
 
+/* 足元の土ぼこり：屋外で動いている間、足元に小さく舞う */
+function dustTrack(list){
+  if(!G || G.mode === 'tavern' || G.mode === 'hut' || G.mode === 'castle') return;
+  for(var i=0;i<list.length;i++){ var m = list[i]; if(!m || m.down) continue;
+    if(m._lx === undefined){ m._lx = m.x; m._ly = m.y; }
+    var moved = Math.hypot(m.x - m._lx, m.y - m._ly);
+    m._lx = m.x; m._ly = m.y;
+    if(moved > 1.2){
+      m._dustT = (m._dustT || 0) + moved;
+      if(m._dustT > 26){ m._dustT = 0; addPart(m.x + (Math.random()*12-6), m.y + 8, '#c9bda6', 2); }
+    }
+  }
+}
 /* ---------- メインステップ ---------- */
 function step(dt){
   if(!G) return;
@@ -4983,6 +5011,7 @@ function step(dt){
   if(G.slashCd > 0) G.slashCd -= dt;
   if(G.msgTimer > 0) G.msgTimer -= dt;
   party().forEach(function(m){ if(m.invuln > 0) m.invuln -= dt; if(m.animT < 9) m.animT += dt; if(m.bubbleT > 0) m.bubbleT -= dt; });
+  dustTrack(party()); if(G.mobs) dustTrack(G.mobs);
   for(var i=G.floats.length-1;i>=0;i--){ var f = G.floats[i]; f.t += dt; f.y -= 26*dt; if(f.t > 1.1) G.floats.splice(i,1); }
   for(var j=G.parts.length-1;j>=0;j--){ var q = G.parts[j]; q.t += dt; q.x += q.vx*dt; q.y += q.vy*dt; q.vy += 130*dt; if(q.t > 0.7) G.parts.splice(j,1); }
   for(var q3=G.fx.length-1;q3>=0;q3--){ var fx = G.fx[q3]; fx.t += dt; if(fx.t > fx.dur) G.fx.splice(q3,1); }
@@ -5289,7 +5318,7 @@ function drawChibi(m){
     var amp = Math.min(16, dw * 0.35) * lu;
     x += dxw/dw * amp; y += dyw/dw * amp * QV;
   }
-  groundShadow(x, vy(m.x, m.y) + 15, 18, 6);
+  groundShadow(x, vy(m.x, m.y) + 15, 23, 7);
   var sprC = chibiSprite(m);
   var usedSprC = false;
   if(sprC && imgOk(sprC)){
@@ -6033,6 +6062,7 @@ function drawField(){
   }
   draws.sort(function(a, b){ return a.y - b.y; });
   draws.forEach(function(d){ d.f(); });
+  drawGrade();
   drawVignette();
   drawCircleLabel();
   if(G.area === 1 && G.monster && !G.monsterJoined) drawJoinMark(G.monster);
@@ -6086,10 +6116,10 @@ function tintedImg(img, key){
 function drawBossBody(){
   var b = G.boss;
   var bx = vx(b.x, b.y), by = vy(b.x, b.y);
+  if(b.shakeT > 0) bx += Math.random()*4 - 2;
   var bob = Math.sin(b.walk)*2;
   by += bob;
-  ctx.fillStyle = 'rgba(0,0,0,0.3)';
-  ctx.beginPath(); ctx.ellipse(bx, vy(b.x, b.y)+62, 92, 13, 0, 0, Math.PI*2); ctx.fill();
+  groundShadow(bx, vy(b.x, b.y) + 62, 104, 14);
   if(imgOk(IMG.boss_body) && imgOk(IMG.boss_arm_r) && imgOk(IMG.boss_arm_l)){
     var BW = 184, ix = bx - BW/2, iy = by + 70 - BW;
     var st = b.kind === 'stone';
@@ -6231,6 +6261,8 @@ function drawBoss(){
   party().forEach(function(mb){ draws.push({y:skeyBoss(mb.x, mb.y), f:function(){ drawChibi(mb); }}); });
   draws.sort(function(a, bb){ return a.y - bb.y; });
   draws.forEach(function(d){ d.f(); });
+  drawGrade();
+  drawVignette();
   if(b && !b.dead) drawBossOverlay();
   drawCircleLabel();
   if(G.rewind){
@@ -6870,8 +6902,7 @@ function raidTint(img){
 function drawRaidBoss(){
   var b = RD.boss; if(!b) return;
   var bx = vx(b.x, b.y), by = vy(b.x, b.y) + Math.sin(b.walk)*2;
-  ctx.fillStyle = 'rgba(0,0,0,0.3)';
-  ctx.beginPath(); ctx.ellipse(bx, vy(b.x, b.y)+62, 92, 13, 0, 0, Math.PI*2); ctx.fill();
+  groundShadow(bx, vy(b.x, b.y) + 62, 104, 14);
   if(!b.alive){
     ctx.fillStyle = 'rgba(110,100,110,0.55)';
     ctx.beginPath(); ctx.ellipse(bx, by+52, 72, 14, 0, 0, Math.PI*2); ctx.fill();
@@ -7411,7 +7442,7 @@ function drawPeer(peer){
   } else {
     var bob = peer.moving ? Math.sin(peer.walk) * 2.2 : 0;
     var yy = y + bob;
-    groundShadow(x, y + 15, 18, 6);
+    groundShadow(x, y + 15, 23, 7);
     var im = peer.img;
     if(imgOk(im)){
       var SH = 66, SW = SH * im.naturalWidth / im.naturalHeight;
