@@ -80,6 +80,27 @@ a{color:var(--gold)}
 <a class="dl" id="bgDl" style="display:none" download="toumei.png">透過PNGをダウンロード</a>
 </div>
 
+<div class="card">
+<h2>✨ ちびキャラ生成</h2>
+<p class="small">イラストや写真をアップすると、魔王の魔力でちびキャラに変身させます<br>
+背景透過まで済んだ画像が返ってきます<br>
+混雑状況：<span class="status" id="pgStatus">確認中</span><br>
+料金：1回 1000ラテ　／　<span id="pgLate">今のラテ：確認中</span>　1日30回まで（早い者勝ち）<br>
+ラテは<a href="games.html">ミニゲーム</a>で貯められます　失敗した時はラテが戻ります</p>
+<p class="small">うまくいくコツと注意<br>
+・全身が写っている画像がおすすめです<br>
+・背景がシンプルな画像ほど、きれいに切り抜けます<br>
+・暗い背景に暗い服や翼だと、背景と同化して消えてしまうことがあります<br>
+・魔法陣や光のエフェクトは、消えてしまう可能性が高いです<br>
+・生成結果は毎回変わります</p>
+<input type="file" id="pgFile" accept="image/jpeg,image/png,image/webp">
+<div class="row"><button id="pgRun" disabled>ちびキャラを生成する</button> <span class="small" id="pgMsg"></span></div>
+<div class="pbar" id="pgBar"><div class="pfill" id="pgFill"></div></div>
+<div class="checker" id="pgOut" style="display:none"></div>
+<a class="dl" id="pgDl" style="display:none" download="chibi.png">ちびキャラをダウンロード</a>
+</div>
+
+
 
 <div class="card">
 <h2>🎆 背景を付ける</h2>
@@ -309,6 +330,21 @@ SNSへの投稿などにどうぞ</p>
 </div>
 
 <div class="card">
+<h2>⏱ カウントダウン表示</h2>
+<p class="small">好きな画像の上に、指定した日時までの残り時間を表示します<br>
+誕生日や記念日までのカウントダウンを、スクリーンショットで共有するのにどうぞ<br>
+画像はこの端末の中だけで表示され、どこにも送信されません</p>
+<input type="file" id="cdFile" accept="image/*">
+<div class="row">何まで：<input type="text" id="cdLabel" placeholder="例：誕生日" style="width:10em"></div>
+<div class="row">いつまで：<input type="datetime-local" id="cdWhen" step="1"></div>
+<div class="row"><span class="small" id="cdMsg">画像と日時を選ぶと、カウントダウンが始まります</span></div>
+<div id="cdStage" style="display:none;position:relative;max-width:520px;margin:8px auto">
+<img id="cdImg" style="display:block;width:100%" alt="カウントダウンの画像">
+<div id="cdBar" style="position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,0.62);color:#fff;font-weight:bold;text-align:center;padding:10px 6px;font-size:20px;line-height:1.4"></div>
+</div>
+</div>
+
+<div class="card">
 <h2>📣 このサイトを知り合いに教える</h2>
 <p class="small">気に入ったら、友達にも教えてあげてください</p>
 <div class="row">
@@ -374,6 +410,7 @@ function fmtSize(n){ return n > 1048576 ? (n/1048576).toFixed(1) + 'MB' : Math.r
 /* ---------- 背景透過 ---------- */
 /* ---------- ラテ（共通のお財布） ---------- */
 var COST_BG = 50;      /* 背景透過 1回 */
+var COST_PETGEN = 1000; /* ちびキャラ生成 1回 */
 var COST_UK_AI = 150;  /* 魔王の魔力SI拡大 1回 */
 var COST_UK_4K = 300;  /* 魔王の魔力SI拡大 4K 1回 */
 var SHKEY = 'maouSharedSaveV1';
@@ -382,7 +419,7 @@ function shSave(s){ s.updatedAt = Date.now(); try { localStorage.setItem(SHKEY, 
 function lateNow(){ return shLoad().wallet.late; }
 function lateSpend(n){ var s = shLoad(); if (s.wallet.late < n) return false; s.wallet.late -= n; shSave(s); updLate(); return true; }
 function lateRefund(n){ var s = shLoad(); s.wallet.late += n; shSave(s); updLate(); }
-function updLate(){ var t = '今のラテ：' + lateNow() + 'ラテ'; var a = document.getElementById('bgLate'), b = document.getElementById('ukLate'); if (a) a.textContent = t; if (b) b.textContent = t; }
+function updLate(){ var t = '今のラテ：' + lateNow() + 'ラテ'; var a = document.getElementById('bgLate'), b = document.getElementById('ukLate'), c = document.getElementById('pgLate'); if (a) a.textContent = t; if (b) b.textContent = t; if (c) c.textContent = t; }
 
 var bgFile = null;
 $('bgFile').addEventListener('change', function(){
@@ -390,13 +427,15 @@ $('bgFile').addEventListener('change', function(){
   $('bgRun').disabled = !bgFile;
 });
 var serverReady = false;
+var petgenReady = false;
 function pollStatus(){
   updLate();
   fetch(API_BASE + '/api/status').then(function(r){ return r.json(); }).then(function(s){
     serverReady = true;
     $('bgStatus').textContent = s.label;
     if (s.upscale) $('ukAiStatus').textContent = s.upscale.label;
-  }).catch(function(){ serverReady = false; $('bgStatus').textContent = '準備中'; $('ukAiStatus').textContent = '準備中'; });
+    if (s.petgen) { $('pgStatus').textContent = s.petgen.label; petgenReady = !!s.petgen.ready; }
+  }).catch(function(){ serverReady = false; petgenReady = false; $('bgStatus').textContent = '準備中'; $('ukAiStatus').textContent = '準備中'; $('pgStatus').textContent = '準備中'; });
 }
 pollStatus();
 setInterval(pollStatus, 15000);
@@ -462,6 +501,67 @@ $('bgRun').addEventListener('click', function(){
     lateRefund(COST_BG);
     $('bgMsg').textContent = '失敗しました：サーバーと通信できませんでした　ラテは戻しました';
     $('bgRun').disabled = false;
+  });
+});
+
+/* ---------- ちびキャラ生成 ---------- */
+var pgFile = null;
+$('pgFile').addEventListener('change', function(){
+  pgFile = this.files[0] || null;
+  $('pgRun').disabled = !pgFile;
+});
+$('pgRun').addEventListener('click', function(){
+  if (!pgFile) return;
+  progHide('pgBar');
+  if (!serverReady || !petgenReady) { $('pgMsg').textContent = '今は準備中です　魔王城のサーバーが動き出したら使えます'; return; }
+  if (!lateSpend(COST_PETGEN)) { $('pgMsg').textContent = 'ラテが足りません（あと' + (COST_PETGEN - lateNow()) + 'ラテ）　ミニゲームで貯められます'; return; }
+  prepareNotify();
+  $('pgRun').disabled = true;
+  $('pgMsg').textContent = '送信中';
+  $('pgOut').style.display = 'none';
+  $('pgDl').style.display = 'none';
+  fetch(API_BASE + '/api/petgen', { method: 'POST', body: pgFile }).then(function(r){
+    return r.json().then(function(j){ if (!r.ok) throw new Error(j.error || 'エラー'); return j; });
+  }).then(function(j){
+    $('pgMsg').textContent = '魔王の魔力SI発動中（数分待ちます）';
+    var pgT0 = Date.now();
+    progSet('pgBar', 'pgFill', 0);
+    var iv = setInterval(function(){
+      fetch(API_BASE + '/api/job/' + j.job_id).then(function(r){ return r.json(); }).then(function(st){
+        if (st.status === 'done'){
+          clearInterval(iv);
+          progSet('pgBar', 'pgFill', 100);
+          var img = new Image();
+          img.src = API_BASE + '/api/result/' + j.job_id + '.png';
+          img.alt = 'ちびキャラ生成の結果';
+          $('pgOut').innerHTML = '';
+          $('pgOut').appendChild(img);
+          $('pgOut').style.display = 'block';
+          $('pgDl').href = img.src;
+          $('pgDl').style.display = 'inline-block';
+          $('pgMsg').textContent = 'できました';
+          storeJob(j.job_id, 'ちびキャラ生成');
+          $('ctaCard').style.display = 'block';
+          notifyDone('ちびキャラ生成ができました', '結果を確認してください');
+          $('pgRun').disabled = false;
+        } else if (st.status === 'error'){
+          clearInterval(iv);
+          progHide('pgBar');
+          lateRefund(COST_PETGEN);
+          $('pgMsg').textContent = '失敗しました：' + (st.error || '') + '　ラテは戻しました';
+          $('pgRun').disabled = false;
+        } else {
+          var pp = progPct(pgT0, 150);
+          progSet('pgBar', 'pgFill', pp);
+          $('pgMsg').textContent = (st.status === 'processing') ? ('魔王の魔力SI発動中　約' + pp + '%（目安）') : '生成の順番待ちです';
+        }
+      }).catch(function(){});
+    }, 3000);
+  }).catch(function(e){
+    progHide('pgBar');
+    lateRefund(COST_PETGEN);
+    $('pgMsg').textContent = '失敗しました：' + (e.message || 'サーバーと通信できませんでした') + '　ラテは戻しました';
+    $('pgRun').disabled = false;
   });
 });
 
@@ -1174,6 +1274,38 @@ $('coRun').addEventListener('click', function(){
     $('coRun').disabled = false;
   });
 });
+
+/* カウントダウン表示 */
+var cdTimer = null;
+function cdTick(){
+  var label = ($('cdLabel').value || '').trim() || 'その日';
+  var when = $('cdWhen').value ? new Date($('cdWhen').value) : null;
+  if(!when || isNaN(when.getTime())) return;
+  var diff = when.getTime() - Date.now();
+  var bar = $('cdBar');
+  if(diff <= 0){ bar.textContent = label + '当日です'; return; }
+  var sec = Math.floor(diff / 1000);
+  var h = Math.floor(sec / 3600);
+  var m = Math.floor((sec % 3600) / 60);
+  var s = sec % 60;
+  bar.textContent = label + 'まで あと ' + h + '時間' + ('0' + m).slice(-2) + '分' + ('0' + s).slice(-2) + '秒';
+}
+function cdStart(){
+  var hasImg = !!$('cdImg').getAttribute('src');
+  var hasWhen = !!$('cdWhen').value;
+  $('cdStage').style.display = (hasImg && hasWhen) ? 'block' : 'none';
+  if(cdTimer){ clearInterval(cdTimer); cdTimer = null; }
+  if(hasImg && hasWhen){ cdTick(); cdTimer = setInterval(cdTick, 250); }
+}
+$('cdFile').addEventListener('change', function(){
+  var f = this.files[0];
+  if(!f) return;
+  $('cdImg').src = URL.createObjectURL(f);
+  $('cdMsg').textContent = 'カウントダウン表示中です　スクリーンショットで保存できます';
+  cdStart();
+});
+$('cdLabel').addEventListener('input', cdTick);
+$('cdWhen').addEventListener('change', cdStart);
 
 </script>
 </div>
