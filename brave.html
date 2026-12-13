@@ -348,6 +348,8 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
 <script src="assets/img2.js"></script>
 <script src="assets/img3.js"></script>
 <script src="assets/audio.js"></script>
+<script src="assets/audio5.js"></script>
+<script src="assets/audio6.js"></script>
 <script>
 "use strict";
 /* ===== 魔王ブレイブハート試作版 =====
@@ -2210,7 +2212,7 @@ function gainGauge(m, v){ if(m) m.gauge = Math.min(100, (m.gauge || 0) + v); }
 
 /* ---------- 音（Web Audioで合成：曲も効果音もファイル不要） ---------- */
 var AU = {ctx:null, master:null, dead:false, muted:false, bgm:null, step:0, t:0, lastPlay:{}, fileSrc:null, fileKey:null, bossBuf:null, bufStarted:false, sceneBuf:null, sceneLoading:{}, bundleLoaded:{}};
-var BOSS_BGM = window.__BOSS_BGM || { stone:'', iron:'' }; /* ボス戦の曲（ポラリス作曲）：石の巨人=中ボス／鉄の巨人=大ボス */
+var BOSS_BGM = window.__BOSS_BGM || { stone:'', iron:'' }; /* ボス戦の曲：石の巨人・鉄の巨人=ポラリス作曲／守護巨神・黒騎士=魔王様提供（2026-12-13） */
 try { AU.muted = localStorage.getItem('braveSoundV1') === 'off'; } catch(e){}
 function auInit(){
   if(AU.ctx || AU.dead) return;
@@ -2360,7 +2362,7 @@ function syncSceneBgm(){
 function bossBufLoad(){
   if(AU.bufStarted || !AU.ctx || !AU.ctx.decodeAudioData || typeof fetch !== 'function') return;
   AU.bufStarted = true; AU.bossBuf = {};
-  ['stone', 'iron'].forEach(function(kind){
+  ['stone', 'iron', 'guard', 'knight'].forEach(function(kind){
     try {
       fetch(BOSS_BGM[kind]).then(function(r){ return r.arrayBuffer(); }).then(function(ab){
         return new Promise(function(res, rej){
@@ -4086,7 +4088,6 @@ function stepBossAdds(dt){
         G.bossAdds.push({kind:kind, hp:def.hp, maxhp:def.hp, atk:def.atk, spd:def.spd, range:def.range || 46, r:def.r || 16, coins:def.coins || 5, x:ax, y:648, atkT:0.6, walk:Math.random()*6, elite:false, flash:0});
         addFloat(ax, 600, '追いついてきた！', '#ff9a5c');
       }
-      if(G.sero && !G.sero.down && G.joined && G.joined.sero){ G.sero.bubble = '雑魚が追いついてきたぞ！'; G.sero.bubbleT = 2.2; }
       sfx('warn');
     }
   }
