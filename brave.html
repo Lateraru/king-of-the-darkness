@@ -1125,6 +1125,7 @@ function gainPartyXp(n){
     while(L.lv < LV_CAP && L.xp >= xpNext(L.lv)){ L.xp -= xpNext(L.lv); L.lv++; L.pts += 3; if(leveled.indexOf(k) < 0) leveled.push(k); }
     if(L.lv >= LV_CAP) L.xp = 0;
   });
+  saveLevels(); /* 全滅→ブラウザ更新でも経験値が消えないよう、獲得のたびに保存する */
   if(leveled.length){ saveLevels();
     leveled.forEach(function(k){ var m = k === 'hero' ? G.player : (k === 'sero' ? G.sero : (k === 'gyutan' ? G.gyutan : G.monster)); if(m){ applyLevelStats(m); addFloat(m.x, m.y - 44, 'レベルアップ！', '#ffd94d'); } });
     if(leveled.indexOf('hero') >= 0){ setMsg('レベルアップ！　ステータス画面でポイントを振り分けよう'); sfx('join'); }
@@ -2225,7 +2226,25 @@ function auInit(){
     bossBufLoad();
   } catch(e){ AU.dead = true; }
 }
-function auResume(){ if(AU.ctx && AU.ctx.state === 'suspended') AU.ctx.resume(); }
+function auResume(){
+  if(!AU.ctx || AU.dead) return;
+  if(AU.ctx.state === 'closed'){
+    AU.ctx = null; AU.master = null; AU.bufStarted = false; AU.bossBuf = null; AU.sceneBuf = null; AU.fileSrc = null; AU.fileKey = null;
+    auInit();
+    return;
+  }
+  if(AU.ctx.state !== 'running'){
+    try { AU.ctx.resume(); } catch(e){}
+    /* アプリ切り替え等で中断された時、再生中だったファイル曲（ボス曲・場面曲）は
+       実体が止まっているのに再生扱いのまま残るので、貼り直して再生し直す */
+    if(AU.fileSrc){ try { AU.fileSrc.stop(); } catch(e){} AU.fileSrc = null; AU.fileKey = null; }
+    bossFileSync();
+  }
+}
+/* ゲーム中に別アプリを開いて戻ってきた時の音の復旧（iOSは状態が interrupted になる） */
+try { document.addEventListener('visibilitychange', function(){ if(!document.hidden) auResume(); }); } catch(e){}
+try { window.addEventListener('pageshow', function(){ auResume(); }); } catch(e){}
+try { window.addEventListener('focus', function(){ auResume(); }); } catch(e){}
 function tone(f0, f1, dur, type, vol, when){
   if(!AU.ctx || AU.muted) return;
   var t = AU.ctx.currentTime + (when || 0);
@@ -6862,14 +6881,14 @@ function drawBoss(){
     ctx.fillStyle = '#ffd94d'; ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center';
     ctx.fillText('ボス討伐成功', W/2, H/2 - 10);
     ctx.fillStyle = '#fff'; ctx.font = '16px sans-serif';
-    ctx.fillText('「はじめから」でもう一度遊べます', W/2, H/2 + 26);
+    ctx.fillText('ブラウザを更新してください', W/2, H/2 + 26);
   }
   if(G.over){
     ctx.fillStyle = 'rgba(10,6,20,0.6)'; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = '#ff9a8a'; ctx.font = 'bold 30px sans-serif'; ctx.textAlign = 'center';
     ctx.fillText('全滅してしまった', W/2, H/2 - 10);
     ctx.fillStyle = '#fff'; ctx.font = '16px sans-serif';
-    ctx.fillText('「はじめから」で再挑戦できます', W/2, H/2 + 26);
+    ctx.fillText('ブラウザを更新してください', W/2, H/2 + 26);
   }
 }
 function draw(){
