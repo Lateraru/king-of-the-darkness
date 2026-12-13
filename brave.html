@@ -2201,6 +2201,7 @@ function addBurstFx(x, y, col, r){ return addFx('burst', x, y, {col:col||'#fff3b
 function addFlashFx(x, y, ang, col, len){ return addFx('flash', x, y, {ang:ang, col:col||'#dff2ff', r:len||46, dur:0.15}); }
 function attackFx(m, tx, ty){
   m.animT = 0; m.animX = tx; m.animY = ty;
+  if(m.kind !== 'sero') sfx('swing'); /* 振る音を命中音に重ねて手応えを厚くする（星狼の魔法は 'shot' が別にある） */
   if(m.kind === 'sero'){
     addFx('starfall', tx, ty, {x2:m.x, y2:m.y - 6, col:'#ffe98a', dur:0.3});
   } else if(m.kind === 'gyutan'){
@@ -2299,7 +2300,9 @@ function sfx(name){
     case 'over': [392,370,349,311].forEach(function(fr, i){ tone(fr, fr, 0.3, 'triangle', 0.12, i*0.17); }); break;
     case 'warn': tone(220, 220, 0.09, 'square', 0.09); tone(220, 220, 0.09, 'square', 0.09, 0.13); tone(165, 165, 0.14, 'square', 0.10, 0.26); break;
     case 'roar': tone(72, 44, 0.7, 'sawtooth', 0.20); tone(54, 36, 0.85, 'sine', 0.24, 0.04); noiseHit(0.5, 320, 0.13, 0.03); tone(98, 60, 0.5, 'sawtooth', 0.10, 0.08); break;
-    case 'step': tone(82, 38, 0.15, 'sine', 0.15); noiseHit(0.07, 220, 0.09); break;
+    case 'step': tone(64, 30, 0.22, 'sine', 0.22); tone(46, 28, 0.26, 'sine', 0.16, 0.02); noiseHit(0.09, 180, 0.12); break; /* 巨人の足音：2026-12-14に重みを増した */
+    case 'swing': noiseHit(0.10, 2600, 0.045); noiseHit(0.08, 1200, 0.03, 0.03); break; /* 武器を振る音（2026-12-14追加） */
+    case 'boom': tone(96, 26, 0.8, 'sine', 0.26); tone(64, 24, 0.9, 'triangle', 0.18, 0.03); noiseHit(0.5, 300, 0.14, 0.02); break; /* ボスが倒れる音（2026-12-14追加） */
     case 'guard': tone(1318, 1318, 0.07, 'square', 0.07); tone(1975, 1975, 0.12, 'sine', 0.07, 0.02); noiseHit(0.05, 3200, 0.05); break;
     case 'crit': tone(392, 196, 0.07, 'square', 0.11); tone(988, 988, 0.09, 'square', 0.08, 0.03); tone(1318, 1318, 0.12, 'sine', 0.07, 0.06); break;
   }
@@ -2319,8 +2322,8 @@ function bgmSet(mode){
   bossFileSync();
 }
 /* ---------- シーン曲（ポラリス作曲）：場面ごとの実曲を遅延ロードしてループ再生 ---------- */
-var SCENE_KEYS = {title:1, field1:1, field2:1, field3:1, field4:1, field5:1, plaza:1, tavern:1, hut:1, castle:1, raid:1, raidboss:1};
-var SCENE_PARTS = {title:2, field1:2, field2:2, field3:3, plaza:3, tavern:3, hut:4, castle:4, raid:4, field4:7, field5:8, raidboss:10}; /* 部品番号＝読み込む audioN.js の番号。5と6はボス曲専用、9はダッシュ曲（未配線）なので場面曲では使わない */
+var SCENE_KEYS = {title:1, field1:1, field2:1, field3:1, field4:1, field5:1, field6:1, plaza:1, tavern:1, hut:1, castle:1, raid:1, raidboss:1};
+var SCENE_PARTS = {title:2, field1:2, field2:2, field3:3, plaza:3, tavern:3, hut:4, castle:4, raid:4, field4:7, field5:8, raidboss:10, field6:11}; /* 部品番号＝読み込む audioN.js の番号。5と6はボス曲専用、9=ダッシュ・12=城下町・13=病院・14=魔法の森（いずれも未配線の予約） */
 function sceneData(key){ return (window.__SCENE_BGM || {})[key] || null; }
 function decodeSceneBuf(key){
   if(!AU.ctx || !AU.ctx.decodeAudioData || typeof fetch !== 'function') return;
@@ -2370,7 +2373,7 @@ function desiredBgm(){
   if(G.area === 'raidboss') return 'raidboss'; /* 決戦の間（黒鋼の巨神）は専用の戦闘曲（魔王様提供 2026-12-14） */
   if(isRaid(G.area)) return 'raid';
   if(G.area === 'plaza') return 'plaza';
-  if(G.area === 3) return 'field3';
+  if(G.area === 3) return 'field6'; /* 魔王城周辺（城への峠道）は専用曲（魔王様提供 2026-12-14） */
   if(G.area === 4 || G.area === 5) return 'field4'; /* 王都への街道はボス（黒騎士）手前の専用曲（魔王様提供 2026-12-13） */
   if(G.area === 2) return 'field5'; /* 奥地の野原（鉄の巨人の門の手前）は専用曲（魔王様提供 2026-12-13） */
   return 'field1';
@@ -3983,7 +3986,7 @@ function recordBossClear(kind, sec, partyN){
   return isBest;
 }
 function bossDie(){
-  var b = G.boss; b.dead = true; sfx('break');
+  var b = G.boss; b.dead = true; sfx('break'); sfx('boom');
   G.bossAdds = []; G.bossRush = [];
   var clearSec = b.fightT || 0;
   var wasBest = recordBossClear(b.kind, clearSec, party().length);
