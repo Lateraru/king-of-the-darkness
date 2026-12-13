@@ -2319,8 +2319,8 @@ function bgmSet(mode){
   bossFileSync();
 }
 /* ---------- シーン曲（ポラリス作曲）：場面ごとの実曲を遅延ロードしてループ再生 ---------- */
-var SCENE_KEYS = {title:1, field1:1, field2:1, field3:1, plaza:1, tavern:1, hut:1, castle:1, raid:1};
-var SCENE_PARTS = {title:2, field1:2, field2:2, field3:3, plaza:3, tavern:3, hut:4, castle:4, raid:4};
+var SCENE_KEYS = {title:1, field1:1, field2:1, field3:1, field4:1, plaza:1, tavern:1, hut:1, castle:1, raid:1};
+var SCENE_PARTS = {title:2, field1:2, field2:2, field3:3, plaza:3, tavern:3, hut:4, castle:4, raid:4, field4:5};
 function sceneData(key){ return (window.__SCENE_BGM || {})[key] || null; }
 function decodeSceneBuf(key){
   if(!AU.ctx || !AU.ctx.decodeAudioData || typeof fetch !== 'function') return;
@@ -2369,7 +2369,8 @@ function desiredBgm(){
   if(G.mode === 'castle') return 'castle';
   if(isRaid(G.area)) return 'raid';
   if(G.area === 'plaza') return 'plaza';
-  if(G.area === 3 || G.area === 4 || G.area === 5) return 'field3';
+  if(G.area === 3) return 'field3';
+  if(G.area === 4 || G.area === 5) return 'field4'; /* 王都への街道はボス（黒騎士）手前の専用曲（魔王様提供 2026-12-13） */
   if(G.area === 2) return 'field2';
   return 'field1';
 }
