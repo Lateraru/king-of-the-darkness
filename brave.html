@@ -2319,8 +2319,8 @@ function bgmSet(mode){
   bossFileSync();
 }
 /* ---------- シーン曲（ポラリス作曲）：場面ごとの実曲を遅延ロードしてループ再生 ---------- */
-var SCENE_KEYS = {title:1, field1:1, field2:1, field3:1, field4:1, field5:1, plaza:1, tavern:1, hut:1, castle:1, raid:1};
-var SCENE_PARTS = {title:2, field1:2, field2:2, field3:3, plaza:3, tavern:3, hut:4, castle:4, raid:4, field4:7, field5:8}; /* 部品番号＝読み込む audioN.js の番号。5と6はボス曲専用なので場面曲では使わない */
+var SCENE_KEYS = {title:1, field1:1, field2:1, field3:1, field4:1, field5:1, plaza:1, tavern:1, hut:1, castle:1, raid:1, raidboss:1};
+var SCENE_PARTS = {title:2, field1:2, field2:2, field3:3, plaza:3, tavern:3, hut:4, castle:4, raid:4, field4:7, field5:8, raidboss:10}; /* 部品番号＝読み込む audioN.js の番号。5と6はボス曲専用、9はダッシュ曲（未配線）なので場面曲では使わない */
 function sceneData(key){ return (window.__SCENE_BGM || {})[key] || null; }
 function decodeSceneBuf(key){
   if(!AU.ctx || !AU.ctx.decodeAudioData || typeof fetch !== 'function') return;
@@ -2367,6 +2367,7 @@ function desiredBgm(){
   if(G.mode === 'tavern') return 'tavern';
   if(G.mode === 'hut') return 'hut';
   if(G.mode === 'castle') return 'castle';
+  if(G.area === 'raidboss') return 'raidboss'; /* 決戦の間（黒鋼の巨神）は専用の戦闘曲（魔王様提供 2026-12-14） */
   if(isRaid(G.area)) return 'raid';
   if(G.area === 'plaza') return 'plaza';
   if(G.area === 3) return 'field3';
