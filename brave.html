@@ -1183,6 +1183,7 @@ function freshGame(){
   loadItems();
   G.sero.stance = 1; G.gyutan.stance = 1; G.playT = 0; G.seroHintPlayT = 0; G.area2PlayT = -1; G.gyutanHintT = 0;
   G.ctrl = G.player;
+  try { var mpSavedName = localStorage.getItem(MP_NAME_KEY); if(mpSavedName) G.player.name = mpSavedName; } catch(e){} /* オンライン名があれば主人公の表示名にも使う（2026-12-14） */
   G.healCd = 0; G.priestHealCd = 0; G.tauntT = 0; G.tauntCd = 0; G.allyHurtT = -99; G.dressHintT = -9; G.hutHintT = -9; G.monsterJoined = false; G.monster = null;
   G.tavernMet = false; G.tavernHintT = -9;
   G.animals = makePlazaAnimals();
@@ -2935,7 +2936,7 @@ function stepPlayerField(dt){
     }
     return;
   }
-  if(target && p.focus){ moveToward(p, target.x, target.y, dt); return; }
+  if(target && p.focus){ moveToward(p, target.x, target.y, dt); return; } /* 敵をタップした時は「戦いに行く」指示として近づく（フィールド）。ボス戦の自動接近とは別（2026-12-14 魔王様の指摘でボス側のみ停止） */
   if(Math.hypot(p.tx-p.x, p.ty-p.y) > 8) moveToward(p, p.tx, p.ty, dt); else p.walk = 0;
 }
 function stepUnjoined(m, home, dt){
@@ -4367,7 +4368,8 @@ function stepPlayerBoss(dt){
       attackFx(p, t.x, t.y);
       if(cmul) addFloat(t.x, t.y-40, '会心', '#ffd94d');
     }
-  } else moveToward(p, t.x, t.y, dt);
+  } else if(p.ranged){ p.walk = 0; p.face = t.x >= p.x ? 1 : -1; } /* 遠距離の操作キャラはボスへも勝手に近づかない。位置は自分で決める（2026-12-14） */
+  else moveToward(p, t.x, t.y, dt);
 }
 function bossCompanion(m, dt, off){
   if(m.down) return;
@@ -4406,7 +4408,7 @@ function castCtrlSkill(){
     G.slashCd = 8;
     addPart(p.x, p.y, '#a8d8ff', 8);
     G.slashSeq = {left:3, t:0, mode:G.mode, target:tgt, ranged:skd.ranged};
-    setMsg('ゲスト「' + skd.name + '」');
+    setMsg(p.name + '「' + skd.name + '」');
   } else if(c.kind === 'sero'){
     if(G.reading > 0 || G.readingCd > 0) return;
     startReading();
@@ -7897,6 +7899,7 @@ function mpJoin(){
   if(!name) name = 'ゲスト';
   if(name.length > 12) name = name.slice(0, 12);
   MP.name = name;
+  if(G && G.player) G.player.name = name; /* ステータスやチップの表示名にも反映する（2026-12-14） */
   MP.passcode = (passEl && passEl.value) ? String(passEl.value) : '';
   try { localStorage.setItem(MP_NAME_KEY, name); } catch(e){}
   var area = mpCurArea();
