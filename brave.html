@@ -2409,12 +2409,17 @@ function auResume(){
     auInit();
     return;
   }
-  if(AU.ctx.state !== 'running'){ try { AU.ctx.resume(); } catch(e){} }
-  /* アプリ切り替え等で中断された時、再生中だったファイル曲（ボス曲・場面曲）は
-     実体が止まっているのに再生扱いのまま残ることがある（状態が running と表示されても鳴らない）。
-     復帰のたびにファイル曲は必ず貼り直して再生し直す */
-  if(AU.fileSrc){ try { AU.fileSrc.stop(); } catch(e){} AU.fileSrc = null; AU.fileKey = null; }
-  bossFileSync();
+  if(AU.ctx.state !== 'running'){
+    try { AU.ctx.resume(); } catch(e){}
+    /* 中断されていた時だけ、ファイル曲を貼り直す（参照を先に外してから止める） */
+    if(AU.fileSrc){ var oldSrc = AU.fileSrc; AU.fileSrc = null; AU.fileKey = null; try { oldSrc.stop(); } catch(e){} }
+    bossFileSync();
+  } else {
+    /* 再生中は曲に触らない。タップのたびに呼ばれるここで貼り直すと、曲が数秒ごとに
+       最初に戻ってしまう（2026-12-15 魔王様の実機報告を受けて修正）。
+       実体が死んだ曲は、音源側の終了通知（bossFileSync の onended）で貼り直される */
+    bossFileSync();
+  }
 }
 /* 音の作り直し：アプリ切り替え後に音が消えたまま戻らない時のための最終手段。
    音まわりを全部捨てて、土台から作り直して今の曲を再生し直す。
@@ -2637,7 +2642,7 @@ function bossFileSync(){
       wantKey = 'scene:' + AU.bgm; wantBuf = AU.sceneBuf[AU.bgm]; vol = 0.5;
     }
   }
-  if(AU.fileSrc && AU.fileKey !== wantKey){ try { AU.fileSrc.stop(); } catch(e){} AU.fileSrc = null; AU.fileKey = null; }
+  if(AU.fileSrc && AU.fileKey !== wantKey){ var oldSrc2 = AU.fileSrc; AU.fileSrc = null; AU.fileKey = null; try { oldSrc2.stop(); } catch(e){} }
   if(wantKey && !AU.fileSrc){
     try {
       var src = AU.ctx.createBufferSource();
@@ -2645,6 +2650,9 @@ function bossFileSync(){
       var g = AU.ctx.createGain(); g.gain.value = vol;
       src.connect(g); g.connect(AU.master); src.start();
       AU.fileSrc = src; AU.fileKey = wantKey;
+      /* ループ再生の音源が予期せず終わったら（アプリ切り替えで実体が死んだ時など）、
+         自分で気づいて貼り直す。こちらから止めた時は参照が先に外れているので何もしない */
+      src.onended = function(){ if(AU.fileSrc === src){ AU.fileSrc = null; AU.fileKey = null; bossFileSync(); } };
     } catch(e){}
   }
 }
@@ -6091,6 +6099,7 @@ function chatCandidates(excludeCtrl){
 }
 function companionSay(kind, cat){
   var m = G[kind]; if(!m) return;
+  if(m.bubbleT > 0 && m.bubble) return; /* 必殺技などの呼び声が表示中なら上書きしない */
   var pool = (CHAT_LINES[kind] || {})[cat]; if(!pool || !pool.length) return;
   m.bubble = pool[Math.floor(Math.random()*pool.length)];
   m.bubbleT = 2.4;
@@ -6116,8 +6125,9 @@ function stepChatter(dt){
     if(G.chatCd <= 0){
       var cands = chatCandidates(true);
       if(cands.length){
-        if(Math.random() < 0.07){
-          var rk = cands[Math.floor(Math.random()*cands.length)];
+        var freeCands = cands.filter(function(k){ return !(G[k].bubbleT > 0 && G[k].bubble); });
+        if(Math.random() < 0.07 && freeCands.length){
+          var rk = freeCands[Math.floor(Math.random()*freeCands.length)];
           G[rk].bubble = RARE_CHAT_LINES[0]; G[rk].bubbleT = 3.2; G.chatCd = 7;
         } else {
           companionSay(cands[Math.floor(Math.random()*cands.length)], (inCombat && Math.random() < 0.5) ? 'cover' : 'go');
