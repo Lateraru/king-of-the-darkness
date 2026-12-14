@@ -595,6 +595,7 @@ function groundPaintingFor(area){
 ensureImgBundle('img4', ['ground_plaza', 'ground_area3']);
 ensureImgBundle('img5', ['ground_area4', 'ground_area5', 'ground_raid']);
 ensureImgBundle('img6', ['gate_boss', 'gate_field', 'gate_castle', 'gate_road', 'gate_road2', 'gate_plaza', 'gate_forest', 'gate_war', 'gate_raid', 'gate_return', 'gate_capital']);
+ensureImgBundle('img7', ['castle_ext']);
 function groundPaintingReady(area){
   var gp = groundPaintingFor(area);
   var key = (area === 'plaza') ? 'ground_plaza' : (isRaid(area) ? 'ground_raid' : ('ground_area' + area));
@@ -3976,6 +3977,17 @@ function drawTavernRoom(){
 }
 function drawCastleExt(){
   var bx = vx(CASTLE_DOOR.x, CASTLE_DOOR.y), by = vy(CASTLE_DOOR.x, CASTLE_DOOR.y);
+  var cim = IMG.castle_ext;
+  if(cim && cim.complete && cim.naturalWidth > 0){
+    /* 魔王城スプライト（魔王様提供の絵、2026-12-14 記録278）。絵の城門が入口に重なるよう基底を少し下げる */
+    var DW = 680, DH = DW * cim.naturalHeight / cim.naturalWidth;
+    groundShadow(bx, by + 14, 330, 17);
+    ctx.drawImage(cim, bx - DW/2, by + 16 - DH, DW, DH);
+    ctx.fillStyle = '#ffe98a'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('魔王城', bx, by + 16 - DH - 12);
+    ctx.textAlign = 'left';
+    return;
+  }
   groundShadow(bx, by + 10, 300, 16);
   ctx.fillStyle = '#3c3846'; ctx.fillRect(bx - 290, by - 118, 580, 118);
   ctx.fillStyle = '#454150'; ctx.fillRect(bx - 290, by - 118, 580, 14);
