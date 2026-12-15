@@ -4592,6 +4592,183 @@ function drawCurtain(pt){
   ctx.beginPath(); ctx.moveTo(pt[0] - 9, pt[1] - 116); ctx.quadraticCurveTo(pt[0] - 6, pt[1] - 60, pt[0] - 9, pt[1] - 16); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(pt[0] + 9, pt[1] - 116); ctx.quadraticCurveTo(pt[0] + 6, pt[1] - 60, pt[0] + 9, pt[1] - 16); ctx.stroke();
 }
+/* 記録297：魔王城の内装をさらに作り込む（壁の縁取り・床の象嵌・絨毯の模様・
+   ガーランド・ガーゴイル像・宝の山・玉座の段・吊り水晶／装飾のみで当たり判定なし） */
+function drawCastleWallTrim(throne){
+  var n0 = castlePt(0, 0), n1 = castlePt(CASTLE_W, 0), w0 = castlePt(0, CASTLE_H), wallH = 118;
+  /* 北と西の壁の上端のコーニス（金と紫の二重線） */
+  ctx.strokeStyle = '#d4af37'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(n0[0], n0[1] - wallH + 3); ctx.lineTo(n1[0], n1[1] - wallH + 3); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(n0[0], n0[1] - wallH + 3); ctx.lineTo(w0[0], w0[1] - wallH + 3); ctx.stroke();
+  ctx.strokeStyle = throne ? '#7a4a9a' : '#5d5670'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(n0[0], n0[1] - wallH + 10); ctx.lineTo(n1[0], n1[1] - wallH + 10); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(n0[0], n0[1] - wallH + 10); ctx.lineTo(w0[0], w0[1] - wallH + 10); ctx.stroke();
+  /* 壁の裾の幅木（床との境目） */
+  ctx.strokeStyle = 'rgba(212,175,55,0.55)'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(n0[0], n0[1] - 7); ctx.lineTo(n1[0], n1[1] - 7); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(n0[0], n0[1] - 7); ctx.lineTo(w0[0], w0[1] - 7); ctx.stroke();
+  /* 北の壁のパネル飾り（菱形の浮き彫り／旗やドアと重ならない間隔） */
+  ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = 1.6;
+  [60, 300, 540].forEach(function(wx){
+    var c = castlePt(wx, 0);
+    ctx.beginPath(); ctx.moveTo(c[0], c[1] - 92); ctx.lineTo(c[0] + 13, c[1] - 70); ctx.lineTo(c[0], c[1] - 48); ctx.lineTo(c[0] - 13, c[1] - 70); ctx.closePath(); ctx.stroke();
+    ctx.fillStyle = 'rgba(192,77,240,0.35)'; ctx.beginPath(); ctx.arc(c[0], c[1] - 70, 3, 0, Math.PI*2); ctx.fill();
+  });
+}
+function drawCastleFloorInlay(throne){
+  /* 床タイルの象嵌（一定間隔の金の菱形と紫の点） */
+  for(var gy = 0; gy < CASTLE_H/52; gy++) for(var gx = 0; gx < CASTLE_W/52; gx++){
+    if((gx + gy) % 4 !== 0) continue;
+    var c = castlePt(gx*52 + 26, gy*52 + 26);
+    ctx.fillStyle = 'rgba(212,175,55,0.28)';
+    ctx.beginPath(); ctx.moveTo(c[0], c[1] - 7); ctx.lineTo(c[0] + 11, c[1]); ctx.lineTo(c[0], c[1] + 7); ctx.lineTo(c[0] - 11, c[1]); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = throne ? 'rgba(192,77,240,0.4)' : 'rgba(150,130,200,0.35)';
+    ctx.beginPath(); ctx.arc(c[0], c[1], 2.2, 0, Math.PI*2); ctx.fill();
+  }
+}
+function drawCastleRunner(throne){
+  if(!throne){
+    /* 広間：南の出口から北のドアへ続く紫のランナー（テーブルと紋章の下） */
+    var a = castlePt(254, CASTLE_H), b = castlePt(346, CASTLE_H), c = castlePt(346, 118), d = castlePt(254, 118);
+    ctx.fillStyle = '#43254f';
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.lineTo(d[0], d[1]); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#d4af37'; ctx.lineWidth = 2; ctx.stroke();
+    var a2 = castlePt(266, CASTLE_H), b2 = castlePt(334, CASTLE_H), c2 = castlePt(334, 118), d2 = castlePt(266, 118);
+    ctx.strokeStyle = 'rgba(212,175,55,0.5)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(a2[0], a2[1]); ctx.lineTo(b2[0], b2[1]); ctx.lineTo(c2[0], c2[1]); ctx.lineTo(d2[0], d2[1]); ctx.closePath(); ctx.stroke();
+    for(var i = 0; i < 5; i++){
+      var m = castlePt(300, 150 + i*58);
+      ctx.fillStyle = 'rgba(212,175,55,0.5)';
+      ctx.beginPath(); ctx.moveTo(m[0], m[1] - 9); ctx.lineTo(m[0] + 13, m[1]); ctx.lineTo(m[0], m[1] + 9); ctx.lineTo(m[0] - 13, m[1]); ctx.closePath(); ctx.fill();
+    }
+  } else {
+    /* 玉座の部屋：既存の赤絨毯に内側の金縁と両脇の菱形模様を足す */
+    var e1 = castlePt(262, CASTLE_H), e2 = castlePt(338, CASTLE_H), e3 = castlePt(338, 104), e4 = castlePt(262, 104);
+    ctx.strokeStyle = 'rgba(255,217,120,0.65)'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(e1[0], e1[1]); ctx.lineTo(e2[0], e2[1]); ctx.lineTo(e3[0], e3[1]); ctx.lineTo(e4[0], e4[1]); ctx.closePath(); ctx.stroke();
+    for(var j = 0; j < 5; j++){
+      [272, 328].forEach(function(wx){
+        var m2 = castlePt(wx, 140 + j*58);
+        ctx.fillStyle = 'rgba(255,217,120,0.55)';
+        ctx.beginPath(); ctx.moveTo(m2[0], m2[1] - 6); ctx.lineTo(m2[0] + 8, m2[1]); ctx.lineTo(m2[0], m2[1] + 6); ctx.lineTo(m2[0] - 8, m2[1]); ctx.closePath(); ctx.fill();
+      });
+    }
+  }
+}
+function drawCastleLightPools(throne){
+  /* 松明とシャンデリアの光だまり（床に落ちる暖かい光） */
+  ctx.fillStyle = 'rgba(255,180,80,0.07)';
+  [[90, 150], [510, 150], [90, 330], [510, 330]].forEach(function(w){
+    var c = castlePt(w[0], w[1]);
+    ctx.beginPath(); ctx.ellipse(c[0], c[1], 58, 19, 0, 0, Math.PI*2); ctx.fill();
+  });
+  var cc = castlePt(CASTLE_W/2, throne ? 250 : 225);
+  ctx.fillStyle = 'rgba(255,200,110,0.06)';
+  ctx.beginPath(); ctx.ellipse(cc[0], cc[1], 130, 42, 0, 0, Math.PI*2); ctx.fill();
+}
+function drawCastleGarland(){
+  /* 西の壁の上端に垂れる三角旗のガーランド */
+  var top = castlePt(0, 0), bot = castlePt(0, CASTLE_H), wallH = 118;
+  var cols = ['#7d1f2d', '#d4af37', '#5a3a7a', '#2f5a7a'];
+  for(var seg = 0; seg < 4; seg++){
+    var t0 = seg/4, t1 = (seg + 1)/4;
+    var x0 = top[0] + (bot[0] - top[0])*t0, y0 = top[1] + (bot[1] - top[1])*t0 - wallH + 14;
+    var x1 = top[0] + (bot[0] - top[0])*t1, y1 = top[1] + (bot[1] - top[1])*t1 - wallH + 14;
+    var mx = (x0 + x1)/2, my = (y0 + y1)/2 + 17;
+    ctx.strokeStyle = 'rgba(220,200,150,0.7)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(mx, my, x1, y1); ctx.stroke();
+    for(var i = 1; i <= 3; i++){
+      var tt = i/4, px = (1-tt)*(1-tt)*x0 + 2*(1-tt)*tt*mx + tt*tt*x1;
+      var py = (1-tt)*(1-tt)*y0 + 2*(1-tt)*tt*my + tt*tt*y1;
+      ctx.fillStyle = cols[(seg*3 + i) % 4];
+      ctx.beginPath(); ctx.moveTo(px - 6, py); ctx.lineTo(px + 6, py + 2); ctx.lineTo(px, py + 15); ctx.closePath(); ctx.fill();
+    }
+  }
+}
+function drawCastleGargoyle(pt, flip){
+  /* 広間の南側を守るガーゴイル像（出口マットの両脇） */
+  groundShadow(pt[0], pt[1] + 5, 27, 7);
+  ctx.fillStyle = '#3a3549'; ctx.fillRect(pt[0] - 16, pt[1] - 12, 32, 14);
+  ctx.fillStyle = '#4c465c'; ctx.fillRect(pt[0] - 19, pt[1] - 17, 38, 6);
+  ctx.fillStyle = '#5d5670';
+  ctx.beginPath(); ctx.ellipse(pt[0], pt[1] - 34, 13, 18, 0, 0, Math.PI*2); ctx.fill();
+  /* 翼 */
+  ctx.fillStyle = '#453f55';
+  [-1, 1].forEach(function(sd){
+    ctx.beginPath();
+    ctx.moveTo(pt[0] + sd*8, pt[1] - 46);
+    ctx.quadraticCurveTo(pt[0] + sd*30, pt[1] - 62, pt[0] + sd*27, pt[1] - 34);
+    ctx.quadraticCurveTo(pt[0] + sd*18, pt[1] - 40, pt[0] + sd*10, pt[1] - 28);
+    ctx.closePath(); ctx.fill();
+  });
+  /* 頭と角 */
+  ctx.fillStyle = '#6a6280'; ctx.beginPath(); ctx.arc(pt[0], pt[1] - 56, 10, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#d4af37';
+  [-1, 1].forEach(function(sd){
+    ctx.beginPath(); ctx.moveTo(pt[0] + sd*7, pt[1] - 63); ctx.lineTo(pt[0] + sd*13, pt[1] - 76); ctx.lineTo(pt[0] + sd*3, pt[1] - 66); ctx.closePath(); ctx.fill();
+  });
+  var gl = 0.65 + Math.sin(G.t*2.4 + pt[0])*0.3;
+  ctx.fillStyle = 'rgba(255,77,109,' + gl.toFixed(2) + ')';
+  ctx.beginPath(); ctx.arc(pt[0] - 3.6, pt[1] - 57, 1.9, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(pt[0] + 3.6, pt[1] - 57, 1.9, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#3a3549'; ctx.fillRect(pt[0] - 5, pt[1] - 49, 10, 2.4);
+  /* 前足と尻尾 */
+  ctx.fillStyle = '#4c465c'; ctx.fillRect(pt[0] - 12, pt[1] - 24, 7, 10); ctx.fillRect(pt[0] + 5, pt[1] - 24, 7, 10);
+  ctx.strokeStyle = '#4c465c'; ctx.lineWidth = 3.4;
+  ctx.beginPath(); ctx.moveTo(pt[0] + flip*11, pt[1] - 22); ctx.quadraticCurveTo(pt[0] + flip*24, pt[1] - 14, pt[0] + flip*20, pt[1] - 26); ctx.stroke();
+}
+function drawCastleTreasure(pt){
+  /* 玉座の部屋の隅の宝の山（金貨・宝石・聖杯・真珠の首飾り） */
+  groundShadow(pt[0], pt[1] + 5, 34, 8);
+  ctx.fillStyle = '#c9a227'; ctx.beginPath(); ctx.ellipse(pt[0], pt[1] - 4, 32, 13, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#e3bc3a'; ctx.beginPath(); ctx.ellipse(pt[0] - 4, pt[1] - 10, 22, 10, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#ffd94d';
+  [[-20, -6], [-8, -14], [6, -8], [18, -5], [0, -18], [-14, -2], [12, -15]].forEach(function(o){
+    ctx.beginPath(); ctx.ellipse(pt[0] + o[0], pt[1] + o[1], 5, 2.2, 0, 0, Math.PI*2); ctx.fill();
+  });
+  [['#ff4d6d', -16, -12], ['#4dd2ff', 10, -17], ['#7dff8a', 20, -9], ['#c04df0', -2, -21]].forEach(function(g){
+    ctx.fillStyle = g[0];
+    ctx.beginPath(); ctx.moveTo(pt[0] + g[1], pt[1] + g[2] - 5); ctx.lineTo(pt[0] + g[1] + 4, pt[1] + g[2]); ctx.lineTo(pt[0] + g[1], pt[1] + g[2] + 5); ctx.lineTo(pt[0] + g[1] - 4, pt[1] + g[2]); ctx.closePath(); ctx.fill();
+  });
+  /* 聖杯 */
+  ctx.fillStyle = '#d4af37';
+  ctx.beginPath(); ctx.moveTo(pt[0] + 14, pt[1] - 30); ctx.lineTo(pt[0] + 26, pt[1] - 30); ctx.quadraticCurveTo(pt[0] + 25, pt[1] - 18, pt[0] + 20, pt[1] - 17); ctx.quadraticCurveTo(pt[0] + 15, pt[1] - 18, pt[0] + 14, pt[1] - 30); ctx.closePath(); ctx.fill();
+  ctx.fillRect(pt[0] + 18.6, pt[1] - 17, 2.8, 7); ctx.fillRect(pt[0] + 14, pt[1] - 11, 12, 3);
+  ctx.fillStyle = '#ff4d6d'; ctx.beginPath(); ctx.arc(pt[0] + 20, pt[1] - 24, 2.4, 0, Math.PI*2); ctx.fill();
+  /* 真珠の首飾り */
+  ctx.fillStyle = '#f2ead8';
+  for(var i = 0; i < 7; i++){ var an = 0.25 + i*0.42; ctx.beginPath(); ctx.arc(pt[0] - 18 + Math.cos(an)*13, pt[1] - 8 + Math.sin(an)*6, 2.1, 0, Math.PI*2); ctx.fill(); }
+}
+function drawCastleThroneSteps(){
+  /* 玉座の下の石の段（絨毯の北端に重なる） */
+  function poly(x0, y0, x1, y1, col){
+    var a = castlePt(x0, y0), b = castlePt(x1, y0), c = castlePt(x1, y1), d = castlePt(x0, y1);
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.lineTo(d[0], d[1]); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(212,175,55,0.6)'; ctx.lineWidth = 1.6; ctx.stroke();
+  }
+  poly(198, 52, 402, 132, '#372f44');
+  poly(216, 60, 384, 122, '#423a55');
+  poly(234, 68, 366, 112, '#4c425f');
+}
+function drawCastleCrystalStrings(){
+  /* 画面の両端に吊るす紫水晶の飾り（主人公の動線の外） */
+  [[52, 132], [488, 108]].forEach(function(cfg, idx){
+    var x = cfg[0], len = cfg[1];
+    ctx.strokeStyle = 'rgba(200,180,220,0.55)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, len); ctx.stroke();
+    for(var i = 0; i < 4; i++){
+      var cy = 26 + i*((len - 26)/3), r = 5 + (i % 2)*2.4;
+      var tw = 0.55 + Math.sin(G.t*3 + i*1.6 + idx*2.2)*0.35;
+      ctx.fillStyle = 'rgba(192,77,240,' + (0.35 + tw*0.4).toFixed(2) + ')';
+      ctx.beginPath(); ctx.ellipse(x, cy, r*1.9, r*2.4, 0, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#a04dd0';
+      ctx.beginPath(); ctx.moveTo(x, cy - r*1.7); ctx.lineTo(x + r, cy); ctx.lineTo(x, cy + r*1.7); ctx.lineTo(x - r, cy); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,' + tw.toFixed(2) + ')';
+      ctx.beginPath(); ctx.arc(x - r*0.3, cy - r*0.5, 1.6, 0, Math.PI*2); ctx.fill();
+    }
+  });
+}
 function drawCastleRoom(){
   var throne = G.castleRoom === 'throne';
   ctx.fillStyle = '#14101d'; ctx.fillRect(0, 0, W, H);
@@ -4611,6 +4788,9 @@ function drawCastleRoom(){
   ctx.beginPath(); ctx.moveTo(n0[0], n0[1]); ctx.lineTo(w0[0], w0[1]); ctx.lineTo(w0[0], w0[1] - wallH); ctx.lineTo(n0[0], n0[1] - wallH); ctx.closePath(); ctx.fill();
   ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1;
   for(var wl = 1; wl <= 3; wl++){ var wy = n0[1] - wallH * wl/4; ctx.beginPath(); ctx.moveTo(n0[0], wy); ctx.lineTo(n1[0], n1[1] - wallH * wl/4); ctx.stroke(); }
+  drawCastleWallTrim(throne);
+  drawCastleGarland();
+  drawCastleFloorInlay(throne);
   if(!throne){
     var dp = castlePt(CASTLE_W/2, 0);
     ctx.fillStyle = '#17110f';
@@ -4623,6 +4803,8 @@ function drawCastleRoom(){
   drawBanner(castlePt(120, 0), throne);
   drawBanner(castlePt(480, 0), throne);
   if(!throne){
+    drawCastleRunner(false);
+    drawCastleLightPools(false);
     /* 広間の床の紋章と、テーブルの下の絨毯（家具より先に描く） */
     var cr = castlePt(CASTLE_W/2, 318);
     ctx.fillStyle = 'rgba(124,58,150,0.20)'; ctx.beginPath(); ctx.ellipse(cr[0], cr[1], 96, 30, 0, 0, Math.PI*2); ctx.fill();
@@ -4647,9 +4829,12 @@ function drawCastleRoom(){
     ctx.fillStyle = '#8e1f2f';
     ctx.beginPath(); ctx.moveTo(c0[0], c0[1]); ctx.lineTo(c1[0], c1[1]); ctx.lineTo(c2[0], c2[1]); ctx.lineTo(c3[0], c3[1]); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = '#d4af37'; ctx.lineWidth = 2; ctx.stroke();
+    drawCastleRunner(true);
+    drawCastleLightPools(true);
     drawStainedGlass(castlePt(CASTLE_W/2, 0));
     drawCurtain(castlePt(212, 0));
     drawCurtain(castlePt(388, 0));
+    drawCastleThroneSteps();
     drawThrone();
     drawSwordStand(castlePt(140, 54));
     drawShieldStand(castlePt(460, 54));
@@ -4673,6 +4858,8 @@ function drawCastleRoom(){
   drawCastlePillar(castlePt(90, 300)); drawCastlePillar(castlePt(510, 300));
   drawWallTorch(castlePt(90, 120)); drawWallTorch(castlePt(510, 120));
   drawWallTorch(castlePt(90, 300)); drawWallTorch(castlePt(510, 300));
+  if(!throne){ drawCastleGargoyle(castlePt(180, 380), -1); drawCastleGargoyle(castlePt(420, 380), 1); }
+  if(throne){ drawCastleTreasure(castlePt(70, 170)); drawCastleTreasure(castlePt(590, 40)); }
   if(!throne){ drawCandelabra(castlePt(170, 60)); drawCandelabra(castlePt(430, 60)); }
   if(throne){ for(var ni = 0; ni < CASTLE_NPCS.length; ni++) drawCastleNpc(CASTLE_NPCS[ni]); }
   var m = castlePt(CASTLE_W/2, CASTLE_H - 26);
@@ -4682,6 +4869,7 @@ function drawCastleRoom(){
   ctx.fillText(throne ? '広間へ' : '出る', m[0], m[1] + 4);
   ctx.textAlign = 'left';
   if(G.ctrl) party().slice().sort(function(a, b){ return a.y - b.y; }).forEach(function(mb){ drawChibi(mb); });
+  drawCastleCrystalStrings();
   drawChandelier();
   ctx.fillStyle = '#ffe98a'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
   ctx.fillText(throne ? '魔王城・玉座の部屋' : '魔王城・広間', W/2, 40);
@@ -4756,6 +4944,229 @@ function drawTavernPatron(pn){
   ctx.fillText(pn.name, pt[0], pt[1] - SH - 3);
   ctx.textAlign = 'left';
 }
+/* 記録297：酒場の内装をさらに作り込む（梁と柱・メニュー板・吊りマグ・ポスター・
+   暖炉のマントル・カウンターの意匠とスツール・演奏ステージ・吊りランタン・
+   絨毯の模様・木箱と麻袋／装飾のみで当たり判定なし） */
+function drawTavernWallTrim(){
+  var wallH = 118;
+  /* 北の壁の梁（上端）と柱 */
+  var n0 = tavernPt(0, 0), n1 = tavernPt(TAVERN_W, 0);
+  ctx.strokeStyle = '#4a3826'; ctx.lineWidth = 9;
+  ctx.beginPath(); ctx.moveTo(n0[0], n0[1] - wallH + 5); ctx.lineTo(n1[0], n1[1] - wallH + 5); ctx.stroke();
+  ctx.strokeStyle = '#5d4230'; ctx.lineWidth = 7;
+  [0, 184, 368, 552, 736, 920].forEach(function(wx){
+    var c = tavernPt(wx, 0);
+    ctx.beginPath(); ctx.moveTo(c[0], c[1] - wallH); ctx.lineTo(c[0], c[1]); ctx.stroke();
+  });
+  /* 西の壁の梁と柱 */
+  var w0 = tavernPt(0, TAVERN_H);
+  ctx.strokeStyle = '#43331f'; ctx.lineWidth = 9;
+  ctx.beginPath(); ctx.moveTo(n0[0], n0[1] - wallH + 5); ctx.lineTo(w0[0], w0[1] - wallH + 5); ctx.stroke();
+  ctx.strokeStyle = '#543c28'; ctx.lineWidth = 7;
+  [160, 320, 480, 640].forEach(function(wy){
+    var c = tavernPt(0, wy);
+    ctx.beginPath(); ctx.moveTo(c[0], c[1] - wallH); ctx.lineTo(c[0], c[1]); ctx.stroke();
+  });
+  /* 壁の裾の幅木 */
+  ctx.strokeStyle = 'rgba(46,32,14,0.65)'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(n0[0], n0[1] - 4); ctx.lineTo(n1[0], n1[1] - 4); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(n0[0], n0[1] - 4); ctx.lineTo(w0[0], w0[1] - 4); ctx.stroke();
+}
+function drawTavernMenuBoard(pt){
+  /* 北の壁の吊りメニュー板（棚と棚の間、カウンターの上） */
+  ctx.strokeStyle = '#4a3826'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(pt[0] - 30, pt[1] - 118); ctx.lineTo(pt[0] - 34, pt[1] - 104); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(pt[0] + 30, pt[1] - 118); ctx.lineTo(pt[0] + 34, pt[1] - 104); ctx.stroke();
+  ctx.fillStyle = '#3d2c1c'; ctx.fillRect(pt[0] - 46, pt[1] - 106, 92, 62);
+  ctx.strokeStyle = '#c9a227'; ctx.lineWidth = 2; ctx.strokeRect(pt[0] - 46, pt[1] - 106, 92, 62);
+  ctx.fillStyle = '#ffe98a'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('本日のおすすめ', pt[0], pt[1] - 92);
+  ctx.fillStyle = '#f2ead8'; ctx.font = 'bold 10.5px sans-serif';
+  ctx.fillText('シチュー　30ラテ', pt[0], pt[1] - 77);
+  ctx.fillText('焼き魚　　40ラテ', pt[0], pt[1] - 63);
+  ctx.fillText('麦酒　　　20ラテ', pt[0], pt[1] - 49);
+  ctx.textAlign = 'left';
+}
+function drawTavernPoster(pt){
+  /* 演奏会のポスター（北の壁、棚と暖炉の間） */
+  ctx.fillStyle = '#e8dfc8'; ctx.fillRect(pt[0] - 19, pt[1] - 104, 38, 54);
+  ctx.strokeStyle = '#7a5a3a'; ctx.lineWidth = 2; ctx.strokeRect(pt[0] - 19, pt[1] - 104, 38, 54);
+  ctx.fillStyle = '#7a2f3a'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('吟遊詩人', pt[0], pt[1] - 90);
+  ctx.fillText('演奏会', pt[0], pt[1] - 77);
+  /* リュートの絵 */
+  ctx.fillStyle = '#a3784e'; ctx.beginPath(); ctx.ellipse(pt[0] - 3, pt[1] - 60, 8, 10, 0.4, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#6e5138'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(pt[0] + 2, pt[1] - 66); ctx.lineTo(pt[0] + 11, pt[1] - 78); ctx.stroke();
+  ctx.fillStyle = '#3d2c1c'; ctx.beginPath(); ctx.arc(pt[0] - 3, pt[1] - 60, 2.6, 0, Math.PI*2); ctx.fill();
+  ctx.textAlign = 'left';
+}
+function drawTavernMugRack(shA, shB){
+  /* 酒瓶の棚の下に吊るすマグカップ */
+  ctx.strokeStyle = '#4a3826'; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.moveTo(shA[0] - 2, shA[1] - 56); ctx.lineTo(shB[0] + 2, shB[1] - 56); ctx.stroke();
+  for(var i = 0; i < 4; i++){
+    var t = 0.14 + i*0.24;
+    var mx = shA[0] + (shB[0] - shA[0])*t, my = shA[1] + (shB[1] - shA[1])*t - 56;
+    ctx.strokeStyle = '#4a3826'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(mx, my + 6); ctx.stroke();
+    ctx.fillStyle = ['#c9a227', '#b87333', '#c9ccd6', '#a3784e'][i];
+    ctx.fillRect(mx - 5, my + 6, 10, 11);
+    ctx.strokeStyle = '#6e5138'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(mx + 7, my + 11, 3.4, -1.2, 1.2); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillRect(mx - 5, my + 6, 10, 2.6);
+  }
+}
+function drawTavernMantel(fp){
+  /* 暖炉のマントルピース（棚板・ろうそく・小さな絵）と薪 */
+  ctx.fillStyle = '#5d4230'; ctx.fillRect(fp[0] - 42, fp[1] - 98, 84, 7);
+  ctx.fillStyle = '#7d5f3e'; ctx.fillRect(fp[0] - 42, fp[1] - 98, 84, 2.6);
+  /* 小さな風景画 */
+  ctx.fillStyle = '#c9a227'; ctx.fillRect(fp[0] - 15, fp[1] - 118, 30, 19);
+  ctx.fillStyle = '#7ab5d6'; ctx.fillRect(fp[0] - 12, fp[1] - 115, 24, 13);
+  ctx.fillStyle = '#3f8a4f';
+  ctx.beginPath(); ctx.moveTo(fp[0] - 12, fp[1] - 102); ctx.lineTo(fp[0] - 2, fp[1] - 110); ctx.lineTo(fp[0] + 5, fp[1] - 104); ctx.lineTo(fp[0] + 12, fp[1] - 108); ctx.lineTo(fp[0] + 12, fp[1] - 102); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ffd94d'; ctx.beginPath(); ctx.arc(fp[0] + 7, fp[1] - 112, 2.6, 0, Math.PI*2); ctx.fill();
+  /* ろうそく（ゆらめく炎） */
+  [-30, 30].forEach(function(o){
+    ctx.fillStyle = '#e8e2d2'; ctx.fillRect(fp[0] + o - 2.4, fp[1] - 108, 4.8, 10);
+    var fl = 1 + Math.sin(G.t*12 + o)*0.22;
+    ctx.fillStyle = 'rgba(255,180,60,0.22)'; ctx.beginPath(); ctx.ellipse(fp[0] + o, fp[1] - 112, 7*fl, 8*fl, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#ffd94d'; ctx.beginPath(); ctx.ellipse(fp[0] + o, fp[1] - 112, 2.6*fl, 4.4*fl, 0, 0, Math.PI*2); ctx.fill();
+  });
+  /* 炉の中の薪と熾火 */
+  ctx.fillStyle = '#3a2618';
+  ctx.beginPath(); ctx.ellipse(fp[0] - 8, fp[1] - 32, 15, 4.6, 0.25, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(fp[0] + 9, fp[1] - 30, 14, 4.4, -0.2, 0, Math.PI*2); ctx.fill();
+  var em = 0.5 + Math.sin(G.t*6.5)*0.3;
+  ctx.fillStyle = 'rgba(255,110,40,' + em.toFixed(2) + ')';
+  [[-12, -34], [0, -31], [12, -33]].forEach(function(o){
+    ctx.beginPath(); ctx.arc(fp[0] + o[0], fp[1] + o[1], 2.2, 0, Math.PI*2); ctx.fill();
+  });
+}
+function drawTavernCounterDetail(cA, cB){
+  /* カウンター正面の板張りと真鍮の足置き、手前のスツール */
+  ctx.strokeStyle = 'rgba(40,26,14,0.55)'; ctx.lineWidth = 2;
+  for(var i = 1; i < 6; i++){
+    var t = i/6;
+    var px = cA[0] + (cB[0] - cA[0])*t, py = cA[1] + (cB[1] - cA[1])*t;
+    ctx.beginPath(); ctx.moveTo(px, py - 28); ctx.lineTo(px, py + 8); ctx.stroke();
+  }
+  ctx.strokeStyle = '#c9a227'; ctx.lineWidth = 2.6;
+  ctx.beginPath(); ctx.moveTo(cA[0] - 4, cA[1] + 4); ctx.lineTo(cB[0] + 4, cB[1] + 4); ctx.stroke();
+  [0.22, 0.5, 0.78].forEach(function(t){
+    var sx = cA[0] + (cB[0] - cA[0])*t - 14, sy = cA[1] + (cB[1] - cA[1])*t + 34;
+    groundShadow(sx, sy + 12, 19, 5);
+    ctx.fillStyle = '#5d4230';
+    ctx.fillRect(sx - 13, sy + 2, 4.4, 11); ctx.fillRect(sx + 9, sy + 2, 4.4, 11);
+    ctx.fillStyle = '#8a5a44'; ctx.beginPath(); ctx.ellipse(sx, sy, 18, 6.4, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#a3705a'; ctx.beginPath(); ctx.ellipse(sx, sy - 2, 15, 5, 0, 0, Math.PI*2); ctx.fill();
+  });
+}
+function drawTavernStage(){
+  /* 南西の演奏ステージ（板張りの台・緞帳・リュート・太鼓・譜面台） */
+  var a = tavernPt(36, 496), b = tavernPt(228, 496), c = tavernPt(228, 612), d = tavernPt(36, 612);
+  /* 緞帳（ステージの奥） */
+  ctx.fillStyle = '#6e2434';
+  ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(b[0], b[1] - 66); ctx.lineTo(a[0], a[1] - 66); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 2.4;
+  for(var i = 1; i < 6; i++){
+    var t = i/6, px = a[0] + (b[0] - a[0])*t, py = a[1] + (b[1] - a[1])*t;
+    ctx.beginPath(); ctx.moveTo(px, py - 64); ctx.lineTo(px, py - 4); ctx.stroke();
+  }
+  ctx.fillStyle = '#c9a227';
+  ctx.beginPath(); ctx.moveTo(a[0] - 3, a[1] - 66); ctx.lineTo(b[0] + 3, b[1] - 66); ctx.lineTo(b[0] + 3, b[1] - 71); ctx.lineTo(a[0] - 3, a[1] - 71); ctx.closePath(); ctx.fill();
+  /* 台の上面と板の継ぎ目 */
+  ctx.fillStyle = '#a3784e';
+  ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.lineTo(d[0], d[1]); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(70,48,24,0.5)'; ctx.lineWidth = 1.6;
+  [0.25, 0.5, 0.75].forEach(function(t){
+    var p1 = tavernPt(36 + 192*t, 496), p2 = tavernPt(36 + 192*t, 612);
+    ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.stroke();
+  });
+  ctx.strokeStyle = '#6e5138'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.lineTo(d[0], d[1]); ctx.closePath(); ctx.stroke();
+  /* リュート（立てかけ） */
+  var lu = tavernPt(92, 556);
+  groundShadow(lu[0], lu[1] + 4, 17, 5);
+  ctx.fillStyle = '#b98a56'; ctx.beginPath(); ctx.ellipse(lu[0], lu[1] - 16, 14, 17, 0.25, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#6e5138'; ctx.lineWidth = 4.4;
+  ctx.beginPath(); ctx.moveTo(lu[0] + 6, lu[1] - 28); ctx.lineTo(lu[0] + 20, lu[1] - 52); ctx.stroke();
+  ctx.fillStyle = '#3d2c1c'; ctx.beginPath(); ctx.arc(lu[0], lu[1] - 16, 4.4, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = 'rgba(240,230,200,0.8)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(lu[0] - 2, lu[1] - 30); ctx.lineTo(lu[0] + 18, lu[1] - 50); ctx.stroke();
+  /* 太鼓 */
+  var dr = tavernPt(172, 572);
+  groundShadow(dr[0], dr[1] + 5, 20, 5.4);
+  ctx.fillStyle = '#7a3a3a'; ctx.fillRect(dr[0] - 17, dr[1] - 22, 34, 22);
+  ctx.fillStyle = '#e8dfc8'; ctx.beginPath(); ctx.ellipse(dr[0], dr[1] - 22, 17, 5.6, 0, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#c9a227'; ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.moveTo(dr[0] - 17, dr[1] - 18); ctx.lineTo(dr[0] + 17, dr[1] - 6); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(dr[0] + 17, dr[1] - 18); ctx.lineTo(dr[0] - 17, dr[1] - 6); ctx.stroke();
+  /* 譜面台 */
+  var ms = tavernPt(138, 528);
+  ctx.strokeStyle = '#4a3826'; ctx.lineWidth = 2.6;
+  ctx.beginPath(); ctx.moveTo(ms[0], ms[1]); ctx.lineTo(ms[0], ms[1] - 30); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(ms[0] - 9, ms[1]); ctx.lineTo(ms[0] + 9, ms[1]); ctx.stroke();
+  ctx.fillStyle = '#f2ead8'; ctx.fillRect(ms[0] - 13, ms[1] - 50, 26, 21);
+  ctx.strokeStyle = 'rgba(90,70,40,0.7)'; ctx.lineWidth = 1.2;
+  for(var li = 0; li < 3; li++){ ctx.beginPath(); ctx.moveTo(ms[0] - 9, ms[1] - 44 + li*6); ctx.lineTo(ms[0] + 9, ms[1] - 44 + li*6); ctx.stroke(); }
+}
+function drawTavernLantern(pt){
+  /* 天井から吊るすランタン（ゆらめく暖かい光） */
+  ctx.strokeStyle = 'rgba(60,44,26,0.85)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(pt[0], pt[1] - 152); ctx.lineTo(pt[0], pt[1] - 96); ctx.stroke();
+  var fl = 1 + Math.sin(G.t*8 + pt[0]*1.7)*0.13;
+  ctx.fillStyle = 'rgba(255,180,80,0.16)';
+  ctx.beginPath(); ctx.ellipse(pt[0], pt[1] - 78, 30*fl, 30*fl, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#4a3826';
+  ctx.beginPath(); ctx.moveTo(pt[0] - 11, pt[1] - 94); ctx.lineTo(pt[0] + 11, pt[1] - 94); ctx.lineTo(pt[0] + 6, pt[1] - 104); ctx.lineTo(pt[0] - 6, pt[1] - 104); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ffcf7a';
+  ctx.beginPath(); ctx.moveTo(pt[0] - 10, pt[1] - 94); ctx.lineTo(pt[0] + 10, pt[1] - 94); ctx.lineTo(pt[0] + 7.4, pt[1] - 66); ctx.lineTo(pt[0] - 7.4, pt[1] - 66); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#4a3826'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(pt[0] - 10, pt[1] - 94); ctx.lineTo(pt[0] - 7.4, pt[1] - 66); ctx.moveTo(pt[0] + 10, pt[1] - 94); ctx.lineTo(pt[0] + 7.4, pt[1] - 66); ctx.moveTo(pt[0], pt[1] - 94); ctx.lineTo(pt[0], pt[1] - 66); ctx.stroke();
+  ctx.fillStyle = '#fff3c4'; ctx.beginPath(); ctx.ellipse(pt[0], pt[1] - 79, 3.6*fl, 6*fl, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#4a3826'; ctx.fillRect(pt[0] - 8, pt[1] - 66, 16, 4);
+  ctx.fillStyle = '#a33a3d'; ctx.beginPath(); ctx.moveTo(pt[0] - 3, pt[1] - 62); ctx.lineTo(pt[0] + 3, pt[1] - 62); ctx.lineTo(pt[0], pt[1] - 50); ctx.closePath(); ctx.fill();
+}
+function drawTavernLanterns(){
+  [[200, 190], [460, 250], [720, 190], [300, 440], [700, 430]].forEach(function(w){
+    drawTavernLantern(tavernPt(w[0], w[1]));
+  });
+}
+function drawTavernRugPattern(rc){
+  /* 絨毯の内側の縁と菱形模様 */
+  ctx.strokeStyle = 'rgba(255,217,77,0.4)'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.ellipse(rc[0], rc[1], 68, 28, 0, 0, Math.PI*2); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,217,77,0.45)';
+  [[0, 0], [-46, 0], [46, 0], [0, -17], [0, 17]].forEach(function(o){
+    ctx.beginPath(); ctx.moveTo(rc[0] + o[0], rc[1] + o[1] - 7); ctx.lineTo(rc[0] + o[0] + 10, rc[1] + o[1]); ctx.lineTo(rc[0] + o[0], rc[1] + o[1] + 7); ctx.lineTo(rc[0] + o[0] - 10, rc[1] + o[1]); ctx.closePath(); ctx.fill();
+  });
+}
+function drawTavernCrates(pt){
+  /* 南東の隅の木箱（積み重ね）と瓶 */
+  groundShadow(pt[0], pt[1] + 5, 34, 7);
+  ctx.fillStyle = '#8a6a48'; ctx.fillRect(pt[0] - 27, pt[1] - 30, 40, 32);
+  ctx.strokeStyle = '#5d4230'; ctx.lineWidth = 2.4; ctx.strokeRect(pt[0] - 27, pt[1] - 30, 40, 32);
+  ctx.beginPath(); ctx.moveTo(pt[0] - 27, pt[1] - 30); ctx.lineTo(pt[0] + 13, pt[1] + 2); ctx.moveTo(pt[0] + 13, pt[1] - 30); ctx.lineTo(pt[0] - 27, pt[1] + 2); ctx.stroke();
+  ctx.fillStyle = '#96754f'; ctx.fillRect(pt[0] - 16, pt[1] - 56, 32, 27);
+  ctx.strokeRect(pt[0] - 16, pt[1] - 56, 32, 27);
+  ctx.beginPath(); ctx.moveTo(pt[0] - 16, pt[1] - 56); ctx.lineTo(pt[0] + 16, pt[1] - 29); ctx.moveTo(pt[0] + 16, pt[1] - 56); ctx.lineTo(pt[0] - 16, pt[1] - 29); ctx.stroke();
+  ctx.fillStyle = '#3f7a4a'; ctx.fillRect(pt[0] + 18, pt[1] - 24, 8, 22);
+  ctx.fillRect(pt[0] + 20.4, pt[1] - 30, 3.4, 6);
+  ctx.fillStyle = '#7a3a3a'; ctx.fillRect(pt[0] + 29, pt[1] - 19, 7, 17);
+}
+function drawTavernSacks(pt){
+  /* 暖炉のそばの麻袋（食材の袋） */
+  groundShadow(pt[0], pt[1] + 4, 30, 6.4);
+  [[-14, 0, 17, 15], [13, 2, 15, 13], [0, -13, 14, 12]].forEach(function(o){
+    ctx.fillStyle = '#b39b72';
+    ctx.beginPath(); ctx.ellipse(pt[0] + o[0], pt[1] + o[1] - o[3]/2, o[2], o[3], 0, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = 'rgba(110,86,52,0.7)'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.ellipse(pt[0] + o[0], pt[1] + o[1] - o[3]/2, o[2], o[3], 0, 0, Math.PI*2); ctx.stroke();
+    ctx.fillStyle = '#8a7350'; ctx.fillRect(pt[0] + o[0] - 4, pt[1] + o[1] - o[3] - 4, 8, 5);
+  });
+}
 function drawTavernRoom(){
   ctx.fillStyle = '#171009'; ctx.fillRect(0, 0, W, H);
   var CS = 52, gx, gy;
@@ -4774,6 +5185,10 @@ function drawTavernRoom(){
   ctx.beginPath(); ctx.moveTo(n0[0], n0[1]); ctx.lineTo(w0[0], w0[1]); ctx.lineTo(w0[0], w0[1] - wallH); ctx.lineTo(n0[0], n0[1] - wallH); ctx.closePath(); ctx.fill();
   ctx.strokeStyle = 'rgba(46,32,14,0.5)'; ctx.lineWidth = 1;
   for(var wl = 1; wl <= 3; wl++){ var wy = n0[1] - wallH * wl/4; ctx.beginPath(); ctx.moveTo(n0[0], wy); ctx.lineTo(n1[0], n1[1] - wallH * wl/4); ctx.stroke(); }
+  drawTavernWallTrim();
+  drawTavernStage();
+  drawTavernMenuBoard(tavernPt(380, 0));
+  drawTavernPoster(tavernPt(705, 0));
   /* 棚と酒瓶（北の壁） */
   var sh1 = tavernPt(96, 0), sh2 = tavernPt(196, 0);
   ctx.fillStyle = '#5d4230'; ctx.fillRect(sh1[0] - 6, sh1[1] - 66, (sh2[0] - sh1[0]) + 12, 7);
@@ -4783,6 +5198,7 @@ function drawTavernRoom(){
     ctx.fillRect(bx2 - 4.5, sh1[1] - 84, 9, 18);
     ctx.fillRect(bx2 - 1.8, sh1[1] - 90, 3.6, 6);
   }
+  drawTavernMugRack(sh1, sh2);
   var sh3 = tavernPt(560, 0), sh4 = tavernPt(660, 0);
   ctx.fillStyle = '#5d4230'; ctx.fillRect(sh3[0] - 6, sh3[1] - 66, (sh4[0] - sh3[0]) + 12, 7);
   for(var bj = 0; bj < 5; bj++){
@@ -4791,6 +5207,7 @@ function drawTavernRoom(){
     ctx.fillRect(bx3 - 4.5, sh3[1] - 84, 9, 18);
     ctx.fillRect(bx3 - 1.8, sh3[1] - 90, 3.6, 6);
   }
+  drawTavernMugRack(sh3, sh4);
   /* 暖炉（北の壁・東） */
   var fp = tavernPt(806, 0);
   ctx.fillStyle = '#4a3a30'; ctx.fillRect(fp[0] - 34, fp[1] - 92, 68, 62);
@@ -4799,6 +5216,7 @@ function drawTavernRoom(){
   ctx.fillStyle = 'rgba(255,150,50,0.28)'; ctx.beginPath(); ctx.ellipse(fp[0], fp[1] - 44, 34 * fl, 26 * fl, 0, 0, 7); ctx.fill();
   ctx.fillStyle = '#ff9a3c'; ctx.beginPath(); ctx.ellipse(fp[0], fp[1] - 40, 13 * fl, 19 * fl, 0, 0, 7); ctx.fill();
   ctx.fillStyle = '#ffd94d'; ctx.beginPath(); ctx.ellipse(fp[0], fp[1] - 36, 6.5 * fl, 11 * fl, 0, 0, 7); ctx.fill();
+  drawTavernMantel(fp);
   /* 店主（カウンターの向こう） */
   drawTavernNpc();
   /* カウンター（奥行きに沿って斜めに描く。横一文字の帯だと店主の体が隠れてしまう） */
@@ -4814,15 +5232,19 @@ function drawTavernRoom(){
   ctx.fillStyle = '#c9a227'; ctx.fillRect(m1[0] - 3.5, m1[1], 7, 8); ctx.fillRect(m2[0] - 3.5, m2[1], 7, 8);
   var pl9 = [cA[0] + (cB[0]-cA[0])*0.85, cA[1] + (cB[1]-cA[1])*0.85 - 40];
   ctx.fillStyle = '#e8e2d2'; ctx.beginPath(); ctx.ellipse(pl9[0], pl9[1], 8, 3.4, 0, 0, Math.PI*2); ctx.fill();
+  drawTavernCounterDetail(cA, cB);
   /* テーブルと椅子、樽 */
   TAVERN_TABLES.forEach(function(tb){ drawTavernTable(tb.x, tb.y); });
   TAVERN_BARRELS.forEach(function(br){ drawBarrel(br.x, br.y); });
   drawTavernBoard();
+  drawTavernCrates(tavernPt(880, 470));
+  drawTavernSacks(tavernPt(752, 84));
   TAVERN_PATRONS.forEach(function(pn){ drawTavernPatron(pn); });
   /* ラグ */
   var rc = tavernPt(TAVERN_W/2, TAVERN_H/2 + 52);
   ctx.fillStyle = 'rgba(122,44,52,0.55)'; ctx.beginPath(); ctx.ellipse(rc[0], rc[1], 92, 40, 0, 0, 7); ctx.fill();
   ctx.strokeStyle = 'rgba(255,217,77,0.5)'; ctx.lineWidth = 2; ctx.stroke();
+  drawTavernRugPattern(rc);
   /* 出口（南の赤いマット） */
   var d0 = tavernPt(TAVERN_W/2 - 46, TAVERN_H), d1 = tavernPt(TAVERN_W/2 + 46, TAVERN_H), d2 = tavernPt(TAVERN_W/2 + 46, TAVERN_H - 38), d3 = tavernPt(TAVERN_W/2 - 46, TAVERN_H - 38);
   ctx.fillStyle = '#a33a3d';
@@ -4831,6 +5253,7 @@ function drawTavernRoom(){
   ctx.fillStyle = '#fff'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
   var dl = tavernPt(TAVERN_W/2, TAVERN_H);
   ctx.fillText('出る', dl[0], dl[1] + 22);
+  drawTavernLanterns();
   /* 主人公と、オンラインの相手（奥の相手は先に、手前の相手は後に描く） */
   var tPeers = mpPeerList();
   tPeers.forEach(function(pp){ if(pp.y <= G.ctrl.y) drawPeer(pp); });
@@ -5450,9 +5873,10 @@ function bossDie(){
     return;
   }
   G.ironDown = true; G.stage = 4; bgmSet(null); sfx('clear');
+  var partyN = 1 + (G.joined.sero ? 1 : 0) + (G.joined.gyutan ? 1 : 0) + (G.joined.coha ? 1 : 0); /* 記録298：ぎゅーたんのセリフは現在の人数に合わせる（魔王様の指定） */
   startDialog(wasRematch ? [
     {kind:'sero', name:'星狼', text:'また倒したな'},
-    {kind:'gyutan', name:'ぎゅーたん', text:'何度出てきても、3人の敵じゃないね'}
+    {kind:'gyutan', name:'ぎゅーたん', text:'何度出てきても、' + partyN + '人の敵じゃないね'}
   ] : [
     {kind:'sero', name:'星狼', text:'やったな\n鉄の巨人が倒れた'},
     {kind:'gyutan', name:'ぎゅーたん', text:'3人の力ってすごいね！\n魔王様に報告しよう'},
@@ -6281,6 +6705,7 @@ function weaponDispDesc(w, m){ if(w && w.ranged && isMagicRanged(m) && MAGIC_WEA
 function skillDefFor(m){
   var w = weaponOf(m);
   if(w && w.ranged){ var dn = weaponDispName(w, m); return {ranged:true, name:dn + '連弾', desc:'近くの敵に3連続の遠距離攻撃を放つ（ボタンで発動）'}; }
+  if(m && m.kind === 'player' && m.cls === 'martial') return {ranged:false, name:'疾風連拳', desc:'近くの敵に3連続の拳撃（ボタンで発動）'}; /* 記録298：武闘家は剣ではなく拳。転職するとスキル名も職に追随する */
   return {ranged:false, name:'魔剣連斬', desc:'近くの敵に3連続の斬撃（ボタンで発動）'};
 }
 function playerSkillDef(){ return skillDefFor(G.player); }
@@ -7274,21 +7699,23 @@ function swordPoint(hx, hy, m, len, restA){
   return [hx + Math.cos(a)*len, hy + Math.sin(a)*len];
 }
 function drawBubble(x, topY, text, t){
+  if(x < -40 || x > W + 40 || topY < -50 || topY > H + 60) return; /* 話し手が画面外なら吹き出し自体を出さない（記録298：画面外の宿の主人の吹き出しが端に張り付いて、文字のない白帯になっていた） */
   ctx.save();
   ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   var w = ctx.measureText(text).width + 18, h = 24;
   var bx = Math.max(4, Math.min(W - w - 4, x - w/2)), by = topY - h;
+  var ax = Math.max(bx + 12, Math.min(bx + w - 12, x)); /* しっぽと文字の位置は箱の中に収める */
   ctx.globalAlpha = t < 0.3 ? Math.max(0, t/0.3) : 1;
   ctx.beginPath();
   ctx.moveTo(bx+6, by); ctx.lineTo(bx+w-6, by); ctx.quadraticCurveTo(bx+w, by, bx+w, by+6);
   ctx.lineTo(bx+w, by+h-6); ctx.quadraticCurveTo(bx+w, by+h, bx+w-6, by+h);
-  ctx.lineTo(x+5, by+h); ctx.lineTo(x, by+h+7); ctx.lineTo(x-5, by+h);
+  ctx.lineTo(ax+5, by+h); ctx.lineTo(ax, by+h+7); ctx.lineTo(ax-5, by+h);
   ctx.lineTo(bx+6, by+h); ctx.quadraticCurveTo(bx, by+h, bx, by+h-6);
   ctx.lineTo(bx, by+6); ctx.quadraticCurveTo(bx, by, bx+6, by);
   ctx.closePath();
   ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.fill();
   ctx.strokeStyle = '#3a2c50'; ctx.lineWidth = 1.6; ctx.stroke();
-  ctx.fillStyle = '#3a2c50'; ctx.fillText(text, x, by + h/2 + 1);
+  ctx.fillStyle = '#3a2c50'; ctx.fillText(text, bx + w/2, by + h/2 + 1); /* 文字は箱の中央（しっぽだけ話し手の方向を指す） */
   ctx.restore();
 }
 var CHIBI_STATS = {};
@@ -7316,6 +7743,162 @@ function drawHut(){
   ctx.restore();
 }
 function hutPt(x, y){ return [H_OX + (x - y) * 0.5, H_OY + (x + y) * 0.25]; }
+/* 記録297：着せ替え小屋の内装をさらに作り込む（三角旗・窓のカーテンと花・
+   絨毯の模様・衣装ラック・姿見・裁縫かご・フロアランプ・鉢植え／
+   装飾のみで当たり判定なし） */
+function drawHutBunting(){
+  /* 北の壁の上端に垂れる三角旗（家具の後ろに描く） */
+  var top = hutPt(0, 0), bot = hutPt(HUT_W, 0), WH = 118;
+  var cols = ['#e88ab0', '#ffd94d', '#7ec8e8', '#a8e88a', '#c8a8e8'];
+  for(var seg = 0; seg < 4; seg++){
+    var t0 = seg/4, t1 = (seg + 1)/4;
+    var x0 = top[0] + (bot[0] - top[0])*t0, y0 = top[1] + (bot[1] - top[1])*t0 - WH + 12;
+    var x1 = top[0] + (bot[0] - top[0])*t1, y1 = top[1] + (bot[1] - top[1])*t1 - WH + 12;
+    var mx = (x0 + x1)/2, my = (y0 + y1)/2 + 15;
+    ctx.strokeStyle = 'rgba(242,234,216,0.75)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(mx, my, x1, y1); ctx.stroke();
+    for(var i = 1; i <= 3; i++){
+      var tt = i/4, px = (1-tt)*(1-tt)*x0 + 2*(1-tt)*tt*mx + tt*tt*x1;
+      var py = (1-tt)*(1-tt)*y0 + 2*(1-tt)*tt*my + tt*tt*y1;
+      ctx.fillStyle = cols[(seg*3 + i) % 5];
+      ctx.beginPath(); ctx.moveTo(px - 6, py); ctx.lineTo(px + 6, py + 2); ctx.lineTo(px, py + 14); ctx.closePath(); ctx.fill();
+    }
+  }
+}
+function drawHutWindowDressing(win){
+  /* 窓の月と星、カーテン、窓辺の花 */
+  ctx.fillStyle = '#f7e8a8'; ctx.beginPath(); ctx.arc(win[0] + 13, win[1] - 84, 6, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#bcd6f5'; ctx.beginPath(); ctx.arc(win[0] + 16, win[1] - 86, 5, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  [[-16, -88], [-6, -76], [8, -62], [-18, -56]].forEach(function(o){
+    ctx.beginPath(); ctx.arc(win[0] + o[0], win[1] + o[1], 1.5, 0, Math.PI*2); ctx.fill();
+  });
+  /* カーテン（両脇）と上部の飾り */
+  [-1, 1].forEach(function(sd){
+    ctx.fillStyle = '#a34a6e';
+    ctx.beginPath();
+    ctx.moveTo(win[0] + sd*26, win[1] - 100);
+    ctx.lineTo(win[0] + sd*12, win[1] - 100);
+    ctx.quadraticCurveTo(win[0] + sd*18, win[1] - 68, win[0] + sd*13, win[1] - 44);
+    ctx.quadraticCurveTo(win[0] + sd*24, win[1] - 50, win[0] + sd*26, win[1] - 40);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffd94d'; ctx.beginPath(); ctx.arc(win[0] + sd*17, win[1] - 58, 2.6, 0, Math.PI*2); ctx.fill();
+  });
+  ctx.fillStyle = '#8a3a5c'; ctx.fillRect(win[0] - 28, win[1] - 104, 56, 8);
+  ctx.fillStyle = '#ffd94d';
+  for(var i = 0; i < 5; i++){ ctx.beginPath(); ctx.arc(win[0] - 20 + i*10, win[1] - 94, 2, 0, Math.PI*2); ctx.fill(); }
+  /* 窓辺の花鉢 */
+  ctx.fillStyle = '#a35a44'; ctx.fillRect(win[0] - 16, win[1] - 40, 32, 9);
+  ctx.fillStyle = '#3f8a4f';
+  ctx.beginPath(); ctx.ellipse(win[0] - 8, win[1] - 43, 9, 4.6, 0, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(win[0] + 8, win[1] - 43, 9, 4.6, 0, 0, Math.PI*2); ctx.fill();
+  ['#e88ab0', '#ffd94d', '#ff8a7a', '#c8a8e8'].forEach(function(col, i){
+    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(win[0] - 12 + i*8, win[1] - 47 - (i % 2)*3, 3, 0, Math.PI*2); ctx.fill();
+  });
+}
+function drawHutRugPattern(rc){
+  /* 絨毯の内側の縁・菱形模様・房飾り */
+  ctx.strokeStyle = 'rgba(255,217,77,0.45)'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.ellipse(rc[0], rc[1], 70, 29, 0, 0, Math.PI*2); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,217,120,0.5)';
+  [[0, 0], [-48, 0], [48, 0], [0, -18], [0, 18]].forEach(function(o){
+    ctx.beginPath(); ctx.moveTo(rc[0] + o[0], rc[1] + o[1] - 7); ctx.lineTo(rc[0] + o[0] + 10, rc[1] + o[1]); ctx.lineTo(rc[0] + o[0], rc[1] + o[1] + 7); ctx.lineTo(rc[0] + o[0] - 10, rc[1] + o[1]); ctx.closePath(); ctx.fill();
+  });
+  ctx.strokeStyle = 'rgba(242,234,216,0.7)'; ctx.lineWidth = 1.6;
+  for(var i = -3; i <= 3; i++){
+    ctx.beginPath(); ctx.moveTo(rc[0] - 96, rc[1] + i*7); ctx.lineTo(rc[0] - 106, rc[1] + i*8); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(rc[0] + 96, rc[1] + i*7); ctx.lineTo(rc[0] + 106, rc[1] + i*8); ctx.stroke();
+  }
+}
+function drawHutClothesRack(pt){
+  /* 衣装ラック（ハンガーに掛けたドレスとマント） */
+  groundShadow(pt[0], pt[1] + 4, 34, 6.4);
+  ctx.strokeStyle = '#6e5138'; ctx.lineWidth = 3.4;
+  ctx.beginPath(); ctx.moveTo(pt[0] - 30, pt[1]); ctx.lineTo(pt[0] - 30, pt[1] - 72); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(pt[0] + 30, pt[1]); ctx.lineTo(pt[0] + 30, pt[1] - 72); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(pt[0] - 34, pt[1] - 72); ctx.lineTo(pt[0] + 34, pt[1] - 72); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(pt[0] - 38, pt[1]); ctx.lineTo(pt[0] - 22, pt[1]); ctx.moveTo(pt[0] + 22, pt[1]); ctx.lineTo(pt[0] + 38, pt[1]); ctx.stroke();
+  var dresses = [['#a34a6e', -20], ['#3a6ea3', -2], ['#5a3a7a', 16]];
+  dresses.forEach(function(dr){
+    var hx = pt[0] + dr[1];
+    ctx.strokeStyle = '#c9ccd6'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(hx, pt[1] - 72); ctx.lineTo(hx - 8, pt[1] - 60); ctx.lineTo(hx + 8, pt[1] - 60); ctx.closePath(); ctx.stroke();
+    ctx.fillStyle = dr[0];
+    ctx.beginPath();
+    ctx.moveTo(hx - 6, pt[1] - 60); ctx.lineTo(hx + 6, pt[1] - 60);
+    ctx.lineTo(hx + 12, pt[1] - 16);
+    ctx.quadraticCurveTo(hx, pt[1] - 10, hx - 12, pt[1] - 16);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(hx - 6, pt[1] - 46, 12, 3.4);
+    ctx.fillStyle = '#ffd94d'; ctx.beginPath(); ctx.arc(hx, pt[1] - 56, 2.2, 0, Math.PI*2); ctx.fill();
+  });
+}
+function drawHutFullMirror(pt){
+  /* 姿見（タンスのそば／鏡面のきらめき付き） */
+  groundShadow(pt[0], pt[1] + 4, 24, 5.6);
+  ctx.strokeStyle = '#6e5138'; ctx.lineWidth = 3.4;
+  ctx.beginPath(); ctx.moveTo(pt[0] - 13, pt[1]); ctx.lineTo(pt[0] - 9, pt[1] - 26); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(pt[0] + 13, pt[1]); ctx.lineTo(pt[0] + 9, pt[1] - 26); ctx.stroke();
+  ctx.fillStyle = '#8a6a4a'; ctx.beginPath(); ctx.ellipse(pt[0], pt[1] - 52, 20, 34, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#cfe4f7'; ctx.beginPath(); ctx.ellipse(pt[0], pt[1] - 52, 15.4, 29, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.beginPath(); ctx.moveTo(pt[0] - 9, pt[1] - 74); ctx.lineTo(pt[0] - 2, pt[1] - 74); ctx.lineTo(pt[0] - 10, pt[1] - 38); ctx.lineTo(pt[0] - 13, pt[1] - 44); ctx.closePath(); ctx.fill();
+  var tw = 0.5 + Math.sin(G.t*3.4)*0.4;
+  ctx.fillStyle = 'rgba(255,255,255,' + tw.toFixed(2) + ')';
+  ctx.beginPath(); ctx.arc(pt[0] + 7, pt[1] - 68, 2.4, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#ffd94d'; ctx.beginPath(); ctx.arc(pt[0], pt[1] - 89, 3.4, 0, Math.PI*2); ctx.fill();
+}
+function drawHutSewingBasket(pt){
+  /* 裁縫かご（布の反物・糸玉・はさみ） */
+  groundShadow(pt[0], pt[1] + 4, 27, 6);
+  /* 布の反物 */
+  [['#e88ab0', -13, -26, -0.24], ['#7ec8e8', 0, -31, 0.1], ['#a8e88a', 13, -25, 0.3]].forEach(function(r){
+    ctx.save(); ctx.translate(pt[0] + r[1], pt[1] + r[2]); ctx.rotate(r[3]);
+    ctx.fillStyle = r[0]; ctx.fillRect(-4.4, -13, 8.8, 26);
+    ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.beginPath(); ctx.ellipse(0, -13, 4.4, 2, 0, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  });
+  ctx.fillStyle = '#a3784e';
+  ctx.beginPath(); ctx.moveTo(pt[0] - 24, pt[1] - 16); ctx.lineTo(pt[0] + 24, pt[1] - 16); ctx.lineTo(pt[0] + 18, pt[1] + 3); ctx.lineTo(pt[0] - 18, pt[1] + 3); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(90,64,36,0.65)'; ctx.lineWidth = 1.8;
+  [-11, -4, 3].forEach(function(o){ ctx.beginPath(); ctx.moveTo(pt[0] - 23 + (o + 11)*0.3, pt[1] + o); ctx.lineTo(pt[0] + 23 - (o + 11)*0.3, pt[1] + o); ctx.stroke(); });
+  ctx.fillStyle = '#8a6a4a'; ctx.fillRect(pt[0] - 26, pt[1] - 19, 52, 5);
+  /* 糸玉とはさみ */
+  ctx.fillStyle = '#ff8a7a'; ctx.beginPath(); ctx.arc(pt[0] - 15, pt[1] - 22, 6, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = 'rgba(160,60,50,0.8)'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.arc(pt[0] - 15, pt[1] - 22, 4, 0.4, 2.6); ctx.stroke();
+  ctx.strokeStyle = '#c9ccd6'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(pt[0] + 12, pt[1] - 20); ctx.lineTo(pt[0] + 22, pt[1] - 30); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(pt[0] + 17, pt[1] - 19); ctx.lineTo(pt[0] + 25, pt[1] - 26); ctx.stroke();
+}
+function drawHutFloorLamp(pt){
+  /* ベッド脇のフロアランプ（暖かい光） */
+  groundShadow(pt[0], pt[1] + 3, 15, 4);
+  var fl = 1 + Math.sin(G.t*7.4)*0.08;
+  ctx.fillStyle = 'rgba(255,200,110,0.15)';
+  ctx.beginPath(); ctx.ellipse(pt[0], pt[1] - 66, 30*fl, 28*fl, 0, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#5d4230'; ctx.lineWidth = 3.2;
+  ctx.beginPath(); ctx.moveTo(pt[0], pt[1]); ctx.lineTo(pt[0], pt[1] - 58); ctx.stroke();
+  ctx.fillStyle = '#5d4230'; ctx.beginPath(); ctx.ellipse(pt[0], pt[1], 11, 3.4, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#ffcf7a';
+  ctx.beginPath(); ctx.moveTo(pt[0] - 9, pt[1] - 78); ctx.lineTo(pt[0] + 9, pt[1] - 78); ctx.lineTo(pt[0] + 15, pt[1] - 56); ctx.lineTo(pt[0] - 15, pt[1] - 56); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ffe9b8'; ctx.beginPath(); ctx.ellipse(pt[0], pt[1] - 64, 6*fl, 8*fl, 0, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#c9a227'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(pt[0] - 15, pt[1] - 56); ctx.lineTo(pt[0] + 15, pt[1] - 56); ctx.stroke();
+}
+function drawHutPlant(pt){
+  /* 鉢植え（窓のそばの観葉植物） */
+  groundShadow(pt[0], pt[1] + 3, 16, 4.4);
+  ctx.fillStyle = '#a35a44';
+  ctx.beginPath(); ctx.moveTo(pt[0] - 12, pt[1] - 16); ctx.lineTo(pt[0] + 12, pt[1] - 16); ctx.lineTo(pt[0] + 8, pt[1]); ctx.lineTo(pt[0] - 8, pt[1]); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#b8735a'; ctx.fillRect(pt[0] - 13, pt[1] - 20, 26, 5);
+  ctx.strokeStyle = '#2f6e3f'; ctx.lineWidth = 2.6;
+  [[-13, -40], [-5, -48], [4, -50], [13, -41], [0, -38]].forEach(function(o){
+    ctx.beginPath(); ctx.moveTo(pt[0], pt[1] - 18); ctx.quadraticCurveTo(pt[0] + o[0]*0.5, pt[1] - 30, pt[0] + o[0], pt[1] + o[1]); ctx.stroke();
+    ctx.fillStyle = '#3f8a4f'; ctx.beginPath(); ctx.ellipse(pt[0] + o[0], pt[1] + o[1], 7, 4.4, o[0]*0.04, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#7ec850'; ctx.beginPath(); ctx.ellipse(pt[0] + o[0] - 2, pt[1] + o[1] - 2, 3.6, 2.4, o[0]*0.04, 0, Math.PI*2); ctx.fill();
+  });
+}
 function drawHutRoom(){
   ctx.fillStyle = '#17101f'; ctx.fillRect(0, 0, W, H);
   var CS = 52, gx, gy;
@@ -7336,11 +7919,13 @@ function drawHutRoom(){
   var ww1 = hutPt(0, HUT_H);
   ctx.fillStyle = '#644832';
   ctx.beginPath(); ctx.moveTo(nw0[0], nw0[1]); ctx.lineTo(ww1[0], ww1[1]); ctx.lineTo(ww1[0], ww1[1] - WH); ctx.lineTo(nw0[0], nw0[1] - WH); ctx.closePath(); ctx.fill();
+  drawHutBunting();
   /* 窓（月明かり） */
   var win = hutPt(70, 0);
   ctx.fillStyle = '#bcd6f5'; ctx.fillRect(win[0] - 24, win[1] - 96, 48, 56);
   ctx.strokeStyle = '#4a3826'; ctx.lineWidth = 4; ctx.strokeRect(win[0] - 24, win[1] - 96, 48, 56);
   ctx.beginPath(); ctx.moveTo(win[0], win[1] - 96); ctx.lineTo(win[0], win[1] - 40); ctx.moveTo(win[0] - 24, win[1] - 68); ctx.lineTo(win[0] + 24, win[1] - 68); ctx.stroke();
+  drawHutWindowDressing(win);
   /* 暖炉 */
   var fp = hutPt(452, 0);
   ctx.fillStyle = '#4a3a30'; ctx.fillRect(fp[0] - 34, fp[1] - 92, 68, 62);
@@ -7357,6 +7942,9 @@ function drawHutRoom(){
   var rc = hutPt(HUT_W/2, HUT_H/2 + 36);
   ctx.fillStyle = 'rgba(130,44,64,0.6)'; ctx.beginPath(); ctx.ellipse(rc[0], rc[1], 96, 42, 0, 0, 7); ctx.fill();
   ctx.strokeStyle = 'rgba(255,217,77,0.55)'; ctx.lineWidth = 2; ctx.stroke();
+  drawHutRugPattern(rc);
+  drawHutClothesRack(hutPt(10, 380));
+  drawHutPlant(hutPt(80, 90));
   /* モンスターの寝床（西の隅） */
   var nest = hutPt(96, 296);
   ctx.fillStyle = '#c9a86a'; ctx.beginPath(); ctx.ellipse(nest[0], nest[1], 52, 22, 0, 0, 7); ctx.fill();
@@ -7379,6 +7967,7 @@ function drawHutRoom(){
   ctx.fillStyle = '#7ec850'; ctx.beginPath(); ctx.ellipse(hs[0] - 10, hs[1] - 96, 6, 5, 0, 0, 7); ctx.fill();
   ctx.fillStyle = '#bcd6f5'; ctx.fillRect(hs[0] + 6, hs[1] - 98, 9, 14);
   ctx.fillStyle = '#e88ab0'; ctx.fillRect(hs[0] + 20, hs[1] - 95, 8, 11);
+  drawHutFullMirror(hutPt(340, 160));
   /* 薪の束（暖炉のそば） */
   var fw = hutPt(398, 52);
   ctx.fillStyle = '#7d5a38';
@@ -7387,6 +7976,7 @@ function drawHutRoom(){
   ctx.fillStyle = '#c9a86a';
   ctx.beginPath(); ctx.ellipse(fw[0] - 16, fw[1] - 4, 5, 5, 0, 0, 7); ctx.fill();
   ctx.beginPath(); ctx.ellipse(fw[0] + 20, fw[1] - 12, 5, 5, 0, 0, 7); ctx.fill();
+  drawHutFloorLamp(hutPt(250, 330));
   /* ベッド（西） */
   var bd = hutPt(HUT_BED.x, HUT_BED.y);
   ctx.fillStyle = '#5d4230'; ctx.fillRect(bd[0] - 34, bd[1] - 6, 68, 10);
@@ -7403,6 +7993,7 @@ function drawHutRoom(){
   /* テーブルの上の本 */
   ctx.fillStyle = '#a33a3d'; ctx.fillRect(tb[0] + 22, tb[1] - 12, 21, 6);
   ctx.fillStyle = '#3a6ea3'; ctx.fillRect(tb[0] + 24, tb[1] - 5, 18, 5);
+  drawHutSewingBasket(hutPt(470, 320));
   /* 説明の看板（西の壁）：本棚・窓と重ならない場所に置き、家具より後に描く */
   ctx.fillStyle = '#8a6a4a'; ctx.fillRect(28, 146, 176, 82);
   ctx.strokeStyle = '#5d4230'; ctx.lineWidth = 5; ctx.strokeRect(28, 146, 176, 82);
@@ -10145,7 +10736,10 @@ function mpPeerDrawList(draws){
 /* テスト用ハンドル */
 var TEX_STATS = {rock:0, earth:0, steps:0};
 window.__BR = { get G(){ return G; }, IMG:IMG, freshGame:freshGame, step:step, enterBoss:enterBoss, gateHit:gateHit, GATE_TRIG:GATE_TRIG, knightDown:knightDown,
-  hurtMember:hurtMember, hitEnemy:hitEnemy, attackIsMagic:attackIsMagic, memberAtkBase:memberAtkBase, allocMdefOf:allocMdefOf, groundImg: groundImg, groundPaintingFor: groundPaintingFor, ensureImgBundle: ensureImgBundle, loadProgress: loadProgress, LOAD_KEYS: LOAD_KEYS, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, GATE4:GATE4, GATE4_BACK:GATE4_BACK, SEKIMON:SEKIMON, SENTRY:SENTRY, startSentryDialog:startSentryDialog, spawnRoadMobs:spawnRoadMobs, TREES4:TREES4, PROPS4:PROPS4, TREES_P:TREES_P, TCOLS4:TCOLS4, GATE5:GATE5, GATE5_BACK:GATE5_BACK, CAPITAL_GATE:CAPITAL_GATE, spawnCapitalMobs:spawnCapitalMobs, TREES5:TREES5, PROPS5:PROPS5, separateParty:separateParty, MOB_TYPES:MOB_TYPES, MOB_SPR:MOB_SPR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, PLAZA_GATE:PLAZA_GATE, PLAZA_BACK:PLAZA_BACK, TAVERN_DOOR:TAVERN_DOOR, FOUNTAIN:FOUNTAIN, TAVERN_NPC:TAVERN_NPC, TAVERN_W:TAVERN_W, TAVERN_H:TAVERN_H, enterTavern:enterTavern, exitTavern:exitTavern, TAVERN_ENTRY:TAVERN_ENTRY, TAVERN_GEOM:TAVERN_GEOM, plazaBldBlocked:plazaBldBlocked, wallBlocksFor:wallBlocksFor, startTavernDialog:startTavernDialog, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, startLatekoWarpDialog:startLatekoWarpDialog, openWarpChoice:openWarpChoice, warpChoose:warpChoose, advChoose:advChoose, openAdvChoice:openAdvChoice, eligibleAdvMember:eligibleAdvMember, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, customSave:customSave, customDef:customDef, selectCustomChibi:selectCustomChibi, registerCustomChibi:registerCustomChibi, chooseCustomClass:chooseCustomClass, verifyPetgenImage:verifyPetgenImage, verifyPetgenFull:verifyPetgenFull, customSheetFromFile:customSheetFromFile, customFlipX:customFlipX, presetFlipX:presetFlipX, onCustomFile:onCustomFile, customReg:customReg, CUSTOM_KEY:CUSTOM_KEY, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack, FINISHERS:FINISHERS, stepFinSeq:stepFinSeq, bossBodyRed:bossBodyRed, bossAtkMul:bossAtkMul, bossStateLabels:bossStateLabels, readingOrder:readingOrder, drawBossOverlay:drawBossOverlay, LEAVE_REASONS:LEAVE_REASONS, leavePartyForPlaza:leavePartyForPlaza, rejoinPartyFromPlaza:rejoinPartyFromPlaza, REJOIN_LINES:REJOIN_LINES, spendLate:spendLate, getLate:getLate, AREA_W:AREA_W, AREA_H:AREA_H, PLAZA_BUILDINGS:PLAZA_BUILDINGS, ONLINE_GATE:ONLINE_GATE, shopDoor:shopDoor, shopState:shopState, openShop:openShop, closeShop:closeShop, renderShop:renderShop, buyItem:buyItem, buyWeapon:buyWeapon, buyArmor:buyArmor, SHOP_WEAPONS:SHOP_WEAPONS, ARMORS:ARMORS, SHOP_SAVE:SHOP_SAVE, armorOf:armorOf, applyArmor:applyArmor, equipArmor:equipArmor, allWeapons:allWeapons, isShopWeapon:isShopWeapon, POTION_MAX:POTION_MAX, ANTIDOTE_MAX:ANTIDOTE_MAX, applyPoison:applyPoison, stepPoison:stepPoison, useAntidoteOn:useAntidoteOn, anyPoisoned:anyPoisoned, innState:innState, openInn:openInn, closeInn:closeInn, makeTransferCode:makeTransferCode, applyTransferCode:applyTransferCode, TRANSFER_KEYS:TRANSFER_KEYS, areaHudName:areaHudName, AREA_HUD_NAMES:AREA_HUD_NAMES, AREA_REC_LV:AREA_REC_LV, areaRecLv:areaRecLv, stepPlazaAnimals:stepPlazaAnimals, makePlazaAnimals:makePlazaAnimals, BIRD_PERCHES:BIRD_PERCHES, MP:MP, mpTick:mpTick, mpCurArea:mpCurArea, mpConnect:mpConnect, mpJoin:mpJoin, mpLeave:mpLeave, mpSendChat:mpSendChat, mpLogPush:mpLogPush, mpOpenPrompt:mpOpenPrompt, mpClosePrompt:mpClosePrompt, mpCancelPrompt:mpCancelPrompt, mpHandleMsg:mpHandleMsg, mpAddPeer:mpAddPeer, mpPeerList:mpPeerList, drawPeer:drawPeer, mpMyAvatar:mpMyAvatar, MP_PRESETS:MP_PRESETS, mpSendPreset:mpSendPreset, MP_CUSTOM:MP_CUSTOM, get MP_ORDER(){ return MP_ORDER; }, MP_ORDER_KEY:MP_ORDER_KEY, MP_CUSTOM_MAX:MP_CUSTOM_MAX, MP_CUSTOM_LEN:MP_CUSTOM_LEN, MP_CUSTOM_KEY:MP_CUSTOM_KEY, mpCustomSaveAt:mpCustomSaveAt, mpCustomDeleteAt:mpCustomDeleteAt, mpToggleCustomPanel:mpToggleCustomPanel, get MP_CUSTOM_OPEN(){ return MP_CUSTOM_OPEN; }, RD:RD, enterRaid:enterRaid, exitRaid:exitRaid, enterRaidField:enterRaidField, isRaid:isRaid, RAID_FIELDS:RAID_FIELDS, RAID_NEXT:RAID_NEXT, raidRevive:raidRevive, RAID_EXIT:RAID_EXIT, weaponDispName:weaponDispName, weaponDispDesc:weaponDispDesc, skillDefFor:skillDefFor, playerSkillDef:playerSkillDef, MAGIC_WEAPON_NAMES:MAGIC_WEAPON_NAMES, cleanAlphaBorder:cleanAlphaBorder, npcCleanImg:npcCleanImg, castlePlaceParty:castlePlaceParty, mpFinCast:mpFinCast, raidOnState:raidOnState, stepRaidSync:stepRaidSync, drawRaidBoss:drawRaidBoss, raidTetherLimit:raidTetherLimit, tavernInfoState:tavernInfoState, openTavernInfo:openTavernInfo, closeTavernInfo:closeTavernInfo, tavernInfoHtml:tavernInfoHtml, loadBossBest:loadBossBest, recordBossClear:recordBossClear, fmtFightTime:fmtFightTime, BOSS_BEST_KEY:BOSS_BEST_KEY, TAVERN_PATRONS:TAVERN_PATRONS, TAVERN_RUMORS:TAVERN_RUMORS, LEGEND_RECORDS:LEGEND_RECORDS, startPatronDialog:startPatronDialog, tavernResolve:tavernResolve, TAVERN_TABLES:TAVERN_TABLES, TAVERN_BARRELS:TAVERN_BARRELS, TAVERN_BOARD:TAVERN_BOARD, tavernCamUpdate:tavernCamUpdate, drawSignGlyph:drawSignGlyph, collide:collide, desiredBgm:desiredBgm, syncSceneBgm:syncSceneBgm, SCENE_KEYS:SCENE_KEYS, SCENE_PARTS:SCENE_PARTS, ensureSceneTrack:ensureSceneTrack, decodeSceneBuf:decodeSceneBuf, HUT_BODY:HUT_BODY, hutResolve:hutResolve, HUT_PROPS:HUT_PROPS, gateState:gateState, openGateChoice:openGateChoice, gateChoose:gateChoose, innRest:innRest, INN_REST_COST:INN_REST_COST, gainPartyXp:gainPartyXp, xpNext:xpNext, LV_CAP:LV_CAP, LEVELS:LEVELS, levelOf:levelOf, allocStat:allocStat, respecAlloc:respecAlloc, allocCritRate:allocCritRate, allocCdrRate:allocCdrRate, applyLevelStats:applyLevelStats, MOB_XP:MOB_XP, ITEMS_KEY:ITEMS_KEY, saveItems:saveItems, loadItems:loadItems, bossDie:bossDie, stepBossAdds:stepBossAdds, hitBossAdd:hitBossAdd, nearestBossAdd:nearestBossAdd, currentFocusPoint:currentFocusPoint, FIELD_INNS:FIELD_INNS, fieldInnFor:fieldInnFor, fieldInnObj:fieldInnObj, startFieldInn:startFieldInn, stepInnKeeper:stepInnKeeper, fieldInnObj:fieldInnObj, INN_KEEPER_LINES:INN_KEEPER_LINES, HUT_BED:HUT_BED, bossBufLoad:bossBufLoad, trimSceneBufs:trimSceneBufs, drawFieldInn:drawFieldInn, canFly:canFly, setAir:setAir, airborne:airborne, stepFlight:stepFlight, fireEnemyBolt:fireEnemyBolt, stepEprojs:stepEprojs, flightAreaBlocked:flightAreaBlocked, stepMobs:stepMobs, stepBossEntity:stepBossEntity, bossActive:bossActive, bossEverDown:bossEverDown, saveProgress:saveProgress, loadProgressRaw:loadProgressRaw, restoreProgress:restoreProgress, PROGRESS_KEY:PROGRESS_KEY, BOSS_RESPAWN_MS:BOSS_RESPAWN_MS, recordBossClear:recordBossClear, companionSay:companionSay, stepChatter:stepChatter, CHAT_LINES:CHAT_LINES, RARE_CHAT_LINES:RARE_CHAT_LINES, chatCandidates:chatCandidates, auRebuild:auRebuild, auResume:auResume, killMob:killMob, fireProjectile:fireProjectile, stepProjectiles:stepProjectiles, stepBoomerangProj:stepBoomerangProj, stepCompanion:stepCompanion, bossCompanion:bossCompanion, deployCircle:deployCircle, stepPoison:stepPoison, stepSkills:stepSkills, stepMonster:stepMonster, npcAutoSlash:npcAutoSlash, castHealManual:castHealManual, addLate:addLate, dataUriToAB:dataUriToAB, alertCallout:alertCallout, ALERT_LINES:ALERT_LINES, spokenName:spokenName, GATE_A:GATE_A, GATE_A_BACK:GATE_A_BACK, GATE_B:GATE_B, GATE_B_BACK:GATE_B_BACK, spawnFieldAMobs:spawnFieldAMobs, spawnFieldBMobs:spawnFieldBMobs, SERO_SPOT:SERO_SPOT, GATE_C:GATE_C, GATE_C_BACK:GATE_C_BACK, GATE_D:GATE_D, GATE_D_BACK:GATE_D_BACK, GATE_E:GATE_E, COHA_SPOT:COHA_SPOT, spawnForestMobs:spawnForestMobs, spawnTowerMobs:spawnTowerMobs, TREES8:TREES8, TREES9:TREES9, knightDown:knightDown, openStory:openStory, advanceStory:advanceStory, backStory:backStory, closeStory:closeStory, STORY_PAGES:STORY_PAGES, spawnCoinFx:spawnCoinFx, stepCoinFx:stepCoinFx, healCastOn:healCastOn, storySeen:storySeen, HUT_DOOR:HUT_DOOR, setCtrl:setCtrl, bossMusicState:bossMusicState, nextBossKind:nextBossKind, setNotice:setNotice, moveToward:moveToward, TREES2:TREES2, PROPS2:PROPS2, setBossAlwaysRespawn:setBossAlwaysRespawn, get BOSS_ALWAYS_RESPAWN(){ return BOSS_ALWAYS_RESPAWN; }, MIDBOSS_DEFS:MIDBOSS_DEFS, midbossActive:midbossActive, recordMidbossKill:recordMidbossKill, maybeSpawnMidboss:maybeSpawnMidboss, loadMidboss:loadMidboss, loadQuest:loadQuest, offerQuest:offerQuest, stepSpireBoss:stepSpireBoss, breakBarrier:breakBarrier, castBarrierBreak:castBarrierBreak, drawMagicCircle:drawMagicCircle, useSeal:useSeal, SEAL_MAX:SEAL_MAX, isAdvanced:isAdvanced, ADV_LV:ADV_LV, roleLabel:roleLabel, rangeTagFor:rangeTagFor, applyWeapon:applyWeapon, bossStateLabels2:bossStateLabels, enterHut:enterHut, exitHut:exitHut };
+  hurtMember:hurtMember, hitEnemy:hitEnemy, attackIsMagic:attackIsMagic, memberAtkBase:memberAtkBase, allocMdefOf:allocMdefOf, groundImg: groundImg, groundPaintingFor: groundPaintingFor, ensureImgBundle: ensureImgBundle, loadProgress: loadProgress, LOAD_KEYS: LOAD_KEYS, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, GATE4:GATE4, GATE4_BACK:GATE4_BACK, SEKIMON:SEKIMON, SENTRY:SENTRY, startSentryDialog:startSentryDialog, spawnRoadMobs:spawnRoadMobs, TREES4:TREES4, PROPS4:PROPS4, TREES_P:TREES_P, TCOLS4:TCOLS4, GATE5:GATE5, GATE5_BACK:GATE5_BACK, CAPITAL_GATE:CAPITAL_GATE, spawnCapitalMobs:spawnCapitalMobs, TREES5:TREES5, PROPS5:PROPS5, separateParty:separateParty, MOB_TYPES:MOB_TYPES, MOB_SPR:MOB_SPR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, PLAZA_GATE:PLAZA_GATE, PLAZA_BACK:PLAZA_BACK, TAVERN_DOOR:TAVERN_DOOR, FOUNTAIN:FOUNTAIN, TAVERN_NPC:TAVERN_NPC, TAVERN_W:TAVERN_W, TAVERN_H:TAVERN_H, enterTavern:enterTavern, exitTavern:exitTavern, TAVERN_ENTRY:TAVERN_ENTRY, TAVERN_GEOM:TAVERN_GEOM, plazaBldBlocked:plazaBldBlocked, wallBlocksFor:wallBlocksFor, startTavernDialog:startTavernDialog, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, startLatekoWarpDialog:startLatekoWarpDialog, openWarpChoice:openWarpChoice, warpChoose:warpChoose, advChoose:advChoose, openAdvChoice:openAdvChoice, eligibleAdvMember:eligibleAdvMember, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, customSave:customSave, customDef:customDef, selectCustomChibi:selectCustomChibi, registerCustomChibi:registerCustomChibi, chooseCustomClass:chooseCustomClass, verifyPetgenImage:verifyPetgenImage, verifyPetgenFull:verifyPetgenFull, customSheetFromFile:customSheetFromFile, customFlipX:customFlipX, presetFlipX:presetFlipX, onCustomFile:onCustomFile, customReg:customReg, CUSTOM_KEY:CUSTOM_KEY, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack, FINISHERS:FINISHERS, stepFinSeq:stepFinSeq, bossBodyRed:bossBodyRed, bossAtkMul:bossAtkMul, bossStateLabels:bossStateLabels, readingOrder:readingOrder, drawBossOverlay:drawBossOverlay, LEAVE_REASONS:LEAVE_REASONS, leavePartyForPlaza:leavePartyForPlaza, rejoinPartyFromPlaza:rejoinPartyFromPlaza, REJOIN_LINES:REJOIN_LINES, spendLate:spendLate, getLate:getLate, AREA_W:AREA_W, AREA_H:AREA_H, PLAZA_BUILDINGS:PLAZA_BUILDINGS, ONLINE_GATE:ONLINE_GATE, shopDoor:shopDoor, shopState:shopState, openShop:openShop, closeShop:closeShop, renderShop:renderShop, buyItem:buyItem, buyWeapon:buyWeapon, buyArmor:buyArmor, SHOP_WEAPONS:SHOP_WEAPONS, ARMORS:ARMORS, SHOP_SAVE:SHOP_SAVE, armorOf:armorOf, applyArmor:applyArmor, equipArmor:equipArmor, allWeapons:allWeapons, isShopWeapon:isShopWeapon, POTION_MAX:POTION_MAX, ANTIDOTE_MAX:ANTIDOTE_MAX, applyPoison:applyPoison, stepPoison:stepPoison, useAntidoteOn:useAntidoteOn, anyPoisoned:anyPoisoned, innState:innState, openInn:openInn, closeInn:closeInn, makeTransferCode:makeTransferCode, applyTransferCode:applyTransferCode, TRANSFER_KEYS:TRANSFER_KEYS, areaHudName:areaHudName, AREA_HUD_NAMES:AREA_HUD_NAMES, AREA_REC_LV:AREA_REC_LV, areaRecLv:areaRecLv, stepPlazaAnimals:stepPlazaAnimals, makePlazaAnimals:makePlazaAnimals, BIRD_PERCHES:BIRD_PERCHES, MP:MP, mpTick:mpTick, mpCurArea:mpCurArea, mpConnect:mpConnect, mpJoin:mpJoin, mpLeave:mpLeave, mpSendChat:mpSendChat, mpLogPush:mpLogPush, mpOpenPrompt:mpOpenPrompt, mpClosePrompt:mpClosePrompt, mpCancelPrompt:mpCancelPrompt, mpHandleMsg:mpHandleMsg, mpAddPeer:mpAddPeer, mpPeerList:mpPeerList, drawPeer:drawPeer, mpMyAvatar:mpMyAvatar, MP_PRESETS:MP_PRESETS, mpSendPreset:mpSendPreset, MP_CUSTOM:MP_CUSTOM, get MP_ORDER(){ return MP_ORDER; }, MP_ORDER_KEY:MP_ORDER_KEY, MP_CUSTOM_MAX:MP_CUSTOM_MAX, MP_CUSTOM_LEN:MP_CUSTOM_LEN, MP_CUSTOM_KEY:MP_CUSTOM_KEY, mpCustomSaveAt:mpCustomSaveAt, mpCustomDeleteAt:mpCustomDeleteAt, mpToggleCustomPanel:mpToggleCustomPanel, get MP_CUSTOM_OPEN(){ return MP_CUSTOM_OPEN; }, RD:RD, enterRaid:enterRaid, exitRaid:exitRaid, enterRaidField:enterRaidField, isRaid:isRaid, RAID_FIELDS:RAID_FIELDS, RAID_NEXT:RAID_NEXT, raidRevive:raidRevive, RAID_EXIT:RAID_EXIT, weaponDispName:weaponDispName, weaponDispDesc:weaponDispDesc, skillDefFor:skillDefFor, playerSkillDef:playerSkillDef, MAGIC_WEAPON_NAMES:MAGIC_WEAPON_NAMES, cleanAlphaBorder:cleanAlphaBorder, npcCleanImg:npcCleanImg, castlePlaceParty:castlePlaceParty, mpFinCast:mpFinCast, raidOnState:raidOnState, stepRaidSync:stepRaidSync, drawRaidBoss:drawRaidBoss, raidTetherLimit:raidTetherLimit, tavernInfoState:tavernInfoState, openTavernInfo:openTavernInfo, closeTavernInfo:closeTavernInfo, tavernInfoHtml:tavernInfoHtml, loadBossBest:loadBossBest, recordBossClear:recordBossClear, fmtFightTime:fmtFightTime, BOSS_BEST_KEY:BOSS_BEST_KEY, TAVERN_PATRONS:TAVERN_PATRONS, TAVERN_RUMORS:TAVERN_RUMORS, LEGEND_RECORDS:LEGEND_RECORDS, startPatronDialog:startPatronDialog, tavernResolve:tavernResolve, TAVERN_TABLES:TAVERN_TABLES, TAVERN_BARRELS:TAVERN_BARRELS, TAVERN_BOARD:TAVERN_BOARD, tavernCamUpdate:tavernCamUpdate, drawSignGlyph:drawSignGlyph, collide:collide, desiredBgm:desiredBgm, syncSceneBgm:syncSceneBgm, SCENE_KEYS:SCENE_KEYS, SCENE_PARTS:SCENE_PARTS, ensureSceneTrack:ensureSceneTrack, decodeSceneBuf:decodeSceneBuf, HUT_BODY:HUT_BODY, hutResolve:hutResolve, HUT_PROPS:HUT_PROPS, gateState:gateState, openGateChoice:openGateChoice, gateChoose:gateChoose, innRest:innRest, INN_REST_COST:INN_REST_COST, gainPartyXp:gainPartyXp, xpNext:xpNext, LV_CAP:LV_CAP, LEVELS:LEVELS, levelOf:levelOf, allocStat:allocStat, respecAlloc:respecAlloc, allocCritRate:allocCritRate, allocCdrRate:allocCdrRate, applyLevelStats:applyLevelStats, MOB_XP:MOB_XP, ITEMS_KEY:ITEMS_KEY, saveItems:saveItems, loadItems:loadItems, bossDie:bossDie, stepBossAdds:stepBossAdds, hitBossAdd:hitBossAdd, nearestBossAdd:nearestBossAdd, currentFocusPoint:currentFocusPoint, FIELD_INNS:FIELD_INNS, fieldInnFor:fieldInnFor, fieldInnObj:fieldInnObj, startFieldInn:startFieldInn, stepInnKeeper:stepInnKeeper, fieldInnObj:fieldInnObj, INN_KEEPER_LINES:INN_KEEPER_LINES, HUT_BED:HUT_BED, bossBufLoad:bossBufLoad, trimSceneBufs:trimSceneBufs, drawFieldInn:drawFieldInn, canFly:canFly, setAir:setAir, airborne:airborne, stepFlight:stepFlight, fireEnemyBolt:fireEnemyBolt, stepEprojs:stepEprojs, flightAreaBlocked:flightAreaBlocked, stepMobs:stepMobs, stepBossEntity:stepBossEntity, bossActive:bossActive, bossEverDown:bossEverDown, saveProgress:saveProgress, loadProgressRaw:loadProgressRaw, restoreProgress:restoreProgress, PROGRESS_KEY:PROGRESS_KEY, BOSS_RESPAWN_MS:BOSS_RESPAWN_MS, recordBossClear:recordBossClear, companionSay:companionSay, stepChatter:stepChatter, CHAT_LINES:CHAT_LINES, RARE_CHAT_LINES:RARE_CHAT_LINES, chatCandidates:chatCandidates, auRebuild:auRebuild, auResume:auResume, killMob:killMob, fireProjectile:fireProjectile, stepProjectiles:stepProjectiles, stepBoomerangProj:stepBoomerangProj, stepCompanion:stepCompanion, bossCompanion:bossCompanion, deployCircle:deployCircle, stepPoison:stepPoison, stepSkills:stepSkills, stepMonster:stepMonster, npcAutoSlash:npcAutoSlash, castHealManual:castHealManual, addLate:addLate, dataUriToAB:dataUriToAB, alertCallout:alertCallout, ALERT_LINES:ALERT_LINES, spokenName:spokenName, GATE_A:GATE_A, GATE_A_BACK:GATE_A_BACK, GATE_B:GATE_B, GATE_B_BACK:GATE_B_BACK, spawnFieldAMobs:spawnFieldAMobs, spawnFieldBMobs:spawnFieldBMobs, SERO_SPOT:SERO_SPOT, GATE_C:GATE_C, GATE_C_BACK:GATE_C_BACK, GATE_D:GATE_D, GATE_D_BACK:GATE_D_BACK, GATE_E:GATE_E, COHA_SPOT:COHA_SPOT, spawnForestMobs:spawnForestMobs, spawnTowerMobs:spawnTowerMobs, TREES8:TREES8, TREES9:TREES9, knightDown:knightDown, openStory:openStory, advanceStory:advanceStory, backStory:backStory, closeStory:closeStory, STORY_PAGES:STORY_PAGES, spawnCoinFx:spawnCoinFx, stepCoinFx:stepCoinFx, healCastOn:healCastOn, storySeen:storySeen, HUT_DOOR:HUT_DOOR, setCtrl:setCtrl, bossMusicState:bossMusicState, nextBossKind:nextBossKind, setNotice:setNotice, moveToward:moveToward, TREES2:TREES2, PROPS2:PROPS2, setBossAlwaysRespawn:setBossAlwaysRespawn, get BOSS_ALWAYS_RESPAWN(){ return BOSS_ALWAYS_RESPAWN; }, MIDBOSS_DEFS:MIDBOSS_DEFS, midbossActive:midbossActive, recordMidbossKill:recordMidbossKill, maybeSpawnMidboss:maybeSpawnMidboss, loadMidboss:loadMidboss, loadQuest:loadQuest, offerQuest:offerQuest, stepSpireBoss:stepSpireBoss, breakBarrier:breakBarrier, castBarrierBreak:castBarrierBreak, drawMagicCircle:drawMagicCircle, useSeal:useSeal, SEAL_MAX:SEAL_MAX, isAdvanced:isAdvanced, ADV_LV:ADV_LV, roleLabel:roleLabel, rangeTagFor:rangeTagFor, applyWeapon:applyWeapon, bossStateLabels2:bossStateLabels, enterHut:enterHut, exitHut:exitHut,
+  drawCastleWallTrim:drawCastleWallTrim, drawCastleFloorInlay:drawCastleFloorInlay, drawCastleRunner:drawCastleRunner, drawCastleLightPools:drawCastleLightPools, drawCastleGarland:drawCastleGarland, drawCastleGargoyle:drawCastleGargoyle, drawCastleTreasure:drawCastleTreasure, drawCastleThroneSteps:drawCastleThroneSteps, drawCastleCrystalStrings:drawCastleCrystalStrings, drawCastleRoom:drawCastleRoom, castlePt:castlePt,
+  drawTavernWallTrim:drawTavernWallTrim, drawTavernMenuBoard:drawTavernMenuBoard, drawTavernPoster:drawTavernPoster, drawTavernMugRack:drawTavernMugRack, drawTavernMantel:drawTavernMantel, drawTavernCounterDetail:drawTavernCounterDetail, drawTavernStage:drawTavernStage, drawTavernLantern:drawTavernLantern, drawTavernLanterns:drawTavernLanterns, drawTavernRugPattern:drawTavernRugPattern, drawTavernCrates:drawTavernCrates, drawTavernSacks:drawTavernSacks, drawTavernRoom:drawTavernRoom, tavernPt:tavernPt,
+  drawHutBunting:drawHutBunting, drawHutWindowDressing:drawHutWindowDressing, drawHutRugPattern:drawHutRugPattern, drawHutClothesRack:drawHutClothesRack, drawHutFullMirror:drawHutFullMirror, drawHutSewingBasket:drawHutSewingBasket, drawHutFloorLamp:drawHutFloorLamp, drawHutPlant:drawHutPlant, drawHutRoom:drawHutRoom, hutPt:hutPt };
 </script>
 </body>
 </html>
