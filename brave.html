@@ -873,6 +873,16 @@ loadImg('bld_inn', 'assets/img/bld_inn.webp');
 loadImg('bld_fieldinn', 'assets/img/bld_fieldinn.webp');
 loadImg('tree_dead', 'assets/img/tree_dead.webp');
 loadImg('int_hall', 'assets/img/int_hall.webp');
+loadImg('castle_pillar', 'assets/img/castle_pillar.webp');
+loadImg('castle_shelf', 'assets/img/castle_shelf.webp');
+loadImg('castle_table', 'assets/img/castle_table.webp');
+loadImg('castle_chest', 'assets/img/castle_chest.webp');
+loadImg('castle_throne', 'assets/img/castle_throne.webp');
+loadImg('castle_banner', 'assets/img/castle_banner.webp');
+loadImg('castle_candelabra', 'assets/img/castle_candelabra.webp');
+loadImg('castle_gargoyle', 'assets/img/castle_gargoyle.webp');
+loadImg('castle_treasure', 'assets/img/castle_treasure.webp');
+loadImg('castle_chandelier', 'assets/img/castle_chandelier.webp');
 loadImg('int_throne', 'assets/img/int_throne.webp');
 loadImg('int_hut', 'assets/img/int_hut.webp');
 loadImg('ground_area8', 'assets/img/ground_area8.webp');
@@ -1176,7 +1186,7 @@ var PLAZA_BUILDINGS = [
   {type:'weapons',name:'武器屋', door:{x:1880, y:470, r:44}, entry:{x:1768, y:389}, geom:{hw:131, wsy:-54, dsx:-16}, wall:'#6b4d3a', roof:'#4a2e22', sign:'#ffe98a', signDx:-88},
   {type:'armor',  name:'防具屋', door:{x:2200, y:470, r:44}, entry:{x:2103, y:291}, geom:{hw:172, wsy:-75, dsx:41}, wall:'#4a5570', roof:'#2c3550', sign:'#ffe98a'},
   {type:'inn',    name:'宿屋',   door:{x:1880, y:1180, r:44}, entry:{x:1747, y:1013}, geom:{hw:172, wsy:-81, dsx:17}, wall:'#75604a', roof:'#54402c', sign:'#ffe98a'},
-  {type:'smith',  name:'鍛冶屋', door:{x:2900, y:470, r:44}, entry:{x:2788, y:389}, geom:{hw:131, wsy:-54, dsx:-16}, wall:'#5a4a42', roof:'#33302e', sign:'#ffb35c'}
+  {type:'smith',  name:'鍛冶屋', door:{x:1240, y:470, r:44}, entry:{x:1128, y:390}, geom:{hw:131, wsy:-54, dsx:-16}, wall:'#5a4a42', roof:'#33302e', sign:'#ffb35c'}
 ];
 function shopDoor(type){ for(var i=0;i<PLAZA_BUILDINGS.length;i++) if(PLAZA_BUILDINGS[i].type === type) return (PLAZA_BUILDINGS[i].entry || PLAZA_BUILDINGS[i].door); return null; }
 /* オンライン挑戦用ゲートの予定地（北東）：今回は場所の確保と案内表示のみ */
@@ -3656,6 +3666,7 @@ function monsterFollow(m, dt, fd){
 }
 function stepMonster(m, dt){
   if(m.down || !G.monsterJoined) return;
+  m.cd -= dt; /* 攻撃間隔の消化（記録338：これが無く、ペットは最初の一撃きりで二度と攻撃しなかった） */
   /* 守護陣がある間は魔王っちも陣に集まる */
   if(G.circle && dist(m, G.circle) > G.circle.r * 0.55){ moveToward(m, G.circle.x, G.circle.y, dt); return; }
   var monInCircle = !!G.circle && dist(m, G.circle) < G.circle.r;
@@ -4710,7 +4721,15 @@ function openTavernInfo(){
   sfx('gate');
 }
 function closeTavernInfo(){ tavernInfoState.open = false; var ov = document.getElementById('tavernInfoOv'); if(ov) ov.style.display = 'none'; }
+/* 城の小物のSDXLスプライト（記録340）。pt は足元の中心、h は表示高さ。絵が無ければ false を返し、呼び出し側がプログラム描画に落ちる */
+function drawCastleSprite(key, pt, h){
+  var im = IMG[key]; if(!imgOk(im)) return false;
+  var w = h * ((im.naturalWidth || im.width) / (im.naturalHeight || im.height));
+  ctx.drawImage(im, pt[0] - w/2, pt[1] - h, w, h);
+  return true;
+}
 function drawCastlePillar(pt){
+  if(drawCastleSprite('castle_pillar', pt, 168)) return;
   ctx.fillStyle = '#4c465c'; ctx.fillRect(pt[0] - 17, pt[1] - 108, 34, 108);
   ctx.fillStyle = '#5d5670'; ctx.fillRect(pt[0] - 21, pt[1] - 116, 42, 12);
   ctx.fillStyle = '#3a3549'; ctx.fillRect(pt[0] - 21, pt[1] - 8, 42, 10);
@@ -4718,6 +4737,7 @@ function drawCastlePillar(pt){
   ctx.fillStyle = '#d4af37'; ctx.fillRect(pt[0] - 17, pt[1] - 96, 34, 3);
 }
 function drawCandelabra(pt){
+  if(drawCastleSprite('castle_candelabra', pt, 96)) return;
   ctx.strokeStyle = '#2c2733'; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(pt[0], pt[1]); ctx.lineTo(pt[0], pt[1] - 44); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(pt[0] - 12, pt[1] - 34); ctx.lineTo(pt[0] + 12, pt[1] - 34); ctx.stroke();
@@ -4729,6 +4749,7 @@ function drawCandelabra(pt){
   });
 }
 function drawBanner(pt, big){
+  if(drawCastleSprite('castle_banner', [pt[0], pt[1] - 30], big ? 150 : 128)) return;
   var bw = big ? 40 : 34, bh = big ? 92 : 76;
   ctx.fillStyle = '#7d1f2d'; ctx.fillRect(pt[0] - bw/2, pt[1] - 118, bw, bh);
   ctx.fillStyle = '#d4af37'; ctx.fillRect(pt[0] - bw/2, pt[1] - 118, bw, 5);
@@ -4736,6 +4757,7 @@ function drawBanner(pt, big){
 }
 function drawThrone(){
   var tp = castlePt(300, 66);
+  if(drawCastleSprite('castle_throne', [tp[0], tp[1] + 14], 190)) return;
   ctx.fillStyle = '#4c2430'; ctx.beginPath(); ctx.ellipse(tp[0], tp[1] + 16, 74, 18, 0, 0, Math.PI*2); ctx.fill();
   ctx.strokeStyle = '#d4af37'; ctx.lineWidth = 1.5; ctx.stroke();
   ctx.fillStyle = '#5d1f2e'; ctx.fillRect(tp[0] - 34, tp[1] - 118, 68, 104);
@@ -4798,6 +4820,7 @@ function drawCastleNpc(n){
 }
 /* 城の内装の追加小物（2026-12-14 アップデート） */
 function drawCastleShelf(pt){
+  if(drawCastleSprite('castle_shelf', pt, 132)) return;
   ctx.fillStyle = '#2e2a38'; ctx.fillRect(pt[0] - 36, pt[1] - 96, 72, 58);
   ctx.fillStyle = '#453f55'; ctx.fillRect(pt[0] - 32, pt[1] - 92, 64, 50);
   var cols = ['#7a2f3a', '#2f5a7a', '#3f7a4f', '#a8842c', '#5a3a7a', '#7a4a2f'];
@@ -4816,6 +4839,7 @@ function drawArmorStatue(pt){
   ctx.fillStyle = '#c9ccd6'; ctx.beginPath(); ctx.moveTo(pt[0] + 14, pt[1] - 50); ctx.lineTo(pt[0] + 19, pt[1] - 40); ctx.lineTo(pt[0] + 14, pt[1] - 36); ctx.lineTo(pt[0] + 9, pt[1] - 40); ctx.closePath(); ctx.fill();
 }
 function drawCastleTable(pt){
+  if(drawCastleSprite('castle_table', pt, 108)) return;
   ctx.fillStyle = '#4a3826'; ctx.fillRect(pt[0] - 62, pt[1] + 2, 10, 16); ctx.fillRect(pt[0] + 52, pt[1] + 2, 10, 16);
   ctx.fillStyle = '#6e5138'; ctx.beginPath(); ctx.ellipse(pt[0], pt[1], 74, 24, 0, 0, 7); ctx.fill();
   ctx.strokeStyle = '#54382a'; ctx.lineWidth = 2; ctx.stroke();
@@ -4831,6 +4855,7 @@ function drawCastleTable(pt){
   ctx.beginPath(); ctx.moveTo(pt[0] - 10, pt[1] + 2); ctx.quadraticCurveTo(pt[0], pt[1] - 8, pt[0] + 9, pt[1] - 2); ctx.stroke();
 }
 function drawCastleChest(pt){
+  if(drawCastleSprite('castle_chest', pt, 88)) return;
   groundShadow(pt[0], pt[1] + 4, 30, 8);
   ctx.fillStyle = '#6e5138'; ctx.fillRect(pt[0] - 20, pt[1] - 14, 40, 18);
   ctx.fillStyle = '#8a6a4a'; ctx.beginPath(); ctx.ellipse(pt[0], pt[1] - 14, 20, 8, 0, Math.PI, 0); ctx.fill();
@@ -5006,6 +5031,9 @@ function drawCastleGarland(){
   }
 }
 function drawCastleGargoyle(pt, flip){
+  var gim = IMG.castle_gargoyle;
+  if(imgOk(gim)){ var gh = 118, gw = gh * ((gim.naturalWidth || gim.width) / (gim.naturalHeight || gim.height));
+    ctx.save(); ctx.translate(pt[0], pt[1]); if(flip) ctx.scale(-1, 1); ctx.drawImage(gim, -gw/2, -gh, gw, gh); ctx.restore(); return; }
   /* 広間の南側を守るガーゴイル像（出口マットの両脇） */
   groundShadow(pt[0], pt[1] + 5, 27, 7);
   ctx.fillStyle = '#3a3549'; ctx.fillRect(pt[0] - 16, pt[1] - 12, 32, 14);
@@ -5038,6 +5066,7 @@ function drawCastleGargoyle(pt, flip){
   ctx.beginPath(); ctx.moveTo(pt[0] + flip*11, pt[1] - 22); ctx.quadraticCurveTo(pt[0] + flip*24, pt[1] - 14, pt[0] + flip*20, pt[1] - 26); ctx.stroke();
 }
 function drawCastleTreasure(pt){
+  if(drawCastleSprite('castle_treasure', pt, 98)) return;
   /* 玉座の部屋の隅の宝の山（金貨・宝石・聖杯・真珠の首飾り） */
   groundShadow(pt[0], pt[1] + 5, 34, 8);
   ctx.fillStyle = '#c9a227'; ctx.beginPath(); ctx.ellipse(pt[0], pt[1] - 4, 32, 13, 0, 0, Math.PI*2); ctx.fill();
@@ -5121,6 +5150,12 @@ function drawCastleRoom(){
   for(var wl = 1; wl <= 3; wl++){ var wy = n0[1] - wallH * wl/4; ctx.beginPath(); ctx.moveTo(n0[0], wy); ctx.lineTo(n1[0], n1[1] - wallH * wl/4); ctx.stroke(); }
   drawCastleWallTrim(throne);
   drawCastleGarland();
+  /* シャンデリア（記録340）：広間は3つ、玉座の部屋は中央に1つ */
+  (function(){ var cim = IMG.castle_chandelier; if(!imgOk(cim)) return;
+    var ch = 104, cw = ch * ((cim.naturalWidth || cim.width) / (cim.naturalHeight || cim.height));
+    var cxs = throne ? [CASTLE_W/2] : [CASTLE_W/4, CASTLE_W/2, CASTLE_W*3/4];
+    cxs.forEach(function(cx0){ var cp = castlePt(cx0, 0); ctx.drawImage(cim, cp[0] - cw/2, cp[1] - 54 - ch, cw, ch); });
+  })();
   if(!floorDrew) drawCastleFloorInlay(throne);
   if(!throne){
     var dp = castlePt(CASTLE_W/2, 0);
