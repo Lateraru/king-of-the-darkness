@@ -3644,6 +3644,7 @@ function fireTaunt(){
   var p = G.player;
   if(!p || p.down || p.cls !== 'warrior' || G.tauntT > 0 || G.tauntCd > 0) return false;
   G.tauntT = 6; G.tauntCd = Math.round(12 * cdMul(G.player));
+  G.tauntAnimT = G.t || 0; /* 「来いよ」の指ジェスチャー用（記録355） */
   p.bubble = '挑発'; p.bubbleT = 1.5;
   sfx('bell');
   return true;
@@ -4423,7 +4424,7 @@ function castleTalkLines(){
   if(bb.knight) sets = [
     [{kind:'rateraru', name:'魔王らてらる', text:'黒騎士を退けたか\n王都への道は開けた　城下の様子を見てくるがよい'},
      {kind:'lateko', name:'魔王らて子', text:'らて子はねぇ　お城のまわりが静かになって\nほっとしたの♡'}],
-    [{kind:'rateraru', name:'魔王らてらる', text:'無理はするな　困ったら城へ戻れ\nここはいつでも開いておる'},
+    [{kind:'rateraru', name:'魔王らてらる', text:'無理はするな　困ったら城へ戻れ\n魔王城はいつでも開いているぞ'},
      {kind:'lateko', name:'魔王らて子', text:'ケガしたら小屋のベッドで休んでねぇ\nらて子はねぇ　それがいちばん心配なの♡'}]
   ];
   else if(bb.guard) sets = [
@@ -4440,7 +4441,7 @@ function castleTalkLines(){
   ];
   sets.push([
     {kind:'rateraru', name:'魔王らてらる', text:'決してドラゴントースターには話しかけないように'},
-    {kind:'lateko', name:'魔王らて子', text:'らて子はねぇ　あのトースター　時々すごい炎が出るの♡'}
+    {kind:'lateko', name:'魔王らて子', text:'きゃー、あのトースター、時々すごい炎出るのぉ♡'}
   ]);
   return sets[(G.castleTalkN || 0) % sets.length];
 }
@@ -4933,7 +4934,6 @@ function drawCastleNpc(n){
   var pt = castlePt(n.x, n.y);
   groundShadow(pt[0], pt[1] + 8, 40, 9);
   if(n.id === 'rateraru') drawMagicCircle(pt[0], pt[1] + 12, {ring:'225,25,35', ring2:'255,80,60', dot:'255,60,45', a:1.5, w:1.6});
-  if(n.id === 'lateko') drawMagicCircle(pt[0], pt[1] + 12, {ring:'140,60,240', ring2:'185,130,255', dot:'175,120,255', a:1.5, w:1.6}); /* 城のらて子にも濃く太い紫の魔法陣を重ねる（記録350） */
   var im = npcCleanImg(IMG[n.img]);
   /* 呼吸のような微かな上下動（記録346・魔王様の要望）：らてらるは穏やかに、らて子は少し元気に */
   var bob = (n.id === 'lateko') ? Math.sin((G.t || 0) * 1.9 + 2.1) * 2.2 : Math.sin((G.t || 0) * 1.4) * 1.6;
@@ -8348,6 +8348,8 @@ var CHAT_LINES = {
 };
 /* 低確率で出る特別な一言（2026-12-14 魔王様の指定） */
 var RARE_CHAT_LINES = ['帰ったら「らてまりチャンネル」観なきゃ'];
+/* どの仲間も言う共通の雑談（記録355・魔王様の指定セリフ） */
+var COMMON_CHAT_LINES = ['ボンボンドロップシールの発売日いつだったかなー', '経験値おいしいです！', '回復お願い‼️', '魔王軍の底力を見せてやる', 'はっ、はっ、はま寿司‼️', 'あうあう', 'なっ、なんだってー', 'ファイヤー🔥', 'レタスとキャベツが同じに見える', 'アバ隠し注意ね', '写真はしれっとどうぞ', 'マッチングアプリに担任登場', 'レジで気付く 無い財布', '今日も毎日エブリデイ', 'YouTube『魔王らてらる』で検索', 'YouTube『魔王らて子』で検索'];
 function chatCandidates(excludeCtrl){
   var out = [];
   ['sero','gyutan','coha'].forEach(function(k){ var m = G[k]; if(G.joined[k] && m && !m.down && !(G.away && G.away[k]) && (!excludeCtrl || G.ctrl !== m)) out.push(k); });
@@ -8391,6 +8393,7 @@ function companionSay(kind, cat){
   var m = G[kind]; if(!m) return;
   if(m.bubbleT > 0 && m.bubble) return; /* 必殺技などの呼び声が表示中なら上書きしない */
   var pool = (CHAT_LINES[kind] || {})[cat]; if(!pool || !pool.length) return;
+  if(cat === 'go' && Math.random() < 0.35) pool = COMMON_CHAT_LINES; /* 共通の雑談は移動・待機の声に混ぜる（記録355。cover は掛け声とダジャレ予約があるので混ぜない） */
   m.bubble = pool[Math.floor(Math.random()*pool.length)];
   m.bubbleT = 2.4;
   if(kind === 'sero' && m.bubble.indexOf('任せろ') >= 0 && m.bubble.indexOf('せろだけに') < 0) m.bubbleQ = ['せろだけに']; /* せろは「任せろ」と言った時だけ「せろだけに」と言う。「持ちこたえろ」では言わない（2026-12-16 魔王様の訂正） */
@@ -9086,6 +9089,18 @@ function drawChibi(m){
     ctx.beginPath(); ctx.arc(x, y - 6, 30, 0, Math.PI*2); ctx.fill();
     ctx.strokeStyle = 'rgba(160,215,255,0.95)'; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.arc(x, y - 6, 30, 0, Math.PI*2); ctx.stroke();
+  }
+  if(m.kind === 'player' && G.tauntAnimT != null && !m.down){ var ta355 = (G.t || 0) - G.tauntAnimT;
+    if(ta355 >= 0 && ta355 < 1.0){ /* 挑発の「来いよ」ジェスチャー（記録355・魔王様の指定）：指を手前に繰り返し曲げる */
+      var hx = x + 30, hy = y - 34, curl = Math.sin(ta355 * 16) * 3.5;
+      ctx.strokeStyle = '#3a2c22'; ctx.lineWidth = 4.8; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(hx + 4, hy + 8); ctx.quadraticCurveTo(hx + 6, hy - 4, hx - 4 + curl, hy - 11); ctx.stroke();
+      ctx.strokeStyle = '#f2d8c9'; ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.moveTo(hx + 4, hy + 8); ctx.quadraticCurveTo(hx + 6, hy - 4, hx - 4 + curl, hy - 11); ctx.stroke();
+      ctx.fillStyle = '#f2d8c9'; ctx.beginPath(); ctx.arc(hx + 4, hy + 10, 4.6, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = 'rgba(58,44,34,0.85)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(hx + 4, hy + 10, 4.6, 0, Math.PI*2); ctx.stroke();
+      ctx.lineCap = 'butt';
+    }
   }
   if(m.bubbleT > 0 && !m.down) drawBubble(x, y - (usedSprC ? 54 : 27), m.bubble, m.bubbleT);
 }
