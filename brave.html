@@ -2300,14 +2300,14 @@ var THRONE_W = 780, THRONE_H = 540; /* 玉座の部屋は記録346で拡張（�
 function castleDims(){ return G.castleRoom === 'throne' ? {w: THRONE_W, h: THRONE_H, ox: 205, oy: 238} : {w: CASTLE_W, h: CASTLE_H, ox: C_OX, oy: C_OY}; }
 function cW(){ return castleDims().w; }
 function cH(){ return castleDims().h; }
-var CASTLE_TOASTER = {x: 648, y: 330, h: 80, name: 'ドラゴントースター'};
+var CASTLE_TOASTER = {x: 385, y: 248, h: 80, name: 'ドラゴントースター'}; /* 二人の間（記録349） */
 /* h は元絵の「キャラが占める高さ」の違いを吸収するための個別の描画高（record 221で再測定）：
    内装のプレイヤーは drawChibi の描画高66px × 元絵のキャラ占有率約0.99 でキャラ実高は約65px。
    らてらるの元絵はキャラ部分がフレーム高の171/200、らて子は196/200なので、
    両者ともキャラ実高がプレイヤーと同じ約65pxになるよう h を決めた（旧仕様の実高約112pxは廃止） */
 var CASTLE_NPCS = [
-  {id: 'rateraru', name: '魔王らてらる', x: 285, y: 215, img: 'preset_rateraru', h: 102},
-  {id: 'lateko', name: '魔王らて子', x: 495, y: 215, img: 'npc_lateko', h: 86}
+  {id: 'rateraru', name: '魔王らてらる', x: 280, y: 232, img: 'preset_rateraru', h: 102},
+  {id: 'lateko', name: '魔王らて子', x: 490, y: 232, img: 'npc_lateko', h: 86}
 ];
 /* ---------- 地形（高さマップ）：台地・段差・石段 ---------- */
 var TCELL = 40, TCOLS = 80, TROWS = 61, TCOLS2 = 104, TROWS2 = 81;
@@ -2691,10 +2691,16 @@ function tapAt(wx, wy){
   }
   if(G.mode === 'castle'){
     if(G.castleRoom === 'throne'){
-      if(Math.hypot(wx - CASTLE_TOASTER.x, wy - CASTLE_TOASTER.y) < 84 && Math.hypot(G.ctrl.x - CASTLE_TOASTER.x, G.ctrl.y - CASTLE_TOASTER.y) < 170){ pokeToaster(); return; }
+      /* 玉座の前は近づきにくいので判定は広め（記録349）。重なる時はタップ位置に一番近い方を選ぶ */
+      var bestD = 1e9, bestNpc = null, bestToaster = false;
+      var dT = Math.hypot(wx - CASTLE_TOASTER.x, wy - CASTLE_TOASTER.y);
+      if(dT < 120 && Math.hypot(G.ctrl.x - CASTLE_TOASTER.x, G.ctrl.y - CASTLE_TOASTER.y) < 320){ bestD = dT; bestToaster = true; }
       for(var ci = 0; ci < CASTLE_NPCS.length; ci++){ var npc = CASTLE_NPCS[ci];
-        if(Math.hypot(wx - npc.x, wy - npc.y) < 84 && Math.hypot(G.ctrl.x - npc.x, G.ctrl.y - npc.y) < 170){ if(npc.id === 'lateko' && G.castleMet) startLatekoWarpDialog(); else startCastleDialog(); return; }
+        var dN = Math.hypot(wx - npc.x, wy - npc.y);
+        if(dN < 150 && dN < bestD && Math.hypot(G.ctrl.x - npc.x, G.ctrl.y - npc.y) < 320){ bestD = dN; bestNpc = npc; bestToaster = false; }
       }
+      if(bestToaster){ pokeToaster(); return; }
+      if(bestNpc){ if(bestNpc.id === 'lateko' && G.castleMet) startLatekoWarpDialog(); else startCastleDialog(); return; }
     }
     return;
   }
@@ -4415,6 +4421,10 @@ function castleTalkLines(){
     [{kind:'rateraru', name:'魔王らてらる', text:'門の先の守護巨神は手強いぞ\n仲間と力を合わせよ'},
      {kind:'lateko', name:'魔王らて子', text:'倒れたら宿屋で休んでねぇ\nらて子はねぇ　無事がいちばんだと思うの♡'}]
   ];
+  sets.push([
+    {kind:'rateraru', name:'魔王らてらる', text:'決してドラゴントースターには話しかけないように'},
+    {kind:'lateko', name:'魔王らて子', text:'らて子はねぇ　あのトースター　時々すごい炎が出るの♡'}
+  ]);
   return sets[(G.castleTalkN || 0) % sets.length];
 }
 function startCastleDialog(){
@@ -4851,9 +4861,13 @@ function npcCleanImg(im){
 function pokeToaster(forceFlame){
   G.toasterAnimT = G.t || 0;
   G.toasterFlame = (typeof forceFlame === 'boolean') ? forceFlame : (Math.random() < 0.35); /* 炎は確率で出る（記録346・魔王様の指定） */
-  G.toasterLine = G.toasterFlame ? '大炎上サービスです' : '1000℃まで設定出来ます';
+  G.toasterLine = G.toasterFlame ? (Math.random() < 0.5 ? '大炎上サービスです' : '火災保険サービス中です') : '1000℃まで設定出来ます';
   sfx('coin');
   mpLogPush('ドラゴントースター', G.toasterLine);
+  if(G.toasterFlame){ /* 大炎上した時の二人の反応（記録349・魔王様の指定） */
+    mpLogPush('魔王らてらる', 'あうあう');
+    mpLogPush('魔王らて子', 'きゃー、あぅあぅ♥️');
+  }
 }
 function drawCastleToaster(){
   var T = CASTLE_TOASTER, pt = castlePt(T.x, T.y);
@@ -4866,7 +4880,7 @@ function drawCastleToaster(){
     ctx.fillStyle = '#3f7a3a'; ctx.fillRect(pt[0] + wig - 26, pt[1] - lift - 52, 52, 52);
   }
   if(active){
-    if(G.toasterFlame) drawFlame(pt[0] + wig, pt[1] - lift - T.h - 4, 9 + Math.sin((G.t || 0) * 12) * 2, G.t || 0);
+    if(G.toasterFlame) drawFlame(pt[0] + wig, pt[1] - lift - T.h - 4, 13, 3.1); /* 炎は画面いっぱいに大きく、二人が隠れるくらい（記録349・魔王様の指定で巨大化） */
     var text = G.toasterLine || '1000℃まで設定出来ます';
     ctx.font = 'bold 13px sans-serif';
     var tw = ctx.measureText(text).width + 20, th = 26;
@@ -4890,6 +4904,7 @@ function drawCastleNpc(n){
   var pt = castlePt(n.x, n.y);
   groundShadow(pt[0], pt[1] + 8, 40, 9);
   if(n.id === 'rateraru') drawMagicCircle(pt[0], pt[1] + 12, {ring:'225,25,35', ring2:'255,80,60', dot:'255,60,45', a:1.5, w:1.6});
+  if(n.id === 'lateko') drawMagicCircle(pt[0], pt[1] + 12, {ring:'140,60,240', ring2:'185,130,255', dot:'175,120,255', a:1.5, w:1.6}); /* 城のらて子にも濃く太い紫の魔法陣を重ねる（記録350） */
   var im = npcCleanImg(IMG[n.img]);
   /* 呼吸のような微かな上下動（記録346・魔王様の要望）：らてらるは穏やかに、らて子は少し元気に */
   var bob = (n.id === 'lateko') ? Math.sin((G.t || 0) * 1.9 + 2.1) * 2.2 : Math.sin((G.t || 0) * 1.4) * 1.6;
@@ -5241,11 +5256,11 @@ function drawCastleRoom(){
   ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1;
   for(var wl = 1; wl <= 3; wl++){ var wy = n0[1] - wallH * wl/4; ctx.beginPath(); ctx.moveTo(n0[0], wy); ctx.lineTo(n1[0], n1[1] - wallH * wl/4); ctx.stroke(); }
   drawCastleWallTrim(throne);
-  drawCastleGarland();
+  if(!throne) drawCastleGarland(); /* 玉座の間はすっきりさせる（記録349） */
   /* シャンデリア（記録340）：広間は3つ、玉座の部屋は中央に1つ */
   (function(){ var cim = IMG.castle_chandelier; if(!imgOk(cim)) return;
     var ch = 104, cw = ch * ((cim.naturalWidth || cim.width) / (cim.naturalHeight || cim.height));
-    var cxs = throne ? [cW()/2] : [cW()/4, cW()/2, cW()*3/4];
+    var cxs = throne ? [] : [cW()/4, cW()/2, cW()*3/4];
     cxs.forEach(function(cx0){ var cp = castlePt(cx0, 0); ctx.drawImage(cim, cp[0] - cw/2, cp[1] - 54 - ch, cw, ch); });
   })();
   if(!floorDrew) drawCastleFloorInlay(throne);
@@ -5258,8 +5273,7 @@ function drawCastleRoom(){
     ctx.fillText('玉座の部屋', dp[0], dp[1] - 118);
     ctx.textAlign = 'left';
   }
-  drawBanner(castlePt(cW()*0.2, 0), throne);
-  drawBanner(castlePt(cW()*0.8, 0), throne);
+  if(!throne){ drawBanner(castlePt(cW()*0.2, 0), throne); drawBanner(castlePt(cW()*0.8, 0), throne); }
   if(!throne){
     drawCastleRunner(false);
     drawCastleLightPools(false);
@@ -5289,33 +5303,21 @@ function drawCastleRoom(){
     ctx.strokeStyle = '#d4af37'; ctx.lineWidth = 2; ctx.stroke();
     drawCastleRunner(true);
     drawCastleLightPools(true);
-    drawStainedGlass(castlePt(cW()/2, 0));
-    drawCurtain(castlePt(262, 0));
-    drawCurtain(castlePt(518, 0));
-    if(!drawCastleSprite('castle_thrones', castlePt(cW()/2, 128), 300)){ drawCastleThroneSteps(); drawThrone(); } /* 双子の玉座（記録346・魔王様の画像） */
-    drawSwordStand(castlePt(165, 54));
-    drawShieldStand(castlePt(615, 54));
-    drawCastleShelf(castlePt(0, 210));
-    drawCastleShelf(castlePt(740, 210));
-    var sr1 = castlePt(285, 258), sr2 = castlePt(495, 258);
+    if(!drawCastleSprite('castle_thrones', castlePt(cW()/2, 128), 300)){ drawCastleThroneSteps(); drawThrone(); } /* 双子の玉座（記録346・魔王様の画像）。玉座の間は玉座とトースターだけ（記録349） */
+    var sr1 = castlePt(280, 262), sr2 = castlePt(490, 262);
     ctx.fillStyle = '#3a2440';
     ctx.beginPath(); ctx.ellipse(sr1[0], sr1[1], 62, 20, 0, 0, Math.PI*2); ctx.fill();
     ctx.beginPath(); ctx.ellipse(sr2[0], sr2[1], 62, 20, 0, 0, Math.PI*2); ctx.fill();
     ctx.strokeStyle = 'rgba(212,175,55,0.5)'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.ellipse(sr1[0], sr1[1], 62, 20, 0, 0, Math.PI*2); ctx.stroke();
     ctx.beginPath(); ctx.ellipse(sr2[0], sr2[1], 62, 20, 0, 0, Math.PI*2); ctx.stroke();
-    drawCandelabra(castlePt(215, 305));
-    drawCandelabra(castlePt(565, 305));
-    drawCandelabra(castlePt(150, 385));
-    drawCandelabra(castlePt(630, 385));
-    drawCastleChest(castlePt(110, 425));
-    drawCastleChest(castlePt(670, 425));
   }
-  var pilX = throne ? [90, 690] : [90, 510];
-  pilX.forEach(function(px2){ drawCastlePillar(castlePt(px2, 120)); drawCastlePillar(castlePt(px2, 300)); drawWallTorch(castlePt(px2, 120)); drawWallTorch(castlePt(px2, 300)); });
-  if(!throne){ drawCastleGargoyle(castlePt(180, 380), -1); drawCastleGargoyle(castlePt(420, 380), 1); }
-  if(throne){ drawCastleTreasure(castlePt(70, 170)); drawCastleTreasure(castlePt(712, 40)); }
-  if(!throne){ drawCandelabra(castlePt(170, 60)); drawCandelabra(castlePt(430, 60)); }
+  if(!throne){
+    var pilX = [90, 510];
+    pilX.forEach(function(px2){ drawCastlePillar(castlePt(px2, 120)); drawCastlePillar(castlePt(px2, 300)); drawWallTorch(castlePt(px2, 120)); drawWallTorch(castlePt(px2, 300)); });
+    drawCastleGargoyle(castlePt(180, 380), -1); drawCastleGargoyle(castlePt(420, 380), 1);
+    drawCandelabra(castlePt(170, 60)); drawCandelabra(castlePt(430, 60));
+  }
   var m = castlePt(cW()/2, cH() - 26);
   ctx.fillStyle = '#5d1f28'; ctx.beginPath(); ctx.ellipse(m[0], m[1], 56, 15, 0, 0, Math.PI*2); ctx.fill();
   ctx.strokeStyle = '#d4af37'; ctx.lineWidth = 1.5; ctx.stroke();
@@ -8976,7 +8978,7 @@ function drawChibi(m){
     x += dxw/dw * amp; y += dyw/dw * amp * QV;
   }
   groundShadow(x, vy(m.x, m.y) + 15, 23 - airLift * 0.22, 7 - airLift * 0.05);
-  if(m.kind === 'coha' && !m.down) drawMagicCircle(x, vy(m.x, m.y) + 15);
+  if(m.kind === 'coha' && !m.down) drawMagicCircle(x, vy(m.x, m.y) + 15, {ring:'140,60,240', ring2:'185,130,255', dot:'175,120,255', a:1.5, w:1.6}); /* 紫も濃く太く（記録350・魔王様の指定） */
   if(m.kind === 'player' && m.preset === 'rateraru' && !m.down) drawMagicCircle(x, vy(m.x, m.y) + 15, {ring:'225,25,35', ring2:'255,80,60', dot:'255,60,45', a:1.5, w:1.6}); /* 魔法陣はプログラム描画（記録345）。赤は濃く太く（記録348・魔王様の指定） */
   if(m.kind === 'player' && m.preset === 'custom' && !m.down && (typeof isAdvanced === 'function') && isAdvanced(m)) drawAdvAura(x, vy(m.x, m.y) + 15, m); /* 自作アバターの上位職は見た目を変えず、共通エフェクトで示す（記録305・魔王様の決定） */
   var sprC = chibiSprite(m);
