@@ -991,6 +991,7 @@ loadImg('adv_shadow_cleric_f_side', 'assets/img/adv_shadow_cleric_f_side.webp');
 loadImg('preset_rateraru', 'assets/img/preset_rateraru.webp'); /* 魔王らてらる専用プリセット（記録306） */
 loadImg('preset_rateraru_back', 'assets/img/preset_rateraru_back.webp');
 loadImg('preset_rateraru_side', 'assets/img/preset_rateraru_side.webp');
+loadImg('preset_rateraru_side_r', 'assets/img/preset_rateraru_side_r.webp'); /* 右向きは反転でなく専用マスター（記録345・頬の紋様が反転で破綻するため） */
 loadImg('preset_m_martial', 'assets/img/preset_m_martial.webp');
 loadImg('preset_m_mage', 'assets/img/preset_m_mage.webp');
 loadImg('preset_m_priest', 'assets/img/preset_m_priest.webp');
@@ -2298,8 +2299,8 @@ var CASTLE_W = 600, CASTLE_H = 420, C_OX = 230, C_OY = 185;
    らてらるの元絵はキャラ部分がフレーム高の171/200、らて子は196/200なので、
    両者ともキャラ実高がプレイヤーと同じ約65pxになるよう h を決めた（旧仕様の実高約112pxは廃止） */
 var CASTLE_NPCS = [
-  {id: 'rateraru', name: '魔王らてらる', x: 196, y: 108, img: 'npc_rateraru', h: 90},
-  {id: 'lateko', name: '魔王らて子', x: 404, y: 108, img: 'npc_lateko', h: 66}
+  {id: 'rateraru', name: '魔王らてらる', x: 196, y: 108, img: 'preset_rateraru', h: 102},
+  {id: 'lateko', name: '魔王らて子', x: 404, y: 108, img: 'npc_lateko', h: 86}
 ];
 /* ---------- 地形（高さマップ）：台地・段差・石段 ---------- */
 var TCELL = 40, TCOLS = 80, TROWS = 61, TCOLS2 = 104, TROWS2 = 81;
@@ -4839,29 +4840,12 @@ function npcCleanImg(im){
     return cv;
   }catch(e){ try{ im.__clean = null; }catch(e2){} return im; }
 }
-var npcTintCv = null;
-function tintedNpcImg(im){
-  /* 城の明かりに馴染ませる色づけ（記録344）：素のイラストのまま描くと「はめ込み」に見えるため、薄い紫影を重ねた複製を返す */
-  try{
-    if(!npcTintCv) npcTintCv = document.createElement('canvas');
-    var w = im.naturalWidth || im.width, h = im.naturalHeight || im.height;
-    if(!w || !h) return im;
-    if(npcTintCv.width !== w) npcTintCv.width = w;
-    if(npcTintCv.height !== h) npcTintCv.height = h;
-    var c2 = npcTintCv.getContext('2d'); if(!c2) return im;
-    c2.clearRect(0, 0, w, h);
-    c2.globalCompositeOperation = 'source-over';
-    c2.drawImage(im, 0, 0);
-    c2.globalCompositeOperation = 'source-atop';
-    c2.fillStyle = 'rgba(46,30,66,0.20)'; c2.fillRect(0, 0, w, h);
-    c2.globalCompositeOperation = 'source-over';
-    return npcTintCv;
-  }catch(e){ return im; }
-}
 function drawCastleNpc(n){
+  /* 二人とも魔王様のマスター絵で描く（記録345）：らてらる＝プレイ用マスター正面、らて子＝専用イラスト。魔法陣も絵に含まれる */
   var pt = castlePt(n.x, n.y);
   groundShadow(pt[0], pt[1] + 8, 40, 9);
-  var im = tintedNpcImg(npcCleanImg(IMG[n.img]));
+  if(n.id === 'rateraru') drawMagicCircle(pt[0], pt[1] + 12, {ring:'255,92,92', ring2:'255,170,150', dot:'255,120,110'});
+  var im = npcCleanImg(IMG[n.img]);
   if(imgOk(im)){
     var SH = n.h || 132, SW = SH * (im.naturalWidth || im.width) / (im.naturalHeight || im.height);
     ctx.drawImage(im, pt[0] - SW/2, pt[1] + 10 - SH, SW, SH);
@@ -8839,8 +8823,9 @@ function customFlipX(m, spr){
     && spr && IMG.custom_side && spr === IMG.custom_side);
 }
 function presetFlipX(m, spr){
-  /* プリセットの横向きは右向き用。左を向いた時は左右反転して描く */
-  return !!(m && m.kind === 'player' && m.preset && m.preset !== 'custom' && m.dir4 === 'left'
+  /* プリセットの横向きは右向き用。左を向いた時は左右反転して描く。
+     ただし魔王らてらるのマスターは頬の紋様があるため絶対に反転しない（記録345・魔王様の指示） */
+  return !!(m && m.kind === 'player' && m.preset && m.preset !== 'custom' && m.preset !== 'rateraru' && m.dir4 === 'left'
     && spr && IMG['preset_' + m.preset + '_side'] && spr === IMG['preset_' + m.preset + '_side']);
 }
 function chibiSprite(m){
@@ -8857,6 +8842,12 @@ function chibiSprite(m){
       if(m.dir4 === 'back' && IMG[ak + '_back']) return IMG[ak + '_back'];
       if((m.dir4 === 'left' || m.dir4 === 'right') && IMG[ak + '_side']) return IMG[ak + '_side'];
       if(IMG[ak]) return IMG[ak];
+    }
+    if(pid === 'rateraru'){ /* 魔王らてらる専用マスター：左右とも専用絵・反転なし（記録345） */
+      if(m.dir4 === 'back' && IMG['preset_rateraru_back']) return IMG['preset_rateraru_back'];
+      if(m.dir4 === 'right' && IMG['preset_rateraru_side_r']) return IMG['preset_rateraru_side_r'];
+      if(m.dir4 === 'left' && IMG['preset_rateraru_side']) return IMG['preset_rateraru_side'];
+      return IMG['preset_rateraru'] || null;
     }
     if(m.dir4 === 'back' && IMG['preset_' + pid + '_back']) return IMG['preset_' + pid + '_back'];
     if((m.dir4 === 'left' || m.dir4 === 'right') && IMG['preset_' + pid + '_side']) return IMG['preset_' + pid + '_side'];
@@ -8928,7 +8919,7 @@ function drawChibi(m){
   }
   groundShadow(x, vy(m.x, m.y) + 15, 23 - airLift * 0.22, 7 - airLift * 0.05);
   if(m.kind === 'coha' && !m.down) drawMagicCircle(x, vy(m.x, m.y) + 15);
-  if(m.kind === 'player' && m.preset === 'rateraru' && !m.down) drawMagicCircle(x, vy(m.x, m.y) + 15, {ring:'255,92,92', ring2:'255,170,150', dot:'255,120,110'});
+  if(m.kind === 'player' && m.preset === 'rateraru' && !m.down) drawMagicCircle(x, vy(m.x, m.y) + 15, {ring:'255,92,92', ring2:'255,170,150', dot:'255,120,110'}); /* 魔法陣はプログラム描画（記録345・魔王様の指定） */
   if(m.kind === 'player' && m.preset === 'custom' && !m.down && (typeof isAdvanced === 'function') && isAdvanced(m)) drawAdvAura(x, vy(m.x, m.y) + 15, m); /* 自作アバターの上位職は見た目を変えず、共通エフェクトで示す（記録305・魔王様の決定） */
   var sprC = chibiSprite(m);
   var usedSprC = false;
