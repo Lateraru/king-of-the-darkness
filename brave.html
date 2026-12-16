@@ -2300,14 +2300,14 @@ var THRONE_W = 780, THRONE_H = 540; /* 玉座の部屋は記録346で拡張（�
 function castleDims(){ return G.castleRoom === 'throne' ? {w: THRONE_W, h: THRONE_H, ox: 205, oy: 238} : {w: CASTLE_W, h: CASTLE_H, ox: C_OX, oy: C_OY}; }
 function cW(){ return castleDims().w; }
 function cH(){ return castleDims().h; }
-var CASTLE_TOASTER = {x: 280, y: 222, h: 80, name: 'ドラゴントースター'}; /* 二人の間の紫の松明の下（記録351） */
+var CASTLE_TOASTER = {x: 260, y: 108, h: 80, name: 'ドラゴントースター'}; /* 真ん中の松明の前・台座の上（記録352：座標は画面位置から逆算） */
 /* h は元絵の「キャラが占める高さ」の違いを吸収するための個別の描画高（record 221で再測定）：
    内装のプレイヤーは drawChibi の描画高66px × 元絵のキャラ占有率約0.99 でキャラ実高は約65px。
    らてらるの元絵はキャラ部分がフレーム高の171/200、らて子は196/200なので、
    両者ともキャラ実高がプレイヤーと同じ約65pxになるよう h を決めた（旧仕様の実高約112pxは廃止） */
 var CASTLE_NPCS = [
-  {id: 'rateraru', name: '魔王らてらる', x: 80, y: 200, img: 'preset_rateraru', h: 102},
-  {id: 'lateko', name: '魔王らて子', x: 480, y: 200, img: 'npc_lateko', h: 86}
+  {id: 'rateraru', name: '魔王らてらる', x: 130, y: 178, img: 'preset_rateraru', h: 102},
+  {id: 'lateko', name: '魔王らて子', x: 330, y: -22, img: 'npc_lateko', h: 86}
 ];
 /* ---------- 地形（高さマップ）：台地・段差・石段 ---------- */
 var TCELL = 40, TCOLS = 80, TROWS = 61, TCOLS2 = 104, TROWS2 = 81;
@@ -4874,9 +4874,9 @@ function pokeToaster(forceFlame){
   mpLogPush('ドラゴントースター', G.toasterLine);
   if(G.toasterFlame){ /* 大炎上した時の二人の反応（記録349・魔王様の指定）：チャットログ＋吹き出し（記録351） */
     mpLogPush('魔王らてらる', 'あうあう');
-    mpLogPush('魔王らて子', 'きゃー、あぅあぅ♥️');
+    mpLogPush('魔王らて子', 'きゃー、あぅあぅ♡');
     CASTLE_NPCS[0].bubble = 'あうあう'; CASTLE_NPCS[0].bubbleT = (G.t || 0) + 2.6;
-    CASTLE_NPCS[1].bubble = 'きゃー、あぅあぅ♥️'; CASTLE_NPCS[1].bubbleT = (G.t || 0) + 2.6;
+    CASTLE_NPCS[1].bubble = 'きゃー、あぅあぅ♡'; CASTLE_NPCS[1].bubbleT = (G.t || 0) + 2.6;
   }
 }
 function drawCastleToaster(){
@@ -4928,7 +4928,6 @@ function drawCastleNpc(n){
   ctx.fillStyle = '#ffe98a'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
   ctx.fillText(n.name, pt[0], pt[1] + 28);
   ctx.textAlign = 'left';
-  if(n.bubble && (G.t || 0) < n.bubbleT) drawBubble(pt[0], pt[1] - (n.h || 90) - 14 + bob, n.bubble, Math.max(0, Math.min(1, n.bubbleT - (G.t || 0))));
 }
 /* 城の内装の追加小物（2026-12-14 アップデート） */
 function drawCastleShelf(pt){
@@ -5316,7 +5315,7 @@ function drawCastleRoom(){
     drawCastleRunner(true);
     drawCastleLightPools(true);
     if(!drawCastleSprite('castle_thrones', castlePt(280, 128), 300)){ drawCastleThroneSteps(); drawThrone(); } /* 双子の玉座（記録346・魔王様の画像）。中央寄せ（記録351）。玉座の間は玉座とトースターだけ（記録349） */
-    var sr1 = castlePt(80, 228), sr2 = castlePt(480, 228);
+    var sr1 = castlePt(130, 190), sr2 = castlePt(330, -10);
     ctx.fillStyle = '#3a2440';
     ctx.beginPath(); ctx.ellipse(sr1[0], sr1[1], 62, 20, 0, 0, Math.PI*2); ctx.fill();
     ctx.beginPath(); ctx.ellipse(sr2[0], sr2[1], 62, 20, 0, 0, Math.PI*2); ctx.fill();
@@ -5339,8 +5338,13 @@ function drawCastleRoom(){
   if(G.ctrl){
     /* 城の住人とパーティは奥行き順に混ぜて描く（記録344）：固定順だと、北にいるペットや仲間がらてらる達の上に被って「はめ込み」に見える */
     var drawList = party().slice();
-    if(throne){ for(var ni2 = 0; ni2 < CASTLE_NPCS.length; ni2++) drawList.push({npc: CASTLE_NPCS[ni2], y: CASTLE_NPCS[ni2].y}); drawList.push({toaster: true, y: CASTLE_TOASTER.y}); }
-    drawList.sort(function(a, b){ return a.y - b.y; }).forEach(function(it){ if(it.npc) drawCastleNpc(it.npc); else if(it.toaster) drawCastleToaster(); else drawChibi(it); });
+    if(throne){ for(var ni2 = 0; ni2 < CASTLE_NPCS.length; ni2++) drawList.push({npc: CASTLE_NPCS[ni2], y: CASTLE_NPCS[ni2].x + CASTLE_NPCS[ni2].y}); drawList.push({toaster: true, y: CASTLE_TOASTER.x + CASTLE_TOASTER.y}); }
+    drawList.sort(function(a, b){ return ((a.x != null ? a.x + a.y : a.y)) - ((b.x != null ? b.x + b.y : b.y)); }).forEach(function(it){ if(it.npc) drawCastleNpc(it.npc); else if(it.toaster) drawCastleToaster(); else drawChibi(it); });
+    if(throne){ /* 二人の吹き出しは炎より手前に出す（記録352：炎に隠れて見えなかった） */
+      for(var nb = 0; nb < CASTLE_NPCS.length; nb++){ var nn = CASTLE_NPCS[nb];
+        if(nn.bubble && (G.t || 0) < nn.bubbleT){ var bp = castlePt(nn.x, nn.y); drawBubble(bp[0], bp[1] - (nn.h || 90) - 14, nn.bubble, Math.max(0, Math.min(1, nn.bubbleT - (G.t || 0)))); }
+      }
+    }
   }
   drawCastleCrystalStrings();
   drawChandelier();
