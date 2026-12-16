@@ -4839,10 +4839,29 @@ function npcCleanImg(im){
     return cv;
   }catch(e){ try{ im.__clean = null; }catch(e2){} return im; }
 }
+var npcTintCv = null;
+function tintedNpcImg(im){
+  /* 城の明かりに馴染ませる色づけ（記録344）：素のイラストのまま描くと「はめ込み」に見えるため、薄い紫影を重ねた複製を返す */
+  try{
+    if(!npcTintCv) npcTintCv = document.createElement('canvas');
+    var w = im.naturalWidth || im.width, h = im.naturalHeight || im.height;
+    if(!w || !h) return im;
+    if(npcTintCv.width !== w) npcTintCv.width = w;
+    if(npcTintCv.height !== h) npcTintCv.height = h;
+    var c2 = npcTintCv.getContext('2d'); if(!c2) return im;
+    c2.clearRect(0, 0, w, h);
+    c2.globalCompositeOperation = 'source-over';
+    c2.drawImage(im, 0, 0);
+    c2.globalCompositeOperation = 'source-atop';
+    c2.fillStyle = 'rgba(46,30,66,0.20)'; c2.fillRect(0, 0, w, h);
+    c2.globalCompositeOperation = 'source-over';
+    return npcTintCv;
+  }catch(e){ return im; }
+}
 function drawCastleNpc(n){
   var pt = castlePt(n.x, n.y);
-  groundShadow(pt[0], pt[1] + 8, 30, 7);
-  var im = npcCleanImg(IMG[n.img]);
+  groundShadow(pt[0], pt[1] + 8, 40, 9);
+  var im = tintedNpcImg(npcCleanImg(IMG[n.img]));
   if(imgOk(im)){
     var SH = n.h || 132, SW = SH * (im.naturalWidth || im.width) / (im.naturalHeight || im.height);
     ctx.drawImage(im, pt[0] - SW/2, pt[1] + 10 - SH, SW, SH);
@@ -5269,14 +5288,18 @@ function drawCastleRoom(){
   if(!throne){ drawCastleGargoyle(castlePt(180, 380), -1); drawCastleGargoyle(castlePt(420, 380), 1); }
   if(throne){ drawCastleTreasure(castlePt(70, 170)); drawCastleTreasure(castlePt(590, 40)); }
   if(!throne){ drawCandelabra(castlePt(170, 60)); drawCandelabra(castlePt(430, 60)); }
-  if(throne){ for(var ni = 0; ni < CASTLE_NPCS.length; ni++) drawCastleNpc(CASTLE_NPCS[ni]); }
   var m = castlePt(CASTLE_W/2, CASTLE_H - 26);
   ctx.fillStyle = '#5d1f28'; ctx.beginPath(); ctx.ellipse(m[0], m[1], 56, 15, 0, 0, Math.PI*2); ctx.fill();
   ctx.strokeStyle = '#d4af37'; ctx.lineWidth = 1.5; ctx.stroke();
   ctx.fillStyle = '#ffe98a'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
   ctx.fillText(throne ? '広間へ' : '出る', m[0], m[1] + 4);
   ctx.textAlign = 'left';
-  if(G.ctrl) party().slice().sort(function(a, b){ return a.y - b.y; }).forEach(function(mb){ drawChibi(mb); });
+  if(G.ctrl){
+    /* 城の住人とパーティは奥行き順に混ぜて描く（記録344）：固定順だと、北にいるペットや仲間がらてらる達の上に被って「はめ込み」に見える */
+    var drawList = party().slice();
+    if(throne) for(var ni2 = 0; ni2 < CASTLE_NPCS.length; ni2++) drawList.push({npc: CASTLE_NPCS[ni2], y: CASTLE_NPCS[ni2].y});
+    drawList.sort(function(a, b){ return a.y - b.y; }).forEach(function(it){ if(it.npc) drawCastleNpc(it.npc); else drawChibi(it); });
+  }
   drawCastleCrystalStrings();
   drawChandelier();
   ctx.fillStyle = '#ffe98a'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
