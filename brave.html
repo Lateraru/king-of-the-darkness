@@ -832,6 +832,8 @@ loadImg('mob_slime', 'assets/img/mob_slime.webp');
 loadImg('mob_ghost', 'assets/img/mob_ghost.webp');
 loadImg('mob_cerberus', 'assets/img/mob_cerberus.webp');
 loadImg('mon_cerberus', 'assets/img/mon_cerberus.webp');
+loadImg('mob_darkpriest', 'assets/img/mob_darkpriest.webp');
+loadImg('mob_hexer', 'assets/img/mob_hexer.webp');
 loadImg('mob_goblin', 'assets/img/mob_goblin.webp');
 loadImg('mob_orc', 'assets/img/mob_orc.webp');
 loadImg('mob_skeleton', 'assets/img/mob_skeleton.webp');
@@ -883,6 +885,18 @@ loadImg('castle_candelabra', 'assets/img/castle_candelabra.webp');
 loadImg('castle_gargoyle', 'assets/img/castle_gargoyle.webp');
 loadImg('castle_treasure', 'assets/img/castle_treasure.webp');
 loadImg('castle_chandelier', 'assets/img/castle_chandelier.webp');
+loadImg('bld_smith', 'assets/img/bld_smith.webp');
+loadImg('bld_hut', 'assets/img/bld_hut.webp');
+loadImg('plaza_fountain', 'assets/img/plaza_fountain.webp');
+loadImg('castle_armor', 'assets/img/castle_armor.webp');
+loadImg('castle_stained', 'assets/img/castle_stained.webp');
+loadImg('castle_portrait', 'assets/img/castle_portrait.webp');
+loadImg('castle_curtain', 'assets/img/castle_curtain.webp');
+loadImg('castle_swordstand', 'assets/img/castle_swordstand.webp');
+loadImg('castle_shieldstand', 'assets/img/castle_shieldstand.webp');
+loadImg('tavern_table', 'assets/img/tavern_table.webp');
+loadImg('tavern_board', 'assets/img/tavern_board.webp');
+loadImg('tavern_lantern', 'assets/img/tavern_lantern.webp');
 loadImg('int_throne', 'assets/img/int_throne.webp');
 loadImg('int_hut', 'assets/img/int_hut.webp');
 loadImg('ground_area8', 'assets/img/ground_area8.webp');
@@ -1654,7 +1668,7 @@ var MOB_TYPES = {
   mid_griffin:{name:'蒼穹のグリフォン',   hp:780, atk:13, speed:108, range:42, interval:1.1, coins:300, r:30, col:'#c9a24d', def:2, mdef:4, fly:true},
   mid_centipede:{name:'奈落の大百足', hp:1100, atk:14, speed:78, range:95, interval:1.6, coins:400, r:38, col:'#4a3a6b', def:4, mdef:5}
 };
-var MOB_SPR = {slime:'mob_slime', ghost:'mob_ghost', cerberus:'mob_cerberus', goblin:'mob_goblin', slinger:'mob_goblin', orc:'mob_orc', skeleton:'mob_skeleton', treant:'mob_treant', knight:'mob_knight', golem:'mob_golem', harpy:'mob_harpy', mid_golem:'mid_golem', mid_griffin:'mid_griffin', mid_centipede:'mid_centipede'};
+var MOB_SPR = {slime:'mob_slime', ghost:'mob_ghost', cerberus:'mob_cerberus', goblin:'mob_goblin', slinger:'mob_goblin', orc:'mob_orc', skeleton:'mob_skeleton', treant:'mob_treant', knight:'mob_knight', golem:'mob_golem', harpy:'mob_harpy', mid_golem:'mid_golem', mid_griffin:'mid_griffin', mid_centipede:'mid_centipede', darkpriest:'mob_darkpriest', hexer:'mob_hexer'};
 function spawnMob(kind, x, y){
   var t = MOB_TYPES[kind];
   G.mobs.push({kind:kind, name:t.name, x:x, y:y, hp:t.hp, maxhp:t.hp, atk:t.atk,
@@ -4829,6 +4843,7 @@ function drawCastleShelf(pt){
   ctx.fillStyle = '#2e2a38'; ctx.fillRect(pt[0] - 32, pt[1] - 66, 64, 4);
 }
 function drawArmorStatue(pt){
+  if(drawCastleSprite('castle_armor', [pt[0], pt[1] + (2)], 96)) return;
   ctx.fillStyle = '#22202c'; ctx.fillRect(pt[0] - 17, pt[1] - 4, 34, 6);
   ctx.fillStyle = '#6a7080'; ctx.fillRect(pt[0] - 11, pt[1] - 46, 22, 44);
   ctx.fillStyle = '#828a9c'; ctx.fillRect(pt[0] - 13, pt[1] - 62, 26, 18);
@@ -4863,6 +4878,7 @@ function drawCastleChest(pt){
   ctx.fillStyle = '#ffe98a'; ctx.fillRect(pt[0] - 20, pt[1] - 8, 40, 3);
 }
 function drawStainedGlass(pt){
+  if(drawCastleSprite('castle_stained', [pt[0], pt[1] + (-2)], 128)) return;
   ctx.fillStyle = '#191423';
   ctx.beginPath(); ctx.moveTo(pt[0] - 34, pt[1] - 6); ctx.lineTo(pt[0] - 34, pt[1] - 84); ctx.quadraticCurveTo(pt[0], pt[1] - 112, pt[0] + 34, pt[1] - 84); ctx.lineTo(pt[0] + 34, pt[1] - 6); ctx.closePath(); ctx.fill();
   var panes = [['#7a2f8a', -30, -78, 18, 34], ['#2f5a9a', -10, -88, 18, 44], ['#a32f3a', 10, -78, 18, 34], ['#c9a227', -20, -40, 18, 30], ['#2f7a6a', 2, -40, 18, 30], ['#5a3a9a', -30, -78, 0, 0]];
@@ -4890,6 +4906,7 @@ function drawChandelier(){
 }
 /* 城の内装の追加小物（2026-12-14 第2次アップデート：広間と玉座の部屋の殺風景対策） */
 function drawSwordStand(pt){
+  if(drawCastleSprite('castle_swordstand', [pt[0], pt[1] + (6)], 104)) return;
   groundShadow(pt[0], pt[1] + 6, 26, 7);
   ctx.fillStyle = '#2e2a38'; ctx.fillRect(pt[0] - 16, pt[1] - 6, 32, 8);
   ctx.fillStyle = '#453f55'; ctx.fillRect(pt[0] - 3, pt[1] - 34, 6, 30);
@@ -4902,6 +4919,7 @@ function drawSwordStand(pt){
   ctx.restore();
 }
 function drawShieldStand(pt){
+  if(drawCastleSprite('castle_shieldstand', [pt[0], pt[1] + (6)], 88)) return;
   groundShadow(pt[0], pt[1] + 6, 26, 7);
   ctx.fillStyle = '#2e2a38'; ctx.fillRect(pt[0] - 16, pt[1] - 6, 32, 8);
   ctx.fillStyle = '#453f55'; ctx.fillRect(pt[0] - 3, pt[1] - 30, 6, 26);
@@ -4919,6 +4937,7 @@ function drawWallTorch(pt){
   ctx.fillStyle = '#ffe98a'; ctx.beginPath(); ctx.ellipse(pt[0], pt[1] - 83, 2.2 * fl, 4 * fl, 0, 0, Math.PI*2); ctx.fill();
 }
 function drawPortrait(pt){
+  if(drawCastleSprite('castle_portrait', [pt[0], pt[1] + (-44)], 66)) return;
   ctx.fillStyle = '#d4af37'; ctx.fillRect(pt[0] - 18, pt[1] - 104, 36, 56);
   ctx.fillStyle = '#241d33'; ctx.fillRect(pt[0] - 14, pt[1] - 100, 28, 48);
   ctx.fillStyle = '#4a3a66'; ctx.beginPath(); ctx.arc(pt[0], pt[1] - 84, 8, 0, Math.PI*2); ctx.fill();
@@ -4926,6 +4945,7 @@ function drawPortrait(pt){
   ctx.fillStyle = '#c04df0'; ctx.beginPath(); ctx.arc(pt[0], pt[1] - 96, 2.6, 0, Math.PI*2); ctx.fill();
 }
 function drawCurtain(pt){
+  if(drawCastleSprite('castle_curtain', [pt[0], pt[1] + (-10)], 116)) return;
   ctx.fillStyle = '#5d1f2e';
   ctx.beginPath(); ctx.moveTo(pt[0] - 26, pt[1] - 118); ctx.lineTo(pt[0] + 26, pt[1] - 118);
   ctx.quadraticCurveTo(pt[0] + 20, pt[1] - 40, pt[0] + 26, pt[1] - 12);
@@ -5258,6 +5278,9 @@ function drawTavernNpc(){
 }
 function drawTavernTable(x, y){
   var pt = tavernPt(x, y);
+  var ttim = IMG.tavern_table;
+  if(imgOk(ttim)){ var tw2 = 96, th2 = tw2 * ((ttim.naturalHeight || ttim.height) / (ttim.naturalWidth || ttim.width));
+    ctx.drawImage(ttim, pt[0] - tw2/2, pt[1] + 12 - th2, tw2, th2); return; }
   ctx.fillStyle = '#5d4230'; ctx.fillRect(pt[0] - 4, pt[1] - 2, 8, 14);
   ctx.fillStyle = '#96754f'; ctx.beginPath(); ctx.ellipse(pt[0], pt[1] - 4, 40, 16, 0, 0, Math.PI*2); ctx.fill();
   ctx.strokeStyle = '#6e5138'; ctx.lineWidth = 2; ctx.stroke();
@@ -5280,6 +5303,9 @@ function drawBarrel(x, y){
 }
 function drawTavernBoard(){
   var pt = tavernPt(TAVERN_BOARD.x, TAVERN_BOARD.y);
+  var tbim = IMG.tavern_board;
+  if(imgOk(tbim)){ var bw2 = 84, bh2 = bw2 * ((tbim.naturalHeight || tbim.height) / (tbim.naturalWidth || tbim.width));
+    ctx.drawImage(tbim, pt[0] - bw2/2, pt[1] + 8 - bh2, bw2, bh2); return; }
   groundShadow(pt[0], pt[1] + 4, 34, 6);
   ctx.fillStyle = '#4a3826'; ctx.fillRect(pt[0] - 30, pt[1] - 6, 6, 16); ctx.fillRect(pt[0] + 24, pt[1] - 6, 6, 16);
   ctx.fillStyle = '#7d5f3e'; ctx.fillRect(pt[0] - 38, pt[1] - 62, 76, 58);
@@ -5479,6 +5505,9 @@ function drawTavernStage(){
   for(var li = 0; li < 3; li++){ ctx.beginPath(); ctx.moveTo(ms[0] - 9, ms[1] - 44 + li*6); ctx.lineTo(ms[0] + 9, ms[1] - 44 + li*6); ctx.stroke(); }
 }
 function drawTavernLantern(pt){
+  var tlim = IMG.tavern_lantern;
+  if(imgOk(tlim)){ var lh = 96, lw = lh * ((tlim.naturalWidth || tlim.width) / (tlim.naturalHeight || tlim.height));
+    ctx.drawImage(tlim, pt[0] - lw/2, pt[1] - 152, lw, lh); return; }
   /* 天井から吊るすランタン（ゆらめく暖かい光） */
   ctx.strokeStyle = 'rgba(60,44,26,0.85)'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(pt[0], pt[1] - 152); ctx.lineTo(pt[0], pt[1] - 96); ctx.stroke();
@@ -5688,6 +5717,10 @@ function drawCastleExt(){
 /* 噴水（広場の中心：石の縁＋水面＋吹き上がる水のアニメーション） */
 function drawFountain(){
   var bx = vx(FOUNTAIN.x, FOUNTAIN.y), by = vy(FOUNTAIN.x, FOUNTAIN.y);
+  var fim = IMG.plaza_fountain;
+  if(imgOk(fim)){ var fw = 176, fh = fw * ((fim.naturalHeight || fim.height) / (fim.naturalWidth || fim.width));
+    ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(bx, by + 12, 96, 18, 0, 0, Math.PI*2); ctx.fill();
+    ctx.drawImage(fim, bx - fw/2, by + 14 - fh, fw, fh); return; }
   ctx.fillStyle = 'rgba(0,0,0,0.22)';
   ctx.beginPath(); ctx.ellipse(bx, by + 12, 108, 20, 0, 0, Math.PI*2); ctx.fill();
   /* 水面 */
@@ -5853,7 +5886,7 @@ var BLD_SIGN = {
   bld_inn:     {fx:0.298, fy:0.622, col:'#4a2f16'},
   bld_tavern:  {fx:0.934, fy:0.527, col:'#ffe98a'}
 };
-var BLD_W = {bld_weapons: 262};
+var BLD_W = {bld_weapons: 262, bld_smith: 280};
 function drawBuildingSprite(bx, by, key, name, signCol, signDx){
   var im = IMG[key];
   if(!imgOk(im)) return false;
