@@ -406,6 +406,7 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
 <script src="assets/img2.js"></script>
 <script src="assets/img3.js"></script>
 <script src="assets/img8.js"></script>
+<script src="assets/img9.js"></script>
 <script src="assets/audio.js"></script>
 <script src="assets/audio5.js"></script>
 <script src="assets/audio6.js"></script>
@@ -646,6 +647,7 @@ function groundPaintingFor(area){
   if(area === 4){ ensureImgBundle('img5', ['ground_area4', 'ground_area5', 'ground_raid']); return IMG.ground_area4; }
   if(area === 5){ ensureImgBundle('img5', ['ground_area4', 'ground_area5', 'ground_raid']); return IMG.ground_area5; }
   if(isRaid(area)){ ensureImgBundle('img5', ['ground_area4', 'ground_area5', 'ground_raid']); return IMG.ground_raid; }
+  if(area === 8 || area === 9){ ensureImgBundle('img9', ['ground_area8', 'ground_area9']); return IMG['ground_area' + area]; }
   return null;
 }
 /* 地面の一枚絵は開始前の読み込みでまとめて先読みする（開始前ロードは長くてよい・パーセント表示つき） */
@@ -840,6 +842,18 @@ loadImg('ground_plaza', 'assets/img/ground_plaza.webp');
 loadImg('ground_area3', 'assets/img/ground_area3.webp');
 loadImg('ground_area4', 'assets/img/ground_area4.webp');
 loadImg('ground_area5', 'assets/img/ground_area5.webp');
+loadImg('bld_items', 'assets/img/bld_items.webp');
+loadImg('bld_weapons', 'assets/img/bld_weapons.webp');
+loadImg('bld_armor', 'assets/img/bld_armor.webp');
+loadImg('bld_inn', 'assets/img/bld_inn.webp');
+loadImg('bld_fieldinn', 'assets/img/bld_fieldinn.webp');
+loadImg('tree_dead', 'assets/img/tree_dead.webp');
+loadImg('int_hall', 'assets/img/int_hall.webp');
+loadImg('int_throne', 'assets/img/int_throne.webp');
+loadImg('int_hut', 'assets/img/int_hut.webp');
+loadImg('ground_area8', 'assets/img/ground_area8.webp');
+loadImg('ground_area9', 'assets/img/ground_area9.webp');
+loadImg('boss_arena', 'assets/img/boss_arena.webp');
 loadImg('ground_raid', 'assets/img/ground_raid.webp');
 loadImg('npc_lateko', 'assets/img/npc_lateko.webp');
 loadImg('npc_rateraru', 'assets/img/npc_rateraru.webp');
@@ -4337,7 +4351,12 @@ function drawFieldInn(){
   ctx.strokeStyle = 'rgba(120,90,60,0.35)'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.ellipse(x + 6, y + 10, 138, 34, 0, 0, Math.PI*2); ctx.stroke();
   groundShadow(x, y + 6, 88, 16);
-  /* テント（ひと回り大きく） */
+  if(imgOk(IMG.bld_fieldinn)){
+    var fiw = 216, fih = fiw * IMG.bld_fieldinn.naturalHeight / IMG.bld_fieldinn.naturalWidth;
+    ctx.drawImage(IMG.bld_fieldinn, x - fiw/2 + 6, y + 8 - fih, fiw, fih);
+  }
+  /* テント（ひと回り大きく。建物の絵がある時は描かない） */
+  if(!imgOk(IMG.bld_fieldinn)){
   ctx.fillStyle = '#8a4a3a';
   ctx.beginPath(); ctx.moveTo(x - 76, y + 4); ctx.lineTo(x, y - 84); ctx.lineTo(x + 76, y + 4); ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#a35a44';
@@ -4347,6 +4366,7 @@ function drawFieldInn(){
   ctx.strokeStyle = '#5d4230'; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(x, y - 84); ctx.lineTo(x, y - 102); ctx.stroke();
   ctx.fillStyle = '#ffd94d'; ctx.beginPath(); ctx.moveTo(x, y - 102); ctx.lineTo(x + 26, y - 93); ctx.lineTo(x, y - 84); ctx.closePath(); ctx.fill();
+  }
   /* のぼり旗：背の高い白い旗に「宿屋」の文字。風で少し揺れる */
   var sway = Math.sin(G.t * 2.1) * 2.5;
   ctx.strokeStyle = '#4a3826'; ctx.lineWidth = 4;
@@ -4888,6 +4908,16 @@ function drawCastleCrystalStrings(){
     }
   });
 }
+function drawFloorWarp(im, ptFn, wW, wH){
+  /* 一枚絵を部屋の床の平行四辺形に合わせて描く（記録307：SDXL内装） */
+  if(!imgOk(im)) return false;
+  var pT = ptFn(0, 0), pR = ptFn(wW, 0), pL = ptFn(0, wH);
+  ctx.save();
+  ctx.transform((pR[0]-pT[0])/im.width, (pR[1]-pT[1])/im.width, (pL[0]-pT[0])/im.height, (pL[1]-pT[1])/im.height, pT[0], pT[1]);
+  ctx.drawImage(im, 0, 0);
+  ctx.restore();
+  return true;
+}
 function drawCastleRoom(){
   var throne = G.castleRoom === 'throne';
   ctx.fillStyle = '#14101d'; ctx.fillRect(0, 0, W, H);
@@ -4899,6 +4929,7 @@ function drawCastleRoom(){
     ctx.beginPath(); ctx.moveTo(pT[0], pT[1]); ctx.lineTo(pR[0], pR[1]); ctx.lineTo(pB[0], pB[1]); ctx.lineTo(pL[0], pL[1]); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.lineWidth = 1; ctx.stroke();
   }
+  var floorDrew = drawFloorWarp(throne ? IMG.int_throne : IMG.int_hall, castlePt, CASTLE_W, CASTLE_H);
   var wallH = 118;
   var n0 = castlePt(0, 0), n1 = castlePt(CASTLE_W, 0), w0 = castlePt(0, CASTLE_H);
   ctx.fillStyle = throne ? '#332b45' : '#3a3644';
@@ -4909,7 +4940,7 @@ function drawCastleRoom(){
   for(var wl = 1; wl <= 3; wl++){ var wy = n0[1] - wallH * wl/4; ctx.beginPath(); ctx.moveTo(n0[0], wy); ctx.lineTo(n1[0], n1[1] - wallH * wl/4); ctx.stroke(); }
   drawCastleWallTrim(throne);
   drawCastleGarland();
-  drawCastleFloorInlay(throne);
+  if(!floorDrew) drawCastleFloorInlay(throne);
   if(!throne){
     var dp = castlePt(CASTLE_W/2, 0);
     ctx.fillStyle = '#17110f';
@@ -7832,7 +7863,7 @@ function companionSay(kind, cat){
   var pool = (CHAT_LINES[kind] || {})[cat]; if(!pool || !pool.length) return;
   m.bubble = pool[Math.floor(Math.random()*pool.length)];
   m.bubbleT = 2.4;
-  if(kind === 'sero' && m.bubble.indexOf('せろだけに') < 0){ var tailS = m.bubble.replace(/[\s!！]+$/, ''); if(tailS.endsWith('せろ') || tailS.endsWith('えろ')) m.bubbleQ = ['せろだけに']; } /* せろは「任せろ」「持ちこたえろ」など〜せろ／〜えろで終わるセリフのあと必ず「せろだけに」と言う（2026-12-15指定・2026-12-16拡張） */
+  if(kind === 'sero' && m.bubble.indexOf('任せろ') >= 0 && m.bubble.indexOf('せろだけに') < 0) m.bubbleQ = ['せろだけに']; /* せろは「任せろ」と言った時だけ「せろだけに」と言う。「持ちこたえろ」では言わない（2026-12-16 魔王様の訂正） */
   if(kind === 'gyutan' && m.bubble.indexOf('任せて') >= 0) m.bubbleQ = ['誤字', '任セロリ']; /* ぎゅーたんは「任せて」のあと「誤字」→「任セロリ」の2段構え（2026-12-15 魔王様の指定） */
   if(kind === 'coha' && m.bubble.indexOf('困っちゃうなー') >= 0) m.bubbleQ = ['誤字', 'こはっちゃうなー']; /* こはは「敵が多くて困っちゃうなー」のあと「誤字」→「こはっちゃうなー」の2段構え（2026-12-15 魔王様の指定） */
   G.chatCd = 5;
@@ -8728,6 +8759,7 @@ function drawTree(t){
   if(!imgOk(groundImg())) groundShadow(x, y+12, t.r*1.0, 6.5);
   if(t.kind === 'dead'){
     var dh = t.r*2 + 46;
+    if(imgOk(IMG.tree_dead)){ var tdh = dh + 12, tdw = tdh * IMG.tree_dead.naturalWidth / IMG.tree_dead.naturalHeight; ctx.drawImage(IMG.tree_dead, x - tdw/2, y + 6 - tdh, tdw, tdh); return; }
     ctx.strokeStyle = '#2e2833'; ctx.lineCap = 'round';
     ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(x, y+4); ctx.quadraticCurveTo(x+3, y-dh*0.55, x-2, y-dh); ctx.stroke();
     ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x+1, y-dh*0.62); ctx.quadraticCurveTo(x+14, y-dh*0.78, x+20, y-dh*0.98); ctx.stroke();
@@ -9576,10 +9608,13 @@ function drawBoss(){
   ctx.beginPath(); ctx.moveTo(Lc[0], Lc[1]); ctx.lineTo(Bc[0], Bc[1]); ctx.lineTo(Rc[0], Rc[1]); ctx.stroke();
   ctx.save();
   ctx.transform(A_C, A_S, -A_C, A_S, A_OX, A_OY);
-  ctx.fillStyle = (b && b.kind === 'knight') ? '#221c30' : ((b && b.kind === 'guard') ? '#38304a' : '#4c4453'); ctx.fillRect(0, 100, W, H-60);
-  ctx.fillStyle = (b && b.kind === 'knight') ? '#2e2745' : ((b && b.kind === 'guard') ? '#463a5e' : '#554c60');
-  for(var ty=0; ty<9; ty++) for(var tx=0; tx<7; tx++)
-    if((tx+ty)%2===0) ctx.fillRect(tx*80+4, 110+ty*76, 72, 68);
+  if(imgOk(IMG.boss_arena)){ ctx.drawImage(IMG.boss_arena, 0, 100, W, H-160); }
+  else {
+    ctx.fillStyle = (b && b.kind === 'knight') ? '#221c30' : ((b && b.kind === 'guard') ? '#38304a' : '#4c4453'); ctx.fillRect(0, 100, W, H-60);
+    ctx.fillStyle = (b && b.kind === 'knight') ? '#2e2745' : ((b && b.kind === 'guard') ? '#463a5e' : '#554c60');
+    for(var ty=0; ty<9; ty++) for(var tx=0; tx<7; tx++)
+      if((tx+ty)%2===0) ctx.fillRect(tx*80+4, 110+ty*76, 72, 68);
+  }
   ctx.strokeStyle = 'rgba(255,217,77,0.25)'; ctx.lineWidth = 3;
   ctx.strokeRect(14, 118, W-28, H-140);
   if(b){
