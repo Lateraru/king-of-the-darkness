@@ -2300,14 +2300,14 @@ var THRONE_W = 780, THRONE_H = 540; /* 玉座の部屋は記録346で拡張（�
 function castleDims(){ return G.castleRoom === 'throne' ? {w: THRONE_W, h: THRONE_H, ox: 205, oy: 238} : {w: CASTLE_W, h: CASTLE_H, ox: C_OX, oy: C_OY}; }
 function cW(){ return castleDims().w; }
 function cH(){ return castleDims().h; }
-var CASTLE_TOASTER = {x: 385, y: 248, h: 80, name: 'ドラゴントースター'}; /* 二人の間（記録349） */
+var CASTLE_TOASTER = {x: 280, y: 222, h: 80, name: 'ドラゴントースター'}; /* 二人の間の紫の松明の下（記録351） */
 /* h は元絵の「キャラが占める高さ」の違いを吸収するための個別の描画高（record 221で再測定）：
    内装のプレイヤーは drawChibi の描画高66px × 元絵のキャラ占有率約0.99 でキャラ実高は約65px。
    らてらるの元絵はキャラ部分がフレーム高の171/200、らて子は196/200なので、
    両者ともキャラ実高がプレイヤーと同じ約65pxになるよう h を決めた（旧仕様の実高約112pxは廃止） */
 var CASTLE_NPCS = [
-  {id: 'rateraru', name: '魔王らてらる', x: 280, y: 232, img: 'preset_rateraru', h: 102},
-  {id: 'lateko', name: '魔王らて子', x: 490, y: 232, img: 'npc_lateko', h: 86}
+  {id: 'rateraru', name: '魔王らてらる', x: 80, y: 200, img: 'preset_rateraru', h: 102},
+  {id: 'lateko', name: '魔王らて子', x: 480, y: 200, img: 'npc_lateko', h: 86}
 ];
 /* ---------- 地形（高さマップ）：台地・段差・石段 ---------- */
 var TCELL = 40, TCOLS = 80, TROWS = 61, TCOLS2 = 104, TROWS2 = 81;
@@ -2691,6 +2691,14 @@ function tapAt(wx, wy){
   }
   if(G.mode === 'castle'){
     if(G.castleRoom === 'throne'){
+      /* アバタータップ（記録351）：玉座の前は位置が高く近づけないので、画面上で本人をタップしたら距離不問で話しかける */
+      var spA = castlePt(wx, wy);
+      for(var ai = 0; ai < CASTLE_NPCS.length; ai++){ var an = CASTLE_NPCS[ai]; var ap = castlePt(an.x, an.y);
+        var halfWA = an.id === 'rateraru' ? 72 : 48;
+        if(Math.abs(spA[0] - ap[0]) < halfWA && spA[1] > ap[1] - (an.h + 22) && spA[1] < ap[1] + 16){ if(an.id === 'lateko' && G.castleMet) startLatekoWarpDialog(); else startCastleDialog(); return; }
+      }
+      var tpA = castlePt(CASTLE_TOASTER.x, CASTLE_TOASTER.y);
+      if(Math.abs(spA[0] - tpA[0]) < 46 && spA[1] > tpA[1] - 100 && spA[1] < tpA[1] + 16){ pokeToaster(); return; }
       /* 玉座の前は近づきにくいので判定は広め（記録349）。重なる時はタップ位置に一番近い方を選ぶ */
       var bestD = 1e9, bestNpc = null, bestToaster = false;
       var dT = Math.hypot(wx - CASTLE_TOASTER.x, wy - CASTLE_TOASTER.y);
@@ -4864,9 +4872,11 @@ function pokeToaster(forceFlame){
   G.toasterLine = G.toasterFlame ? (Math.random() < 0.5 ? '大炎上サービスです' : '火災保険サービス中です') : '1000℃まで設定出来ます';
   sfx('coin');
   mpLogPush('ドラゴントースター', G.toasterLine);
-  if(G.toasterFlame){ /* 大炎上した時の二人の反応（記録349・魔王様の指定） */
+  if(G.toasterFlame){ /* 大炎上した時の二人の反応（記録349・魔王様の指定）：チャットログ＋吹き出し（記録351） */
     mpLogPush('魔王らてらる', 'あうあう');
     mpLogPush('魔王らて子', 'きゃー、あぅあぅ♥️');
+    CASTLE_NPCS[0].bubble = 'あうあう'; CASTLE_NPCS[0].bubbleT = (G.t || 0) + 2.6;
+    CASTLE_NPCS[1].bubble = 'きゃー、あぅあぅ♥️'; CASTLE_NPCS[1].bubbleT = (G.t || 0) + 2.6;
   }
 }
 function drawCastleToaster(){
@@ -4880,7 +4890,7 @@ function drawCastleToaster(){
     ctx.fillStyle = '#3f7a3a'; ctx.fillRect(pt[0] + wig - 26, pt[1] - lift - 52, 52, 52);
   }
   if(active){
-    if(G.toasterFlame) drawFlame(pt[0] + wig, pt[1] - lift - T.h - 4, 13, 3.1); /* 炎は画面いっぱいに大きく、二人が隠れるくらい（記録349・魔王様の指定で巨大化） */
+    if(G.toasterFlame) drawFlame(pt[0] + wig, pt[1] - lift + 4, 22, 3.1); /* 炎は二人に直撃するイメージで特大（記録351・魔王様の指定） */
     var text = G.toasterLine || '1000℃まで設定出来ます';
     ctx.font = 'bold 13px sans-serif';
     var tw = ctx.measureText(text).width + 20, th = 26;
@@ -4918,6 +4928,7 @@ function drawCastleNpc(n){
   ctx.fillStyle = '#ffe98a'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
   ctx.fillText(n.name, pt[0], pt[1] + 28);
   ctx.textAlign = 'left';
+  if(n.bubble && (G.t || 0) < n.bubbleT) drawBubble(pt[0], pt[1] - (n.h || 90) - 14 + bob, n.bubble, Math.max(0, Math.min(1, n.bubbleT - (G.t || 0))));
 }
 /* 城の内装の追加小物（2026-12-14 アップデート） */
 function drawCastleShelf(pt){
@@ -5249,13 +5260,14 @@ function drawCastleRoom(){
   var floorDrew = drawFloorWarp(throne ? IMG.int_throne : IMG.int_hall, castlePt, cW(), cH());
   var wallH = 118;
   var n0 = castlePt(0, 0), n1 = castlePt(cW(), 0), w0 = castlePt(0, cH());
+  if(!throne){ /* 玉座の間は壁を消す（記録351・魔王様の指定：ステンドグラスが際立つ） */
   ctx.fillStyle = throne ? '#332b45' : '#3a3644';
   ctx.beginPath(); ctx.moveTo(n0[0], n0[1]); ctx.lineTo(n1[0], n1[1]); ctx.lineTo(n1[0], n1[1] - wallH); ctx.lineTo(n0[0], n0[1] - wallH); ctx.closePath(); ctx.fill();
   ctx.fillStyle = throne ? '#2c243c' : '#322f3b';
   ctx.beginPath(); ctx.moveTo(n0[0], n0[1]); ctx.lineTo(w0[0], w0[1]); ctx.lineTo(w0[0], w0[1] - wallH); ctx.lineTo(n0[0], n0[1] - wallH); ctx.closePath(); ctx.fill();
   ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1;
   for(var wl = 1; wl <= 3; wl++){ var wy = n0[1] - wallH * wl/4; ctx.beginPath(); ctx.moveTo(n0[0], wy); ctx.lineTo(n1[0], n1[1] - wallH * wl/4); ctx.stroke(); }
-  drawCastleWallTrim(throne);
+  drawCastleWallTrim(throne); }
   if(!throne) drawCastleGarland(); /* 玉座の間はすっきりさせる（記録349） */
   /* シャンデリア（記録340）：広間は3つ、玉座の部屋は中央に1つ */
   (function(){ var cim = IMG.castle_chandelier; if(!imgOk(cim)) return;
@@ -5303,8 +5315,8 @@ function drawCastleRoom(){
     ctx.strokeStyle = '#d4af37'; ctx.lineWidth = 2; ctx.stroke();
     drawCastleRunner(true);
     drawCastleLightPools(true);
-    if(!drawCastleSprite('castle_thrones', castlePt(cW()/2, 128), 300)){ drawCastleThroneSteps(); drawThrone(); } /* 双子の玉座（記録346・魔王様の画像）。玉座の間は玉座とトースターだけ（記録349） */
-    var sr1 = castlePt(280, 262), sr2 = castlePt(490, 262);
+    if(!drawCastleSprite('castle_thrones', castlePt(280, 128), 300)){ drawCastleThroneSteps(); drawThrone(); } /* 双子の玉座（記録346・魔王様の画像）。中央寄せ（記録351）。玉座の間は玉座とトースターだけ（記録349） */
+    var sr1 = castlePt(80, 228), sr2 = castlePt(480, 228);
     ctx.fillStyle = '#3a2440';
     ctx.beginPath(); ctx.ellipse(sr1[0], sr1[1], 62, 20, 0, 0, Math.PI*2); ctx.fill();
     ctx.beginPath(); ctx.ellipse(sr2[0], sr2[1], 62, 20, 0, 0, Math.PI*2); ctx.fill();
