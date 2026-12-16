@@ -2306,8 +2306,8 @@ var CASTLE_TOASTER = {x: 260, y: 108, h: 80, name: 'ドラゴントースター'
    らてらるの元絵はキャラ部分がフレーム高の171/200、らて子は196/200なので、
    両者ともキャラ実高がプレイヤーと同じ約65pxになるよう h を決めた（旧仕様の実高約112pxは廃止） */
 var CASTLE_NPCS = [
-  {id: 'rateraru', name: '魔王らてらる', x: 130, y: 178, img: 'preset_rateraru', h: 102},
-  {id: 'lateko', name: '魔王らて子', x: 330, y: -22, img: 'npc_lateko', h: 86}
+  {id: 'rateraru', name: '魔王らてらる', x: 108, y: 68, img: 'preset_rateraru', h: 102},
+  {id: 'lateko', name: '魔王らて子', x: 248, y: -72, img: 'npc_lateko', h: 86}
 ];
 /* ---------- 地形（高さマップ）：台地・段差・石段 ---------- */
 var TCELL = 40, TCOLS = 80, TROWS = 61, TCOLS2 = 104, TROWS2 = 81;
@@ -5256,7 +5256,7 @@ function drawCastleRoom(){
     ctx.beginPath(); ctx.moveTo(pT[0], pT[1]); ctx.lineTo(pR[0], pR[1]); ctx.lineTo(pB[0], pB[1]); ctx.lineTo(pL[0], pL[1]); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.lineWidth = 1; ctx.stroke();
   }
-  var floorDrew = drawFloorWarp(throne ? IMG.int_throne : IMG.int_hall, castlePt, cW(), cH());
+  var floorDrew = throne ? drawFloorWarp(IMG.int_throne, function(x, y){ return castlePt(x - 80, y - 200); }, cW() + 360, cH() + 160) : drawFloorWarp(IMG.int_hall, castlePt, cW(), cH()); /* 玉座の間は床を右上へ延長（記録353：玉座が部屋の割に大きいため。ステンドグラスも一緒に伸びる） */
   var wallH = 118;
   var n0 = castlePt(0, 0), n1 = castlePt(cW(), 0), w0 = castlePt(0, cH());
   if(!throne){ /* 玉座の間は壁を消す（記録351・魔王様の指定：ステンドグラスが際立つ） */
@@ -5315,7 +5315,7 @@ function drawCastleRoom(){
     drawCastleRunner(true);
     drawCastleLightPools(true);
     if(!drawCastleSprite('castle_thrones', castlePt(280, 128), 300)){ drawCastleThroneSteps(); drawThrone(); } /* 双子の玉座（記録346・魔王様の画像）。中央寄せ（記録351）。玉座の間は玉座とトースターだけ（記録349） */
-    var sr1 = castlePt(130, 190), sr2 = castlePt(330, -10);
+    var sr1 = castlePt(112, 72), sr2 = castlePt(252, -68);
     ctx.fillStyle = '#3a2440';
     ctx.beginPath(); ctx.ellipse(sr1[0], sr1[1], 62, 20, 0, 0, Math.PI*2); ctx.fill();
     ctx.beginPath(); ctx.ellipse(sr2[0], sr2[1], 62, 20, 0, 0, Math.PI*2); ctx.fill();
