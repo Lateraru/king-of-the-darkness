@@ -112,7 +112,7 @@
 </div>
 
 <div id="gradPanel" style="display:none">
-  <p style="font-weight:bold;line-height:1.8">🎓 卒業できる立派さになりました<br>卒業すると図鑑に残って、魔王城の住人になります</p>
+  <p style="font-weight:bold;line-height:1.8">🎓 卒業できる立派さになりました<br>卒業すると図鑑に残って、魔王ブレイブハートの着せ替え小屋に集まります</p>
   <button class="bigbtn goldbtn" id="btnGrad" type="button">🎓 卒業する</button>
   <button class="bigbtn" id="btnStay" type="button">まだ一緒にいる</button>
 </div>
@@ -1309,7 +1309,7 @@ var MT = (function(){
     var ev = MT.graduate(save, Date.now());
     if (ev.ok){
       addLate(ev.late); stayDismissed = false;
-      setMsg('🎓 ' + nm + ' は卒業して 魔王城の住人になりました\n記念に ' + ev.late + 'ラテ もらいました');
+      setMsg('🎓 ' + nm + ' は卒業して 魔王ブレイブハートの着せ替え小屋に集まりました\n記念に ' + ev.late + 'ラテ もらいました');
       persist(); render();
     }
   });
