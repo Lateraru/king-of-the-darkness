@@ -1122,8 +1122,8 @@ var GATE_B = {x: 1300, y: 66, r: 52};
 var GATE_B_BACK = {x: 1300, y: AREA_H[7] - 70, r: 52};
 var GATE_C = {x: 1600, y: AREA_H[5] - 66, r: 52}; /* エリア5の南端：魔法の森への門（黒騎士を倒すと開く） */
 var GATE_C_BACK = {x: 1400, y: 66, r: 52}; /* エリア8の北端：街道2へ戻る門 */
-var GATE_D = {x: 1400, y: AREA_H[8] - 66, r: 52}; /* エリア8の南端：結界の塔・ふもとへの門 */
-var GATE_D_BACK = {x: 1300, y: AREA_H[9] - 66, r: 52}; /* エリア9の南端：魔法の森へ戻る門 */
+var GATE_D = {x: 2150, y: AREA_H[8] - 66, r: 52}; /* エリア8の南端（東寄り）：結界の塔・ふもとへの門。記録357：9側の戻り門と位置を大きくずらし、往来の混同を防ぐ */
+var GATE_D_BACK = {x: 480, y: AREA_H[9] - 66, r: 52}; /* エリア9の南端（西寄り）：魔法の森へ戻る門。記録357：8側の門（東寄り）と対角にずらした */
 var GATE_E = {x: 1300, y: 66, r: 52}; /* エリア9の北端：結界の塔・最上階（結界ボス）への門 */
 var GATE4 = {x: AREA_W[3] - 66, y: 1080, r: 52};
 var GATE4_BACK = {x: 66, y: 1200, r: 52};
@@ -1352,7 +1352,7 @@ function goArea(n, entry){
   var P = party();
   var ex, ey;
   if(n === 4 && entry === 'gate5'){ ex = GATE5.x - 90; ey = GATE5.y; }
-  else if(n === 5){ ex = GATE5_BACK.x + 90; ey = GATE5_BACK.y; }
+  else if(n === 5 && entry !== 'gateC'){ ex = GATE5_BACK.x + 90; ey = GATE5_BACK.y; } /* 記録357：'gateC'到着がこの汎用分岐に食われ、魔法の森から戻ると街道への門に出てしまっていた */
   else if(n === 3 && entry === 'gate4'){ ex = GATE4.x - 90; ey = GATE4.y; }
   else if(n === 4){ ex = GATE4_BACK.x + 90; ey = GATE4_BACK.y; }
   else if(n === 3){ ex = GATE3_BACK.x; ey = AREA_H[3] - 140; }
@@ -2797,6 +2797,7 @@ function moveToward(m, tx, ty, dt, speedMul){
   var step = Math.min(d, sp*dt);
   var nx = m.x + dx/d*step, ny = m.y + dy/d*step;
   if(G.mode==='field' && !m.air){ var c = collide(nx, ny, 14, m.x, m.y); nx = c.x; ny = c.y; } /* 浮いている間は地形に左右されない */
+  else if(G.mode==='field' && m.air){ nx = Math.max(14, Math.min(areaW()-14, nx)); ny = Math.max(14, Math.min(areaH()-14, ny)); } /* 記録357：浮いていてもフィールドの枠外には出ない */
   else if(G.mode === 'boss'){ nx = Math.max(24, Math.min(W-24, nx)); ny = Math.max(120, Math.min(H-24, ny)); }
   m.face = dx >= 0 ? 1 : -1;
   var movedPx = Math.hypot(nx - m.x, ny - m.y);
@@ -2850,6 +2851,7 @@ function stepFlight(dt){
     var goal = m.air ? 1 : 0;
     if(m.airT < goal) m.airT = Math.min(goal, m.airT + dt/0.35);
     else if(m.airT > goal) m.airT = Math.max(goal, m.airT - dt/0.35);
+    if(G.mode === 'field'){ m.x = Math.max(14, Math.min(areaW()-14, m.x)); m.y = Math.max(14, Math.min(areaH()-14, m.y)); } /* 記録357：吹き飛び等で枠外に出た場合の保険クランプ */
   });
 }
 /* 敵の遠距離攻撃（ゴーストの魔法弾）：浮いている相手への対抗手段 */
@@ -2898,7 +2900,7 @@ function drawEprojs(){
   }
 }
 /* 画面中央に大きく出すお知らせ（下のメッセージ欄では初見で気づかない注意用） */
-function setNotice(txt){ G.noticeText = txt; G.noticeT = 3.0; } /* 警告文は大きく・3秒表示（記録319・魔王様の指定） */
+function setNotice(txt, dur){ G.noticeText = txt; G.noticeT = dur || 3.0; } /* 警告文は大きく表示（記録319）。記録357：門の警告は dur=4.5 で長めに出す */
 function drawNotice(){
   if(!G.noticeT || G.noticeT <= 0 || !G.noticeText) return;
   var txt = G.noticeText;
@@ -4178,25 +4180,25 @@ function stepField(dt){
       goArea(1);
     } else if(G.area === 6 && gateHit('gate_boss', GATE_A, G.ctrl, 48)){
       if(!G.joined.sero){
-        if(G.t - (G.gateHintT || -9) > 5){ G.gateHintT = G.t; setMsg('門の先は巨人の領域　まず星狼と合流しよう'); addFloat(GATE_A.x, GATE_A.y - 30, 'まず星狼と合流しよう', '#ffd94d'); }
+        if(G.t - (G.gateHintT || -9) > 5){ G.gateHintT = G.t; setMsg('門の先は巨人の領域　まず星狼と合流しよう'); setNotice('門の先は巨人の領域\nまず星狼と合流しよう', 4.5); addFloat(GATE_A.x, GATE_A.y - 30, 'まず星狼と合流しよう', '#ffd94d'); }
       } else if(bossActive('stone')) enterBoss('stone');
       else goArea(2);
     } else if(G.area === 2 && gateHit('gate_boss', GATE2, G.ctrl, 48)){
       if(bossActive('iron')){
         enterBoss('iron');
-      } else if(G.t - (G.gateHintT || -9) > 5){ G.gateHintT = G.t; addFloat(GATE2.x, GATE2.y - 30, '鉄の巨人は倒れたまま動かない', '#ffd94d'); }
+      } else if(G.t - (G.gateHintT || -9) > 5){ G.gateHintT = G.t; setNotice('鉄の巨人は倒れたまま動かない', 4.5); addFloat(GATE2.x, GATE2.y - 30, '鉄の巨人は倒れたまま動かない', '#ffd94d'); }
     } else if(G.area === 2 && gateHit('gate_field', GATE2_BACK, G.ctrl, 64)){
       if(G.joined.sero && bossActive('stone')) enterBoss('stone', 6);
       else goArea(6, 'gateA');
     } else if(G.area === 2 && gateHit('gate_castle', GATE3, G.ctrl, 48)){
       if(ironDown()) goArea(7); /* 2026-12-15 進行再編：守護巨神の門は新フィールドBの奥へ移った */
-      else if(G.t - (G.gateHintT || -9) > 5){ G.gateHintT = G.t; setMsg('小道への門は固く閉ざされている\n鉄の巨人を倒すと開くという'); addFloat(GATE3.x, GATE3.y - 30, '鉄の巨人を倒すと開く', '#ffd94d'); }
+      else if(G.t - (G.gateHintT || -9) > 5){ G.gateHintT = G.t; setMsg('小道への門は固く閉ざされている\n鉄の巨人を倒すと開くという'); setNotice('小道への門は固く閉ざされている\n鉄の巨人を倒すと開くという', 4.5); addFloat(GATE3.x, GATE3.y - 30, '鉄の巨人を倒すと開く', '#ffd94d'); }
     } else if(G.area === 7 && gateHit('gate_field', GATE_B_BACK, G.ctrl, 64)){
       goArea(2, 'gate3');
     } else if(G.area === 7 && gateHit('gate_castle', GATE_B, G.ctrl, 48)){
       if(ironDown() && bossActive('guard')) enterBoss('guard');
       else if(ironDown()) goArea(3);
-      else if(G.t - (G.gateHintT || -9) > 5){ G.gateHintT = G.t; setMsg('魔王城への門は固く閉ざされている\n鉄の巨人を倒すと開くという'); addFloat(GATE_B.x, GATE_B.y - 30, '鉄の巨人を倒すと開く', '#ffd94d'); }
+      else if(G.t - (G.gateHintT || -9) > 5){ G.gateHintT = G.t; setMsg('魔王城への門は固く閉ざされている\n鉄の巨人を倒すと開くという'); setNotice('魔王城への門は固く閉ざされている\n鉄の巨人を倒すと開くという', 4.5); addFloat(GATE_B.x, GATE_B.y - 30, '鉄の巨人を倒すと開く', '#ffd94d'); }
     } else if(G.area === 3 && gateHit('gate_castle', GATE3_BACK, G.ctrl, 64)){
       if(bossActive('guard')) enterBoss('guard', 7);
       else goArea(7, 'gateB');
@@ -4210,7 +4212,7 @@ function stepField(dt){
       goArea(4, 'gate5');
     } else if(G.area === 5 && gateHit('gate_forest', GATE_C, G.ctrl, 64)){
       if(knightDown()) goArea(8);
-      else if(G.t - (G.gateHintT || -9) > 5){ G.gateHintT = G.t; setMsg('魔法の森への門は固く閉ざされている\n黒騎士を倒すと開くという'); addFloat(GATE_C.x, GATE_C.y - 30, '黒騎士を倒すと開く', '#ffd94d'); }
+      else if(G.t - (G.gateHintT || -9) > 5){ G.gateHintT = G.t; setMsg('魔法の森への門は固く閉ざされている\n黒騎士を倒すと開くという'); setNotice('魔法の森への門は固く閉ざされている\n黒騎士を倒すと開くという', 4.5); addFloat(GATE_C.x, GATE_C.y - 30, '黒騎士を倒すと開く', '#ffd94d'); }
     } else if(G.area === 8 && gateHit('gate_forest', GATE_C_BACK, G.ctrl, 64)){
       goArea(5, 'gateC');
     } else if(G.area === 8 && gateHit('gate_field', GATE_D, G.ctrl, 48)){
@@ -4219,15 +4221,15 @@ function stepField(dt){
       goArea(8, 'gateD');
     } else if(G.area === 9 && gateHit('gate_boss', GATE_E, G.ctrl, 48)){
       if(!G.joined.coha){
-        if(G.t - (G.gateHintT || -9) > 5){ G.gateHintT = G.t; setMsg('塔の結界は強い　こはの「結界破り」が必要だ'); addFloat(GATE_E.x, GATE_E.y - 30, 'こはの力が必要だ', '#ffd94d'); }
+        if(G.t - (G.gateHintT || -9) > 5){ G.gateHintT = G.t; setMsg('塔の結界は強い　こはの「結界破り」が必要だ'); setNotice('塔の結界は強い\nこはの「結界破り」が必要だ', 4.5); addFloat(GATE_E.x, GATE_E.y - 30, 'こはの力が必要だ', '#ffd94d'); }
       } else if(bossActive('spire')) enterBoss('spire');
-      else if(G.t - (G.gateHintT || -9) > 5){ G.gateHintT = G.t; addFloat(GATE_E.x, GATE_E.y - 30, '結界は解けた　塔は静かだ', '#ffd94d'); }
+      else if(G.t - (G.gateHintT || -9) > 5){ G.gateHintT = G.t; setNotice('結界は解けた　塔は静かだ', 4.5); addFloat(GATE_E.x, GATE_E.y - 30, '結界は解けた　塔は静かだ', '#ffd94d'); }
     } else if(G.area === 5 && gateHit('gate_capital', CAPITAL_GATE, G.ctrl, 110)){
       if(!knightDown()) enterBoss('knight');
       else if(G.t - (G.gateHintT || -9) > 6){ G.gateHintT = G.t; G.gateMsgN = (G.gateMsgN || 0) + 1;
         /* クリア後は、門の様子と「続きは制作中・共闘クエストを目指そう」の案内を交互に出す（2026-12-14 魔王様の指示） */
-        if(G.gateMsgN % 2 === 1) setMsg('王都の門は固く閉ざされている\n黒騎士は門の内で、再び相まみえる時を待っている');
-        else setMsg('ストーリーはここまでです（続きは制作中）\n広場のオンライン門の共闘クエスト制覇を目指しましょう');
+        if(G.gateMsgN % 2 === 1){ setMsg('王都の門は固く閉ざされている\n黒騎士は門の内で、再び相まみえる時を待っている'); setNotice('王都の門は固く閉ざされている\n黒騎士は門の内で、再び相まみえる時を待っている', 4.5); }
+        else { setMsg('ストーリーはここまでです（続きは制作中）\n広場のオンライン門の共闘クエスト制覇を目指しましょう'); setNotice('ストーリーはここまでです（続きは制作中）\n広場のオンライン門の共闘クエスト制覇を目指しましょう', 4.5); }
         addFloat(CAPITAL_GATE.x - 60, CAPITAL_GATE.y - 40, '王都の門は閉ざされている', '#ffd94d'); }
     } else if(G.area === 3 && dist(G.ctrl, CASTLE_DOOR) < 44){
       enterCastle();
@@ -4245,7 +4247,7 @@ function stepField(dt){
     if(G.area === 'plaza' && gateHit('gate_war', ONLINE_GATE, G.ctrl, 76)){
       if(MP.phase === 'joined') enterRaid();
       else if(G.t - (G.gateHintT || -9) > 6){
-        G.gateHintT = G.t; addFloat(ONLINE_GATE.x, ONLINE_GATE.y + 40, 'オンライン参加が必要です', '#ffd94d');
+        G.gateHintT = G.t; setNotice('オンライン参加が必要です', 4.5); addFloat(ONLINE_GATE.x, ONLINE_GATE.y + 40, 'オンライン参加が必要です', '#ffd94d');
       }
     } else if(isRaid(G.area) && gateHit('gate_return', RAID_EXIT, G.ctrl, 48)){
       var rf0 = RAID_FIELDS[G.area];
