@@ -1360,6 +1360,7 @@ function restoreProgress(){
   return !!(best.stone || best.iron || best.guard || best.knight || jSero || jGyutan);
 }
 function goArea(n, entry){
+  ensureHutFurniture(); /* 暖炉などの画像（記録362） */
   if(G.mode === 'field' && G.areaMobs) G.areaMobs[G.area] = G.mobs;
   G.areaMobs = G.areaMobs || {};
   G.area = n;
@@ -1487,7 +1488,7 @@ var WALL_THEMES = {
   wa:     ['#d8c9a3', '#c4b28c'],
   star:   ['#26264a', '#202040']
 };
-var MONITOR_POS = {x: 170, y: 96};
+var MONITOR_POS = {x: 430, y: 0};
 function loadRoom(){
   try{ var v = JSON.parse(localStorage.getItem(ROOM_KEY) || 'null');
     if(v && typeof v === 'object') return {floor: v.floor || 'wood', wall: v.wall || 'wood', mon: v.mon || 'castle'};
@@ -1647,25 +1648,43 @@ function chosenGraduate(list){
 }
 function petInField(){ return !!(G && G.monster && !G.monsterJoined && !G.monster.atHut); }
 /* 小屋の中の卒業ペットたち */
-var HUT_PET_SPOTS = [[150,250],[230,292],[320,262],[392,302],[112,332],[272,342],[448,292],[204,196],[356,196],[96,238]];
+var HUT_PET_SPOTS = [[300,300],[450,380],[620,300],[740,420],[520,520],[380,480],[680,560],[240,420],[820,520],[460,640]];
+var NEST_POS = {x:390, y:665}; /* ペットの寝床（記録362） */
+var NEST_SPOTS = [[0,0],[44,10],[-44,8],[22,28],[-22,26],[64,24],[-64,22],[0,38],[34,-8],[-34,-6]];
 function buildHutPets(){
   var list = (G && G.graduates) || [];
   G.hutPets = list.map(function(g, i){ var sp = HUT_PET_SPOTS[i % HUT_PET_SPOTS.length];
     return { kind:'monster', isMonster:true, key:g.key, species:g.species, form:g.form, variant:g.variant, rare:g.rare, temper:g.temper, name:g.name,
       x:sp[0], y:sp[1], tx:sp[0], ty:sp[1], dir4:'down', walk:0, bubble:'', bubbleT:0, down:false, hp:1, maxhp:1,
-      homeX:sp[0], homeY:sp[1], waitT:1 + (i % 5) * 0.8, cryT:5 + i * 3.3 };
+      homeX:sp[0], homeY:sp[1], waitT:1 + (i % 5) * 0.8, cryT:5 + i * 3.3, mode:'wander', sleepT:0 };
   });
 }
 function stepHutPets(dt){
   if(!G || !G.hutPets) return;
   for(var i = 0; i < G.hutPets.length; i++){ var hp = G.hutPets[i];
+    if(hp.bubbleT > 0) hp.bubbleT -= dt;
+    if(hp.mode === 'sleep'){ /* 寝床でお昼寝（記録362） */
+      hp.sleepT -= dt; hp.walk = 0;
+      if(hp.sleepT <= 0){ hp.mode = 'wander'; hp.waitT = 1 + Math.random() * 2; hp.bubble = ''; hp.bubbleT = 0; }
+      else if(hp.bubbleT <= 0){ hp.bubble = '…zzz'; hp.bubbleT = 2.4; }
+      continue;
+    }
+    if(hp.mode === 'toNest'){ /* 寝床へ向かう */
+      if(Math.hypot(hp.tx - hp.x, hp.ty - hp.y) > 8) moveToward(hp, hp.tx, hp.ty, dt, 0.35);
+      else { hp.mode = 'sleep'; hp.sleepT = 6 + Math.random() * 8; hp.bubble = '…zzz'; hp.bubbleT = 2.4; hp.walk = 0; }
+      hutResolve(hp);
+      continue;
+    }
     hp.waitT -= dt;
-    if(hp.waitT <= 0){ hp.tx = Math.max(56, Math.min(HUT_W - 56, hp.homeX + (Math.random() * 110 - 55))); hp.ty = Math.max(150, Math.min(HUT_H - 26, hp.homeY + (Math.random() * 76 - 38))); hp.waitT = 2.5 + Math.random() * 3.5; }
+    if(hp.waitT <= 0){
+      if(Math.random() < 0.3){ var ns = NEST_SPOTS[i % NEST_SPOTS.length]; hp.tx = NEST_POS.x + ns[0]; hp.ty = NEST_POS.y + ns[1]; hp.mode = 'toNest'; }
+      else { hp.tx = Math.max(56, Math.min(HUT_W - 56, hp.homeX + (Math.random() * 110 - 55))); hp.ty = Math.max(150, Math.min(HUT_H - 26, hp.homeY + (Math.random() * 76 - 38))); }
+      hp.waitT = 2.5 + Math.random() * 3.5;
+    }
     if(Math.hypot(hp.tx - hp.x, hp.ty - hp.y) > 6) moveToward(hp, hp.tx, hp.ty, dt, 0.35); else hp.walk = 0;
     hutResolve(hp);
     hp.cryT -= dt;
     if(hp.cryT <= 0){ petCry(hp, false); if(hp.bubble) hp.bubbleT = 1.8; hp.cryT = 12 + Math.random() * 18; }
-    if(hp.bubbleT > 0) hp.bubbleT -= dt;
   }
 }
 function findHutPet(key){ if(!G || !G.hutPets) return null; for(var i = 0; i < G.hutPets.length; i++) if(G.hutPets[i].key === key) return G.hutPets[i]; return null; }
@@ -1734,7 +1753,7 @@ function applyNameChange(){
   setNotice('名前を「' + v + '」に変えた');
 }
 /* 冒険の記録棚（本棚） */
-var SHELF = {x: 255, y: 40};
+var SHELF = {x: 660, y: 40};
 function fmtRemain(ms){
   if(ms <= 0) return '復活している';
   var m = Math.ceil(ms / 60000);
@@ -1759,7 +1778,7 @@ function renderRecords(){
 function openRecords(){ renderRecords(); var ov = document.getElementById('recordsOv'); if(ov) ov.style.display = 'flex'; }
 function closeRecords(){ var ov = document.getElementById('recordsOv'); if(ov) ov.style.display = 'none'; }
 /* 貯金箱（全滅で半分になるのは手持ちだけ） */
-var BANK_KEY = 'braveBankV1', BANK_SPOT = {x: 120, y: 210};
+var BANK_KEY = 'braveBankV1', BANK_SPOT = {x: 140, y: 330};
 function loadBank(){ try{ var v = parseInt(localStorage.getItem(BANK_KEY) || '0', 10); return (isFinite(v) && v > 0) ? v : 0; }catch(e){ return 0; } }
 function saveBank(n){ try{ localStorage.setItem(BANK_KEY, String(Math.max(0, Math.floor(n)))); }catch(e){} }
 function renderBank(){ var el = document.getElementById('bankInfo'); if(el) el.innerHTML = '預かり：' + loadBank() + 'ラテ<br>手持ち：' + getLate() + 'ラテ<br>全滅しても、預けたラテは減りません'; }
@@ -2904,7 +2923,7 @@ function toWorld(p){
     return {x:(aaa + abb)/2, y:(abb - aaa)/2};
   }
   if(G && G.mode === 'hut'){
-    var hdx = p.x - H_OX, hdy = p.y - H_OY;
+    var hdx = p.x - hutOX(), hdy = p.y - H_OY;
     var haa = hdx/0.5, hbb = hdy/0.25;
     return {x:(haa + hbb)/2, y:(hbb - haa)/2};
   }
@@ -2931,14 +2950,18 @@ function toWorld(p){
 var ISO_C = 0.5, ISO_S = 0.25;
 function isoOn(){ return !!(G && G.mode === 'field' && imgOk(groundImg())); }
 var A_C = 0.5, A_S = 0.25, A_OX = 325, A_OY = 170;
-var HUT_W = 520, HUT_H = 400, H_OX = 240, H_OY = 205;
+var HUT_W = 1040, HUT_H = 800, H_OX = 240, H_OY = 205;
+var HUT_CAMX = 0; /* 小屋のカメラ（記録362：部屋が4倍になったので横にパンする） */
+function hutOX(){ return H_OX + HUT_CAMX; }
+function hutCamTarget(p){ var pcx = H_OX + (p.x - p.y) * 0.5; return Math.max(-220, Math.min(160, 270 - pcx)); }
 var HUT_DOOR = {x: MON_SPOT.x - 92, y: MON_SPOT.y - 2};
 var HUT_BODY = {x: MON_SPOT.x - 92, y: MON_SPOT.y - 20, r: 34};
-var DRESSER = {x:452, y:150};
+var DRESSER = {x:830, y:350};
+var FIRE_POS = {x:120, y:200}; /* 地面置きの暖炉（記録362） */
 function bossIso(){ return !!(G && G.mode === 'boss'); }
 function vx(x, y){
   if(G.mode === 'boss') return A_OX + (x - (y === undefined ? x : y)) * A_C;
-  if(G.mode === 'hut') return H_OX + (x - (y === undefined ? x : y)) * 0.5;
+  if(G.mode === 'hut') return hutOX() + (x - (y === undefined ? x : y)) * 0.5;
   if(G.mode === 'castle') return C_OX + (x - (y === undefined ? x : y)) * 0.5;
   if(G.mode === 'tavern') return T_OX + (x - (y === undefined ? x : y)) * 0.5;
   if(isoOn()) return G.cam.ox + (x - y) * ISO_C;
@@ -3009,7 +3032,7 @@ cv.addEventListener('pointerdown', function(ev){
         if(ddA < bestD){ bestD = ddA; bestM = mm2; }
       }
     }
-    if(bestM){ var hutUi = false; if(G.mode === 'hut'){ var wH = toWorld(sp); hutUi = Math.hypot(wH.x - DRESSER.x, wH.y - DRESSER.y) < 64 || Math.hypot(wH.x - HUT_BED.x, wH.y - HUT_BED.y) < 72 || Math.hypot(wH.x - SHELF.x, wH.y - SHELF.y) < 58 || Math.hypot(wH.x - BANK_SPOT.x, wH.y - BANK_SPOT.y) < 52 || Math.hypot(wH.x - MONITOR_POS.x, wH.y - MONITOR_POS.y) < 52; } if(!hutUi){ pointer.avatarCand = bestM.kind; pointer.avX = sp.x; pointer.avY = sp.y; pointer.avT = Date.now(); } } /* 小屋のドレッサー／ベッド付近のタップは着替え・休憩を優先し、ステータスは開かない */
+    if(bestM){ var hutUi = false; if(G.mode === 'hut'){ var wH = toWorld(sp); hutUi = Math.hypot(wH.x - DRESSER.x, wH.y - DRESSER.y) < 84 || Math.hypot(wH.x - HUT_BED.x, wH.y - HUT_BED.y) < 88 || Math.hypot(wH.x - SHELF.x, wH.y - SHELF.y) < 76 || Math.hypot(wH.x - BANK_SPOT.x, wH.y - BANK_SPOT.y) < 72 || Math.hypot(wH.x - FIRE_POS.x, wH.y - FIRE_POS.y) < 90 || (Math.abs(wH.x - MONITOR_POS.x) < 150 && wH.y < 60); } if(!hutUi){ pointer.avatarCand = bestM.kind; pointer.avX = sp.x; pointer.avY = sp.y; pointer.avT = Date.now(); } } /* 小屋のドレッサー／ベッド付近のタップは着替え・休憩を優先し、ステータスは開かない */
   }
   pointer.down = true;
   pointer.sx = sp.x; pointer.sy = sp.y;
@@ -3051,12 +3074,17 @@ function bossPartScreen(id){
 function tapAt(wx, wy){
   if(!G || G.over || G.clear) return;
   if(G.mode === 'hut'){
-    if(G.hutPets){ for(var htp = 0; htp < G.hutPets.length; htp++){ var hpick = G.hutPets[htp]; if(Math.hypot(wx - hpick.x, wy - hpick.y) < 46){ openPetPick(hpick); return; } } }
-    if(Math.hypot(wx - MONITOR_POS.x, wy - MONITOR_POS.y) < 52) openRoomOv();
-    else if(Math.hypot(wx - SHELF.x, wy - SHELF.y) < 58) openRecords();
-    else if(Math.hypot(wx - BANK_SPOT.x, wy - BANK_SPOT.y) < 52) openBank();
-    else if(Math.hypot(wx - DRESSER.x, wy - DRESSER.y) < 64) openPresetPicker('change');
-    else if(Math.hypot(wx - HUT_BED.x, wy - HUT_BED.y) < 72){ setMsg('小屋のベッド\nここで休めます'); openInn(); }
+    /* 壁掛けモニターと暖炉は、絵の位置（画面座標）で判定する（記録362） */
+    var hsp = hutPt(wx, wy);
+    var mpc2 = hutPt(MONITOR_POS.x, 0);
+    if(Math.abs(hsp[0] - mpc2[0]) < 100 && hsp[1] > mpc2[1] - 130 && hsp[1] < mpc2[1] + 8){ openRoomOv(); return; }
+    var fpc2 = hutPt(FIRE_POS.x, FIRE_POS.y);
+    if(Math.abs(hsp[0] - fpc2[0]) < 74 && hsp[1] > fpc2[1] - 184 && hsp[1] < fpc2[1] + 10){ pokeFireplace(); return; }
+    if(G.hutPets){ for(var htp = 0; htp < G.hutPets.length; htp++){ var hpick = G.hutpets[htp]; if(Math.hypot(wx - hpick.x, wy - hpick.y) < 46){ openPetPick(hpick); return; } } }
+    if(Math.hypot(wx - SHELF.x, wy - SHELF.y) < 76) openRecords();
+    else if(Math.hypot(wx - BANK_SPOT.x, wy - BANK_SPOT.y) < 72) openBank();
+    else if(Math.hypot(wx - DRESSER.x, wy - DRESSER.y) < 84) openPresetPicker('change');
+    else if(Math.hypot(wx - HUT_BED.x, wy - HUT_BED.y) < 88){ setMsg('小屋のベッド\nここで休めます'); openInn(); }
     return;
   }
   if(G.mode === 'castle'){
@@ -4628,7 +4656,9 @@ function enterHut(){
   if(G.ctrl !== G.player) return; /* 主人公以外は入れない（仲間は外で待つ） */
   G.mode = 'hut';
   buildHutPets(); /* 卒業ペットたちが小屋に集まっている（記録359） */
+  ensureHutFurniture(); /* 家具の画像（記録362） */
   var p = G.ctrl; p.x = HUT_W/2; p.y = HUT_H - 84; p.tx = p.x; p.ty = p.y; p.focus = null; p.walk = 0;
+  HUT_CAMX = hutCamTarget(p);
   var waits = [], waitLines = [];
   if(G.joined.sero && !G.sero.down && !(G.away && G.away.sero)){ waits.push('星狼「着替えなら外で待っているぞ」'); waitLines.push({kind:'sero', name:'星狼', text:'着替えなら外で待っているぞ'}); }
   if(G.joined.gyutan && !G.gyutan.down && !(G.away && G.away.gyutan)){ waits.push('ぎゅーたん「終わったら声かけてね」'); waitLines.push({kind:'gyutan', name:'ぎゅーたん', text:'終わったら声かけてね'}); }
@@ -4648,8 +4678,8 @@ function exitHut(){
   if(G.joined.sero && !G.sero.down && !(G.away && G.away.sero)){ G.sero.bubble = '終わったか'; G.sero.bubbleT = 2.6; }
   if(G.joined.gyutan && !G.gyutan.down && !(G.away && G.away.gyutan)){ G.gyutan.bubble = 'おかえり！'; G.gyutan.bubbleT = 2.6; }
 }
-var HUT_PROPS = [[452, 150, 26], [414, 252, 30], [96, 296, 22], [170, 320, 30], [120, 210, 24], [255, 44, 26]];
-var HUT_BED = {x:170, y:320}; /* 小屋のベッド：タップで休める（宿屋と同じ全回復・蘇生）。南西の寝床エリア＝北側と中央の動線を塞がない位置 */
+var HUT_PROPS = [[830, 350, 30], [600, 520, 32], [120, 200, 42], [930, 310, 26], [140, 330, 28], [185, 590, 58], [60, 470, 24], [330, 500, 14], [300, 120, 16], [660, 44, 26]];
+var HUT_BED = {x:185, y:590}; /* 小屋のベッド：タップで休める（宿屋と同じ全回復・蘇生）。南西の寝床エリア＝北側と中央の動線を塞がない位置 */
 function hutResolve(p){
   /* 家具に触れたら押し出すだけにして、移動先（tx/ty）は消さない。
      以前は移動先も消していたため、家具に少し触れただけでその場に止まってしまった */
@@ -4669,12 +4699,14 @@ function stepHut(dt){
   p.x = Math.max(34, Math.min(HUT_W - 34, p.x));
   p.y = Math.max(118, Math.min(HUT_H - 22, p.y));
   hutResolve(p);
+  HUT_CAMX += (hutCamTarget(p) - HUT_CAMX) * Math.min(1, dt * 4);
   stepHutPets(dt);
   if(Math.hypot(p.x - DRESSER.x, p.y - DRESSER.y) < 62 && G.t - (G.dressHintT || -9) > 6){ G.dressHintT = G.t; setMsg('タンスをタップすると着替えられます'); }
   if(Math.hypot(p.x - HUT_BED.x, p.y - HUT_BED.y) < 66 && G.t - (G.bedHintT || -9) > 6){ G.bedHintT = G.t; setMsg('ベッドをタップすると休めます'); }
   if(Math.hypot(p.x - SHELF.x, p.y - SHELF.y) < 62 && G.t - (G.shelfHintT || -9) > 6){ G.shelfHintT = G.t; setMsg('本棚をタップすると冒険の記録が見られます'); }
   if(Math.hypot(p.x - BANK_SPOT.x, p.y - BANK_SPOT.y) < 62 && G.t - (G.bankHintT || -9) > 6){ G.bankHintT = G.t; setMsg('貯金箱をタップするとラテを預けられます'); }
-  if(Math.hypot(p.x - MONITOR_POS.x, p.y - MONITOR_POS.y) < 70 && G.t - (G.monHintT || -9) > 6){ G.monHintT = G.t; setMsg('モニターや床・壁は、タンスの模様替えで変えられます'); }
+  if(Math.abs(p.x - MONITOR_POS.x) < 90 && p.y < 200 && G.t - (G.monHintT || -9) > 6){ G.monHintT = G.t; setMsg('モニターや床・壁は、タンスの模様替えで変えられます'); }
+  if(Math.hypot(p.x - FIRE_POS.x, p.y - FIRE_POS.y) < 84 && G.t - (G.fireHintT || -9) > 6){ G.fireHintT = G.t; setMsg('暖炉をタップしてみてください'); }
   if(p.y > HUT_H - 48 && Math.abs(p.x - HUT_W/2) < 54) exitHut();
 }
 /* ---------- 魔王城の内装（広間＋玉座の部屋） ---------- */
@@ -5003,6 +5035,24 @@ function drawFlame(x, y, s, seed){
   }
 }
 /* フィールドの宿屋：テント＋焚き火＋主人の描画 */
+/* ---------- 暖炉・小屋の家具画像（記録362：魔王様の画像） ---------- */
+var FIRE_FRAME_KEYS = ['hut_fire1', 'hut_fire2', 'hut_fire3', 'hut_fire4', 'hut_fire5'];
+var FIRE_SEQ = [0, 1, 2, 3, 4, 3, 2, 1];
+var HUT_FURNITURE_KEYS = ['hut_fire1', 'hut_fire2', 'hut_fire3', 'hut_fire4', 'hut_fire5', 'hut_bed', 'hut_nest', 'hut_mirror', 'hut_bankbox'];
+function ensureHutFurniture(){ ensureImgBundle('img10', HUT_FURNITURE_KEYS); }
+/* 暖炉を画面座標で描く（5枚を順に切り替えるアニメ）。画像がまだ無ければ false */
+function drawFireplaceAt(sx, sy, h){
+  var im = IMG[FIRE_FRAME_KEYS[FIRE_SEQ[Math.floor((G ? G.t : 0) / 0.32) % FIRE_SEQ.length]]];
+  if(!imgOk(im)) return false;
+  var w = h * (im.naturalWidth / im.naturalHeight);
+  ctx.drawImage(im, sx - w / 2, sy - h, w, h);
+  return true;
+}
+function pokeFireplace(){
+  G.fireBubbleAt = G.t;
+  sfx('flame');
+  setMsg('暖炉「ファイヤー🔥」');
+}
 function drawFieldInn(){
   var def = fieldInnFor(G.area); if(!def) return;
   var x = vx(def.x, def.y), y = vy(def.x, def.y);
@@ -5059,12 +5109,14 @@ function drawFieldInn(){
   ctx.strokeStyle = '#5d4230'; ctx.lineWidth = 2; ctx.strokeRect(x - 88, y - 52, 34, 22);
   ctx.fillStyle = '#fff7e6'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
   ctx.fillText('宿', x - 71, y - 36);
-  /* 焚き火 */
+  /* 焚き火（記録362：全フィールド共通の暖炉デザイン） */
   var fx = x + 52, fy = y + 16;
   groundShadow(fx, fy + 4, 26, 7);
-  ctx.strokeStyle = '#5d4230'; ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.moveTo(fx - 13, fy + 3); ctx.lineTo(fx + 13, fy - 3); ctx.moveTo(fx - 13, fy - 3); ctx.lineTo(fx + 13, fy + 3); ctx.stroke();
-  drawFlame(fx, fy + 2, 0.78, 1.7);
+  if(!drawFireplaceAt(fx, fy + 8, 100)){
+    ctx.strokeStyle = '#5d4230'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(fx - 13, fy + 3); ctx.lineTo(fx + 13, fy - 3); ctx.moveTo(fx - 13, fy - 3); ctx.lineTo(fx + 13, fy + 3); ctx.stroke();
+    drawFlame(fx, fy + 2, 0.78, 1.7);
+  }
 }
 /* 宿の主人は建物とは別の描画物として、自分の足元位置で前後判定する（記録315）。
    建物と一体で描くと、入口に集まった仲間に隠れて見えなくなった（2026-12-16 実機報告） */
@@ -5108,6 +5160,7 @@ function tavernResolve(p){
 }
 function tavernPt(x, y){ return [T_OX + (x - y)*0.5, T_OY + (x + y)*0.25]; }
 function enterTavern(){
+  ensureHutFurniture(); /* 暖炉の画像（記録362） */
   leavePartyForPlaza();
   G.mode = 'tavern';
   var p = G.ctrl; p.x = TAVERN_W/2; p.y = TAVERN_H - 84; p.tx = p.x; p.ty = p.y; p.focus = null; p.walk = 0;
@@ -6102,12 +6155,14 @@ function drawTavernRoom(){
     ctx.fillRect(bx3 - 1.8, sh3[1] - 90, 3.6, 6);
   }
   drawTavernMugRack(sh3, sh4);
-  /* 暖炉（北の壁・東） */
+  /* 暖炉（北の壁・東。記録362：小屋と同じ暖炉デザイン） */
   var fp = tavernPt(806, 0);
-  ctx.fillStyle = '#4a3a30'; ctx.fillRect(fp[0] - 34, fp[1] - 92, 68, 62);
-  ctx.fillStyle = '#241a14'; ctx.fillRect(fp[0] - 24, fp[1] - 78, 48, 48);
-  drawFlame(fp[0], fp[1] - 28, 1.18, 4.2);
-  drawTavernMantel(fp);
+  if(!drawFireplaceAt(fp[0], fp[1] + 2, 150)){
+    ctx.fillStyle = '#4a3a30'; ctx.fillRect(fp[0] - 34, fp[1] - 92, 68, 62);
+    ctx.fillStyle = '#241a14'; ctx.fillRect(fp[0] - 24, fp[1] - 78, 48, 48);
+    drawFlame(fp[0], fp[1] - 28, 1.18, 4.2);
+    drawTavernMantel(fp);
+  }
   /* 店主（カウンターの向こう） */
   drawTavernNpc();
   /* カウンター（奥行きに沿って斜めに描く。横一文字の帯だと店主の体が隠れてしまう） */
@@ -8967,7 +9022,7 @@ function drawHut(){
   ctx.fillText('魔王城の小屋', 0, -68);
   ctx.restore();
 }
-function hutPt(x, y){ return [H_OX + (x - y) * 0.5, H_OY + (x + y) * 0.25]; }
+function hutPt(x, y){ return [hutOX() + (x - y) * 0.5, H_OY + (x + y) * 0.25]; }
 /* 記録297：着せ替え小屋の内装をさらに作り込む（三角旗・窓のカーテンと花・
    絨毯の模様・衣装ラック・姿見・裁縫かご・フロアランプ・鉢植え／
    装飾のみで当たり判定なし） */
@@ -9175,97 +9230,99 @@ function drawHutRoom(){
   }
   drawHutBunting();
   /* 窓（月明かり） */
-  var win = hutPt(70, 0);
+  var win = hutPt(140, 0);
   ctx.fillStyle = '#bcd6f5'; ctx.fillRect(win[0] - 24, win[1] - 96, 48, 56);
   ctx.strokeStyle = '#4a3826'; ctx.lineWidth = 4; ctx.strokeRect(win[0] - 24, win[1] - 96, 48, 56);
   ctx.beginPath(); ctx.moveTo(win[0], win[1] - 96); ctx.lineTo(win[0], win[1] - 40); ctx.moveTo(win[0] - 24, win[1] - 68); ctx.lineTo(win[0] + 24, win[1] - 68); ctx.stroke();
   drawHutWindowDressing(win);
-  /* 暖炉 */
-  var fp = hutPt(452, 0);
-  ctx.fillStyle = '#4a3a30'; ctx.fillRect(fp[0] - 34, fp[1] - 92, 68, 62);
-  ctx.fillStyle = '#241a14'; ctx.fillRect(fp[0] - 24, fp[1] - 78, 48, 48);
-  ctx.fillStyle = '#3a2618';
-  ctx.beginPath(); ctx.ellipse(fp[0] - 8, fp[1] - 31, 15, 4.6, 0.25, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(fp[0] + 9, fp[1] - 29, 14, 4.4, -0.2, 0, Math.PI * 2); ctx.fill();
-  drawFlame(fp[0], fp[1] - 28, 1.18, 7.9);
+  /* 暖炉は地面置きになった（記録362）。描画は家具の並びの中で行う */
   /* 窓からの月明かり */
   ctx.fillStyle = 'rgba(188,214,245,0.10)';
   ctx.beginPath(); ctx.moveTo(win[0] - 24, win[1] - 40); ctx.lineTo(win[0] + 24, win[1] - 40); ctx.lineTo(win[0] + 96, win[1] + 128); ctx.lineTo(win[0] + 6, win[1] + 128); ctx.closePath(); ctx.fill();
   /* 説明の看板は西の壁へ移した（この場所だと本棚と重なって文字が読めなかった）。描画は家具の後（下の方） */
   /* ラグ */
-  var rc = hutPt(HUT_W/2, HUT_H/2 + 36);
-  ctx.fillStyle = 'rgba(130,44,64,0.6)'; ctx.beginPath(); ctx.ellipse(rc[0], rc[1], 96, 42, 0, 0, 7); ctx.fill();
+  var rc = hutPt(HUT_W/2, HUT_H/2 + 40);
+  ctx.fillStyle = 'rgba(130,44,64,0.6)'; ctx.beginPath(); ctx.ellipse(rc[0], rc[1], 130, 56, 0, 0, 7); ctx.fill();
   ctx.strokeStyle = 'rgba(255,217,77,0.55)'; ctx.lineWidth = 2; ctx.stroke();
   drawHutRugPattern(rc);
-  drawHutClothesRack(hutPt(10, 380));
-  drawHutPlant(hutPt(80, 90));
-  /* モンスターの寝床（西の隅） */
-  var nest = hutPt(96, 296);
-  ctx.fillStyle = '#c9a86a'; ctx.beginPath(); ctx.ellipse(nest[0], nest[1], 52, 22, 0, 0, 7); ctx.fill();
-  ctx.strokeStyle = '#a8894f'; ctx.lineWidth = 2;
-  for(var ns = -2; ns <= 2; ns++){ ctx.beginPath(); ctx.moveTo(nest[0] - 40, nest[1] + ns * 6); ctx.quadraticCurveTo(nest[0], nest[1] + ns * 6 - 7, nest[0] + 40, nest[1] + ns * 6); ctx.stroke(); }
+  drawHutClothesRack(hutPt(60, 470));
+  drawHutPlant(hutPt(300, 120));
+  /* ペットの寝床（記録362：魔王様の画像） */
+  var nest = hutPt(NEST_POS.x, NEST_POS.y);
+  if(imgOk(IMG.hut_nest)){ var nw2 = 190, nh2 = nw2 * IMG.hut_nest.naturalHeight / IMG.hut_nest.naturalWidth; ctx.drawImage(IMG.hut_nest, nest[0] - nw2/2, nest[1] - nh2 + 16, nw2, nh2); }
+  else { ctx.fillStyle = '#c9a86a'; ctx.beginPath(); ctx.ellipse(nest[0], nest[1], 52, 22, 0, 0, 7); ctx.fill(); }
   ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText('モンスターの寝床', nest[0], nest[1] - 30);
+  ctx.fillText('ペットの寝床', nest[0], nest[1] - 104);
   /* 本棚（北の壁） */
-  var bs = hutPt(255, 0);
+  var bs = hutPt(SHELF.x, 0);
   ctx.fillStyle = '#5d4230'; ctx.fillRect(bs[0] - 44, bs[1] - 100, 88, 62);
   ctx.fillStyle = '#7d5f3e'; ctx.fillRect(bs[0] - 40, bs[1] - 96, 80, 54);
   var bookCols = ['#a33a3d', '#3a6ea3', '#3f8a4f', '#c9a227', '#7a4a8a', '#a35a44', '#4a7a8a', '#8a4a5a'];
   for(var bk = 0; bk < 8; bk++){ ctx.fillStyle = bookCols[bk]; ctx.fillRect(bs[0] - 36 + bk * 9.5, bs[1] - 92, 7, 22 + (bk % 3) * 3); }
   for(var bk2 = 0; bk2 < 8; bk2++){ ctx.fillStyle = bookCols[(bk2 + 3) % 8]; ctx.fillRect(bs[0] - 36 + bk2 * 9.5, bs[1] - 64, 7, 20 + (bk2 % 2) * 4); }
   ctx.fillStyle = '#5d4230'; ctx.fillRect(bs[0] - 40, bs[1] - 68, 80, 4);
-  /* モニター（記録360：お部屋づくり） */
-  var mp = hutPt(MONITOR_POS.x, MONITOR_POS.y);
-  ctx.fillStyle = '#3a2c20'; ctx.fillRect(mp[0] - 30, mp[1] - 12, 60, 9);
-  ctx.fillStyle = '#4a3826'; ctx.fillRect(mp[0] - 6, mp[1] - 22, 12, 12);
-  ctx.fillStyle = '#17171f'; ctx.fillRect(mp[0] - 45, mp[1] - 72, 90, 52);
-  ctx.fillStyle = '#2c2c3a'; ctx.fillRect(mp[0] - 42, mp[1] - 69, 84, 46);
-  drawMonitorScreen(mp[0] - 40, mp[1] - 67, 80, 42);
+  /* モニター（記録362：大きく壁掛けに） */
+  var mp = hutPt(MONITOR_POS.x, 0);
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(mp[0] - 92 + 7, mp[1] - 122 + 9, 184, 116);
+  ctx.fillStyle = '#17171f'; ctx.fillRect(mp[0] - 92, mp[1] - 122, 184, 116);
+  ctx.fillStyle = '#2c2c3a'; ctx.fillRect(mp[0] - 86, mp[1] - 116, 172, 104);
+  drawMonitorScreen(mp[0] - 83, mp[1] - 113, 166, 98);
   ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText('モニター', mp[0], mp[1] + 8);
+  ctx.fillText('モニター', mp[0], mp[1] + 12);
   /* 薬草の棚（北の壁・東寄り） */
-  var hs = hutPt(362, 0);
+  var hs = hutPt(830, 0);
   ctx.fillStyle = '#5d4230'; ctx.fillRect(hs[0] - 30, hs[1] - 84, 60, 6);
   ctx.fillStyle = '#3f8a4f'; ctx.beginPath(); ctx.ellipse(hs[0] - 16, hs[1] - 92, 9, 6, 0, 0, 7); ctx.fill();
   ctx.fillStyle = '#7ec850'; ctx.beginPath(); ctx.ellipse(hs[0] - 10, hs[1] - 96, 6, 5, 0, 0, 7); ctx.fill();
   ctx.fillStyle = '#bcd6f5'; ctx.fillRect(hs[0] + 6, hs[1] - 98, 9, 14);
   ctx.fillStyle = '#e88ab0'; ctx.fillRect(hs[0] + 20, hs[1] - 95, 8, 11);
-  drawHutFullMirror(hutPt(340, 160));
+  /* 立ち鏡（記録362：魔王様の画像） */
+  var mr = hutPt(930, 310);
+  if(imgOk(IMG.hut_mirror)){ var mh2 = 176, mw2 = mh2 * IMG.hut_mirror.naturalWidth / IMG.hut_mirror.naturalHeight; ctx.drawImage(IMG.hut_mirror, mr[0] - mw2/2, mr[1] - mh2, mw2, mh2); }
+  else drawHutFullMirror(mr);
   /* 薪の束（暖炉のそば） */
-  var fw = hutPt(398, 52);
+  var fw = hutPt(200, 260);
   ctx.fillStyle = '#7d5a38';
   ctx.beginPath(); ctx.ellipse(fw[0], fw[1], 20, 8, 0.2, 0, 7); ctx.fill();
   ctx.beginPath(); ctx.ellipse(fw[0] + 4, fw[1] - 9, 19, 8, -0.15, 0, 7); ctx.fill();
   ctx.fillStyle = '#c9a86a';
   ctx.beginPath(); ctx.ellipse(fw[0] - 16, fw[1] - 4, 5, 5, 0, 0, 7); ctx.fill();
   ctx.beginPath(); ctx.ellipse(fw[0] + 20, fw[1] - 12, 5, 5, 0, 0, 7); ctx.fill();
-  drawHutFloorLamp(hutPt(250, 330));
-  /* ベッド（西） */
+  drawHutFloorLamp(hutPt(330, 500));
+  /* ベッド（記録362：魔王様の画像・回復は無料） */
   var bd = hutPt(HUT_BED.x, HUT_BED.y);
-  ctx.fillStyle = '#5d4230'; ctx.fillRect(bd[0] - 34, bd[1] - 6, 68, 10);
-  ctx.fillStyle = '#7a4a6e'; ctx.beginPath(); ctx.ellipse(bd[0], bd[1] - 8, 40, 15, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = '#8e5a82'; ctx.beginPath(); ctx.ellipse(bd[0] - 4, bd[1] - 10, 34, 12, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = '#f2ead8'; ctx.beginPath(); ctx.ellipse(bd[0] - 22, bd[1] - 13, 12, 7, 0, 0, 7); ctx.fill();
+  if(imgOk(IMG.hut_bed)){ var bw2 = 215, bh2 = bw2 * IMG.hut_bed.naturalHeight / IMG.hut_bed.naturalWidth; ctx.drawImage(IMG.hut_bed, bd[0] - bw2/2, bd[1] - bh2 + 16, bw2, bh2); }
+  else { ctx.fillStyle = '#5d4230'; ctx.fillRect(bd[0] - 34, bd[1] - 6, 68, 10); ctx.fillStyle = '#7a4a6e'; ctx.beginPath(); ctx.ellipse(bd[0], bd[1] - 8, 40, 15, 0, 0, 7); ctx.fill(); }
   ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText('ベッド', bd[0], bd[1] - 30);
-  /* テーブル（東） */
-  var tb = hutPt(414, 252);
+  ctx.fillText('ベッド', bd[0], bd[1] - 172);
+  /* 暖炉（記録362：地面置き・5枚アニメ。タップで「ファイヤー🔥」） */
+  var fpp = hutPt(FIRE_POS.x, FIRE_POS.y);
+  if(!drawFireplaceAt(fpp[0], fpp[1] + 6, 178)){
+    ctx.fillStyle = '#4a3a30'; ctx.fillRect(fpp[0] - 34, fpp[1] - 92, 68, 92);
+    ctx.fillStyle = '#241a14'; ctx.fillRect(fpp[0] - 24, fpp[1] - 78, 48, 60);
+    drawFlame(fpp[0], fpp[1] - 16, 1.18, 7.9);
+  }
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('暖炉', fpp[0], fpp[1] - 184);
+  /* テーブル（中央） */
+  var tb = hutPt(600, 520);
   ctx.fillStyle = '#6e5138'; ctx.fillRect(tb[0] - 8, tb[1] + 2, 6, 20); ctx.fillRect(tb[0] + 34, tb[1] + 12, 6, 20);
   ctx.fillStyle = '#96754f'; ctx.beginPath(); ctx.ellipse(tb[0] + 14, tb[1] + 2, 52, 20, 0, 0, 7); ctx.fill();
   ctx.fillStyle = '#ffd94d'; ctx.beginPath(); ctx.ellipse(tb[0] + 2, tb[1] - 2, 7, 4, 0, 0, 7); ctx.fill();
   /* テーブルの上の本 */
   ctx.fillStyle = '#a33a3d'; ctx.fillRect(tb[0] + 22, tb[1] - 12, 21, 6);
   ctx.fillStyle = '#3a6ea3'; ctx.fillRect(tb[0] + 24, tb[1] - 5, 18, 5);
-  drawHutSewingBasket(hutPt(470, 320));
-  /* 説明の看板（西の壁）：本棚・窓と重ならない場所に置き、家具より後に描く */
-  ctx.fillStyle = '#8a6a4a'; ctx.fillRect(28, 146, 176, 82);
-  ctx.strokeStyle = '#5d4230'; ctx.lineWidth = 5; ctx.strokeRect(28, 146, 176, 82);
+  drawHutSewingBasket(hutPt(690, 590));
+  /* 説明の看板（入口のそば）：家具より後に描く */
+  var sg = hutPt(700, 720);
+  ctx.fillStyle = '#8a6a4a'; ctx.fillRect(sg[0] - 88, sg[1] - 96, 176, 82);
+  ctx.strokeStyle = '#5d4230'; ctx.lineWidth = 5; ctx.strokeRect(sg[0] - 88, sg[1] - 96, 176, 82);
   ctx.fillStyle = '#fff7e6'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText('魔王っちで卒業した', 116, 172);
-  ctx.fillText('モンスターたちが', 116, 190);
-  ctx.fillText('小屋に集まっています', 116, 208);
+  ctx.fillText('魔王っちで卒業した', sg[0], sg[1] - 70);
+  ctx.fillText('モンスターたちが', sg[0], sg[1] - 52);
+  ctx.fillText('小屋に集まっています', sg[0], sg[1] - 34);
   ctx.font = 'bold 11px sans-serif'; ctx.fillStyle = '#ffd94d';
-  ctx.fillText('ベッドで休めます', 116, 224);
+  ctx.fillText('ベッドで休めます', sg[0], sg[1] - 18);
   /* 出口（南の赤いマット） */
   var d0 = hutPt(HUT_W/2 - 46, HUT_H), d1 = hutPt(HUT_W/2 + 46, HUT_H), d2 = hutPt(HUT_W/2 + 46, HUT_H - 38), d3 = hutPt(HUT_W/2 - 46, HUT_H - 38);
   ctx.fillStyle = '#a33a3d';
@@ -9284,19 +9341,20 @@ function drawHutRoom(){
   circle(dr[0] - 14, dr[1] - 6, 2.2, '#ffd94d'); circle(dr[0] + 14, dr[1] - 6, 2.2, '#ffd94d');
   ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
   ctx.fillText('着替え', dr[0], dr[1] - 72);
-  /* 貯金箱（記録359） */
+  /* 貯金箱（記録362：魔王様の画像） */
   var bk = hutPt(BANK_SPOT.x, BANK_SPOT.y);
-  ctx.fillStyle = '#6e5138'; ctx.fillRect(bk[0] - 24, bk[1] - 26, 48, 28);
-  ctx.fillStyle = '#8a6a4a'; ctx.fillRect(bk[0] - 24, bk[1] - 32, 48, 10);
-  ctx.fillStyle = '#ffd94d'; ctx.fillRect(bk[0] - 3, bk[1] - 32, 6, 34);
+  if(imgOk(IMG.hut_bankbox)){ var cw2 = 92, ch2 = cw2 * IMG.hut_bankbox.naturalHeight / IMG.hut_bankbox.naturalWidth; ctx.drawImage(IMG.hut_bankbox, bk[0] - cw2/2, bk[1] - ch2 + 8, cw2, ch2); }
+  else { ctx.fillStyle = '#6e5138'; ctx.fillRect(bk[0] - 24, bk[1] - 26, 48, 28); ctx.fillStyle = '#8a6a4a'; ctx.fillRect(bk[0] - 24, bk[1] - 32, 48, 10); ctx.fillStyle = '#ffd94d'; ctx.fillRect(bk[0] - 3, bk[1] - 32, 6, 34); }
   ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText('貯金箱', bk[0], bk[1] - 40);
+  ctx.fillText('貯金箱', bk[0], bk[1] - 94);
   /* 主人公と小屋のペットたち（記録359：卒業ペットが集まる） */
   var hutDraw = [G.ctrl];
   if(G.hutPets) for(var hpi = 0; hpi < G.hutPets.length; hpi++) hutDraw.push(G.hutPets[hpi]);
   hutDraw.sort(function(a, b){ return (a.x + a.y) - (b.x + b.y); });
   for(var hdi = 0; hdi < hutDraw.length; hdi++){ var hd = hutDraw[hdi]; drawChibi(hd);
     if(hd.key && G.monster && hd.key === G.monster.gkey){ var hpt2 = hutPt(hd.x, hd.y); ctx.fillStyle = '#ffd94d'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('★', hpt2[0], hpt2[1] - 62); } }
+  /* 暖炉の吹き出し（記録362） */
+  if(G.fireBubbleAt && G.t - G.fireBubbleAt < 1.7){ var fbp = hutPt(FIRE_POS.x, FIRE_POS.y); drawBubble(fbp[0], fbp[1] - 192, 'ファイヤー🔥', 1.7 - (G.t - G.fireBubbleAt)); }
   /* 部屋名 */
   ctx.fillStyle = '#fff'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
   ctx.fillText('魔王城の小屋', W/2, 40);
@@ -12225,7 +12283,7 @@ function mpPeerDrawList(draws){
 /* テスト用ハンドル */
 var TEX_STATS = {rock:0, earth:0, steps:0};
 window.__BR = { get G(){ return G; }, IMG:IMG, freshGame:freshGame, step:step, enterBoss:enterBoss, gateHit:gateHit, GATE_TRIG:GATE_TRIG, knightDown:knightDown,
-  hurtMember:hurtMember, hitEnemy:hitEnemy, attackIsMagic:attackIsMagic, memberAtkBase:memberAtkBase, allocMdefOf:allocMdefOf, groundImg: groundImg, groundPaintingFor: groundPaintingFor, ensureImgBundle: ensureImgBundle, loadProgress: loadProgress, LOAD_KEYS: LOAD_KEYS, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, GATE4:GATE4, GATE4_BACK:GATE4_BACK, SEKIMON:SEKIMON, SENTRY:SENTRY, startSentryDialog:startSentryDialog, spawnRoadMobs:spawnRoadMobs, TREES4:TREES4, PROPS4:PROPS4, TREES_P:TREES_P, TCOLS4:TCOLS4, GATE5:GATE5, GATE5_BACK:GATE5_BACK, CAPITAL_GATE:CAPITAL_GATE, spawnCapitalMobs:spawnCapitalMobs, TREES5:TREES5, PROPS5:PROPS5, separateParty:separateParty, MOB_TYPES:MOB_TYPES, MOB_SPR:MOB_SPR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, PLAZA_GATE:PLAZA_GATE, PLAZA_BACK:PLAZA_BACK, TAVERN_DOOR:TAVERN_DOOR, FOUNTAIN:FOUNTAIN, TAVERN_NPC:TAVERN_NPC, TAVERN_W:TAVERN_W, TAVERN_H:TAVERN_H, enterTavern:enterTavern, exitTavern:exitTavern, TAVERN_ENTRY:TAVERN_ENTRY, TAVERN_GEOM:TAVERN_GEOM, plazaBldBlocked:plazaBldBlocked, wallBlocksFor:wallBlocksFor, startTavernDialog:startTavernDialog, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, startLatekoWarpDialog:startLatekoWarpDialog, openWarpChoice:openWarpChoice, warpChoose:warpChoose, advChoose:advChoose, openAdvChoice:openAdvChoice, eligibleAdvMember:eligibleAdvMember, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, customSave:customSave, customDef:customDef, selectCustomChibi:selectCustomChibi, registerCustomChibi:registerCustomChibi, chooseCustomClass:chooseCustomClass, verifyPetgenImage:verifyPetgenImage, verifyPetgenFull:verifyPetgenFull, customSheetFromFile:customSheetFromFile, customFlipX:customFlipX, presetFlipX:presetFlipX, onCustomFile:onCustomFile, customReg:customReg, CUSTOM_KEY:CUSTOM_KEY, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack, FINISHERS:FINISHERS, stepFinSeq:stepFinSeq, bossBodyRed:bossBodyRed, bossAtkMul:bossAtkMul, bossStateLabels:bossStateLabels, readingOrder:readingOrder, drawBossOverlay:drawBossOverlay, LEAVE_REASONS:LEAVE_REASONS, leavePartyForPlaza:leavePartyForPlaza, rejoinPartyFromPlaza:rejoinPartyFromPlaza, REJOIN_LINES:REJOIN_LINES, spendLate:spendLate, getLate:getLate, AREA_W:AREA_W, AREA_H:AREA_H, PLAZA_BUILDINGS:PLAZA_BUILDINGS, ONLINE_GATE:ONLINE_GATE, shopDoor:shopDoor, shopState:shopState, openShop:openShop, closeShop:closeShop, renderShop:renderShop, buyItem:buyItem, buyWeapon:buyWeapon, buyArmor:buyArmor, SHOP_WEAPONS:SHOP_WEAPONS, ARMORS:ARMORS, SHOP_SAVE:SHOP_SAVE, armorOf:armorOf, applyArmor:applyArmor, equipArmor:equipArmor, allWeapons:allWeapons, isShopWeapon:isShopWeapon, POTION_MAX:POTION_MAX, ANTIDOTE_MAX:ANTIDOTE_MAX, applyPoison:applyPoison, stepPoison:stepPoison, useAntidoteOn:useAntidoteOn, anyPoisoned:anyPoisoned, innState:innState, openInn:openInn, closeInn:closeInn, makeTransferCode:makeTransferCode, applyTransferCode:applyTransferCode, TRANSFER_KEYS:TRANSFER_KEYS, areaHudName:areaHudName, AREA_HUD_NAMES:AREA_HUD_NAMES, AREA_REC_LV:AREA_REC_LV, areaRecLv:areaRecLv, stepPlazaAnimals:stepPlazaAnimals, makePlazaAnimals:makePlazaAnimals, BIRD_PERCHES:BIRD_PERCHES, MP:MP, mpTick:mpTick, mpCurArea:mpCurArea, mpConnect:mpConnect, mpJoin:mpJoin, mpLeave:mpLeave, mpSendChat:mpSendChat, mpLogPush:mpLogPush, mpOpenPrompt:mpOpenPrompt, mpClosePrompt:mpClosePrompt, mpCancelPrompt:mpCancelPrompt, mpHandleMsg:mpHandleMsg, mpAddPeer:mpAddPeer, mpPeerList:mpPeerList, drawPeer:drawPeer, mpMyAvatar:mpMyAvatar, MP_PRESETS:MP_PRESETS, mpSendPreset:mpSendPreset, MP_CUSTOM:MP_CUSTOM, get MP_ORDER(){ return MP_ORDER; }, MP_ORDER_KEY:MP_ORDER_KEY, MP_CUSTOM_MAX:MP_CUSTOM_MAX, MP_CUSTOM_LEN:MP_CUSTOM_LEN, MP_CUSTOM_KEY:MP_CUSTOM_KEY, mpCustomSaveAt:mpCustomSaveAt, mpCustomDeleteAt:mpCustomDeleteAt, mpToggleCustomPanel:mpToggleCustomPanel, get MP_CUSTOM_OPEN(){ return MP_CUSTOM_OPEN; }, RD:RD, enterRaid:enterRaid, exitRaid:exitRaid, enterRaidField:enterRaidField, isRaid:isRaid, RAID_FIELDS:RAID_FIELDS, RAID_NEXT:RAID_NEXT, raidRevive:raidRevive, RAID_EXIT:RAID_EXIT, weaponDispName:weaponDispName, weaponDispDesc:weaponDispDesc, skillDefFor:skillDefFor, playerSkillDef:playerSkillDef, MAGIC_WEAPON_NAMES:MAGIC_WEAPON_NAMES, cleanAlphaBorder:cleanAlphaBorder, npcCleanImg:npcCleanImg, castlePlaceParty:castlePlaceParty, CASTLE_TOASTER:CASTLE_TOASTER, pokeToaster:pokeToaster, GROUP_PRESETS:GROUP_PRESETS, groupPresetUnlocked:groupPresetUnlocked, castleDims:castleDims, cW:cW, cH:cH, THRONE_W:THRONE_W, THRONE_H:THRONE_H, mpFinCast:mpFinCast, raidOnState:raidOnState, stepRaidSync:stepRaidSync, drawRaidBoss:drawRaidBoss, raidTetherLimit:raidTetherLimit, tavernInfoState:tavernInfoState, openTavernInfo:openTavernInfo, closeTavernInfo:closeTavernInfo, tavernInfoHtml:tavernInfoHtml, loadBossBest:loadBossBest, recordBossClear:recordBossClear, fmtFightTime:fmtFightTime, BOSS_BEST_KEY:BOSS_BEST_KEY, TAVERN_PATRONS:TAVERN_PATRONS, TAVERN_RUMORS:TAVERN_RUMORS, LEGEND_RECORDS:LEGEND_RECORDS, startPatronDialog:startPatronDialog, tavernResolve:tavernResolve, TAVERN_TABLES:TAVERN_TABLES, TAVERN_BARRELS:TAVERN_BARRELS, TAVERN_BOARD:TAVERN_BOARD, tavernCamUpdate:tavernCamUpdate, drawSignGlyph:drawSignGlyph, collide:collide, desiredBgm:desiredBgm, syncSceneBgm:syncSceneBgm, SCENE_KEYS:SCENE_KEYS, SCENE_PARTS:SCENE_PARTS, ensureSceneTrack:ensureSceneTrack, decodeSceneBuf:decodeSceneBuf, HUT_BODY:HUT_BODY, hutResolve:hutResolve, HUT_PROPS:HUT_PROPS, gateState:gateState, openGateChoice:openGateChoice, gateChoose:gateChoose, innRest:innRest, INN_REST_COST:INN_REST_COST, gainPartyXp:gainPartyXp, xpNext:xpNext, LV_CAP:LV_CAP, LEVELS:LEVELS, LEVEL_BAK_KEY:LEVEL_BAK_KEY, parseLevels:parseLevels, levelScore:levelScore, saveLevels:saveLevels, levelOf:levelOf, allocStat:allocStat, respecAlloc:respecAlloc, allocCritRate:allocCritRate, allocCdrRate:allocCdrRate, applyLevelStats:applyLevelStats, MOB_XP:MOB_XP, ITEMS_KEY:ITEMS_KEY, saveItems:saveItems, loadItems:loadItems, bossDie:bossDie, SMITH:SMITH, smithLevel:smithLevel, smithUpgrade:smithUpgrade, smithBonusOf:smithBonusOf, SMITH_COSTS:SMITH_COSTS, WEAPONS:WEAPONS, armorClassOf:armorClassOf, weaponClassOf:weaponClassOf, armorDefOf:armorDefOf, shopWeaponFor:shopWeaponFor, ARMORS:ARMORS, SHOP_WEAPONS:SHOP_WEAPONS, buyArmor:buyArmor, shopState:shopState, renderShop:renderShop, openShop:openShop, spirePowerLv:spirePowerLv, stepBossAdds:stepBossAdds, BOSS_ADD_PROFILE:BOSS_ADD_PROFILE, bossAddProfile:bossAddProfile, hitBossAdd:hitBossAdd, nearestBossAdd:nearestBossAdd, currentFocusPoint:currentFocusPoint, FIELD_INNS:FIELD_INNS, fieldInnFor:fieldInnFor, fieldInnObj:fieldInnObj, startFieldInn:startFieldInn, stepInnKeeper:stepInnKeeper, fieldInnObj:fieldInnObj, INN_KEEPER_LINES:INN_KEEPER_LINES, HUT_BED:HUT_BED, bossBufLoad:bossBufLoad, trimSceneBufs:trimSceneBufs, drawFieldInn:drawFieldInn, drawFieldInnKeeper:drawFieldInnKeeper, canFly:canFly, setAir:setAir, airborne:airborne, stepFlight:stepFlight, fireEnemyBolt:fireEnemyBolt, stepEprojs:stepEprojs, flightAreaBlocked:flightAreaBlocked, spawnMob:spawnMob, stepMobs:stepMobs, stepBossEntity:stepBossEntity, bossActive:bossActive, bossEverDown:bossEverDown, saveProgress:saveProgress, loadProgressRaw:loadProgressRaw, restoreProgress:restoreProgress, PROGRESS_KEY:PROGRESS_KEY, BOSS_RESPAWN_MS:BOSS_RESPAWN_MS, recordBossClear:recordBossClear, companionSay:companionSay, stepChatter:stepChatter, CHAT_LINES:CHAT_LINES, RARE_CHAT_LINES:RARE_CHAT_LINES, chatCandidates:chatCandidates, auRebuild:auRebuild, auResume:auResume, killMob:killMob, fireProjectile:fireProjectile, stepProjectiles:stepProjectiles, stepBoomerangProj:stepBoomerangProj, stepCompanion:stepCompanion, bossCompanion:bossCompanion, deployCircle:deployCircle, stepPoison:stepPoison, stepSkills:stepSkills, stepMonster:stepMonster, npcAutoSlash:npcAutoSlash, castHealManual:castHealManual, addLate:addLate, dataUriToAB:dataUriToAB, alertCallout:alertCallout, ALERT_LINES:ALERT_LINES, spokenName:spokenName, GATE_A:GATE_A, GATE_A_BACK:GATE_A_BACK, GATE_B:GATE_B, GATE_B_BACK:GATE_B_BACK, spawnFieldAMobs:spawnFieldAMobs, spawnFieldBMobs:spawnFieldBMobs, SERO_SPOT:SERO_SPOT, GATE_C:GATE_C, GATE_C_BACK:GATE_C_BACK, GATE_D:GATE_D, GATE_D_BACK:GATE_D_BACK, GATE_E:GATE_E, COHA_SPOT:COHA_SPOT, spawnForestMobs:spawnForestMobs, spawnTowerMobs:spawnTowerMobs, TREES8:TREES8, TREES9:TREES9, knightDown:knightDown, openStory:openStory, advanceStory:advanceStory, backStory:backStory, closeStory:closeStory, STORY_PAGES:STORY_PAGES, spawnCoinFx:spawnCoinFx, stepCoinFx:stepCoinFx, healCastOn:healCastOn, storySeen:storySeen, HUT_DOOR:HUT_DOOR, setCtrl:setCtrl, bossMusicState:bossMusicState, nextBossKind:nextBossKind, setNotice:setNotice, moveToward:moveToward, TREES2:TREES2, PROPS2:PROPS2, setBossAlwaysRespawn:setBossAlwaysRespawn, get BOSS_ALWAYS_RESPAWN(){ return BOSS_ALWAYS_RESPAWN; }, MIDBOSS_DEFS:MIDBOSS_DEFS, midbossActive:midbossActive, recordMidbossKill:recordMidbossKill, maybeSpawnMidboss:maybeSpawnMidboss, loadMidboss:loadMidboss, loadQuest:loadQuest, offerQuest:offerQuest, stepSpireBoss:stepSpireBoss, breakBarrier:breakBarrier, castBarrierBreak:castBarrierBreak, drawMagicCircle:drawMagicCircle, drawFlame:drawFlame, openPetRename:openPetRename, openHealPicker:openHealPicker, closeHealPicker:closeHealPicker, useHealOn:useHealOn, healPickState:healPickState, castTauntManual:castTauntManual, fireTaunt:fireTaunt, stepTaunt:stepTaunt, castHealManual:castHealManual, closePetRename:closePetRename, applyPetRename:applyPetRename, PET_NAME_KEY:PET_NAME_KEY, PET_CHOICE_KEY:PET_CHOICE_KEY, loadGraduates:loadGraduates, chosenGraduate:chosenGraduate, petInField:petInField, buildHutPets:buildHutPets, stepHutPets:stepHutPets, openPetPick:openPetPick, chooseHutPet:chooseHutPet, petHutPet:petHutPet, NAME_META_KEY:NAME_META_KEY, NAME_COST:NAME_COST, loadNameMeta:loadNameMeta, nameChangeState:nameChangeState, openNameChange:openNameChange, applyNameChange:applyNameChange, BANK_KEY:BANK_KEY, loadBank:loadBank, bankDeposit:bankDeposit, bankWithdraw:bankWithdraw, renderRecords:renderRecords, openRecords:openRecords, SHELF:SHELF, BANK_SPOT:BANK_SPOT, gameOver:gameOver, ROOM_KEY:ROOM_KEY, ROOM_IMG_KEYS:ROOM_IMG_KEYS, loadRoom:loadRoom, setRoomPart:setRoomPart, clearRoomImage:clearRoomImage, roomImage:roomImage, openRoomOv:openRoomOv, renderRoomOv:renderRoomOv, MONITOR_POS:MONITOR_POS, FLOOR_THEMES:FLOOR_THEMES, WALL_THEMES:WALL_THEMES, petNameOverride:petNameOverride, trickleSpawn:trickleSpawn, healAmountFor:healAmountFor, bossRespawnMs:bossRespawnMs, advUnlockedOf:advUnlockedOf, advActionMember:advActionMember, petCry:petCry, MON_CRIES:MON_CRIES, openFleeConfirm:openFleeConfirm, closeFleeConfirm:closeFleeConfirm, maouPresetUnlocked:maouPresetUnlocked, presetListForPicker:presetListForPicker, drawAdvAura:drawAdvAura, ADV_JOBS:ADV_JOBS, advJobOf:advJobOf, advJobIdOf:advJobIdOf, advDefOf:advDefOf, advBranchesFor:advBranchesFor, startAdvCeremony:startAdvCeremony, openAdvDecide:openAdvDecide, openAdvInfo:openAdvInfo, closeAdvInfo:closeAdvInfo, fleeBoss:fleeBoss, useSeal:useSeal, SEAL_MAX:SEAL_MAX, isAdvanced:isAdvanced, ADV_LV:ADV_LV, roleLabel:roleLabel, rangeTagFor:rangeTagFor, applyWeapon:applyWeapon, bossStateLabels2:bossStateLabels, enterHut:enterHut, exitHut:exitHut,
+  hurtMember:hurtMember, hitEnemy:hitEnemy, attackIsMagic:attackIsMagic, memberAtkBase:memberAtkBase, allocMdefOf:allocMdefOf, groundImg: groundImg, groundPaintingFor: groundPaintingFor, ensureImgBundle: ensureImgBundle, loadProgress: loadProgress, LOAD_KEYS: LOAD_KEYS, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, GATE4:GATE4, GATE4_BACK:GATE4_BACK, SEKIMON:SEKIMON, SENTRY:SENTRY, startSentryDialog:startSentryDialog, spawnRoadMobs:spawnRoadMobs, TREES4:TREES4, PROPS4:PROPS4, TREES_P:TREES_P, TCOLS4:TCOLS4, GATE5:GATE5, GATE5_BACK:GATE5_BACK, CAPITAL_GATE:CAPITAL_GATE, spawnCapitalMobs:spawnCapitalMobs, TREES5:TREES5, PROPS5:PROPS5, separateParty:separateParty, MOB_TYPES:MOB_TYPES, MOB_SPR:MOB_SPR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, PLAZA_GATE:PLAZA_GATE, PLAZA_BACK:PLAZA_BACK, TAVERN_DOOR:TAVERN_DOOR, FOUNTAIN:FOUNTAIN, TAVERN_NPC:TAVERN_NPC, TAVERN_W:TAVERN_W, TAVERN_H:TAVERN_H, enterTavern:enterTavern, exitTavern:exitTavern, TAVERN_ENTRY:TAVERN_ENTRY, TAVERN_GEOM:TAVERN_GEOM, plazaBldBlocked:plazaBldBlocked, wallBlocksFor:wallBlocksFor, startTavernDialog:startTavernDialog, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, startLatekoWarpDialog:startLatekoWarpDialog, openWarpChoice:openWarpChoice, warpChoose:warpChoose, advChoose:advChoose, openAdvChoice:openAdvChoice, eligibleAdvMember:eligibleAdvMember, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, customSave:customSave, customDef:customDef, selectCustomChibi:selectCustomChibi, registerCustomChibi:registerCustomChibi, chooseCustomClass:chooseCustomClass, verifyPetgenImage:verifyPetgenImage, verifyPetgenFull:verifyPetgenFull, customSheetFromFile:customSheetFromFile, customFlipX:customFlipX, presetFlipX:presetFlipX, onCustomFile:onCustomFile, customReg:customReg, CUSTOM_KEY:CUSTOM_KEY, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack, FINISHERS:FINISHERS, stepFinSeq:stepFinSeq, bossBodyRed:bossBodyRed, bossAtkMul:bossAtkMul, bossStateLabels:bossStateLabels, readingOrder:readingOrder, drawBossOverlay:drawBossOverlay, LEAVE_REASONS:LEAVE_REASONS, leavePartyForPlaza:leavePartyForPlaza, rejoinPartyFromPlaza:rejoinPartyFromPlaza, REJOIN_LINES:REJOIN_LINES, spendLate:spendLate, getLate:getLate, AREA_W:AREA_W, AREA_H:AREA_H, PLAZA_BUILDINGS:PLAZA_BUILDINGS, ONLINE_GATE:ONLINE_GATE, shopDoor:shopDoor, shopState:shopState, openShop:openShop, closeShop:closeShop, renderShop:renderShop, buyItem:buyItem, buyWeapon:buyWeapon, buyArmor:buyArmor, SHOP_WEAPONS:SHOP_WEAPONS, ARMORS:ARMORS, SHOP_SAVE:SHOP_SAVE, armorOf:armorOf, applyArmor:applyArmor, equipArmor:equipArmor, allWeapons:allWeapons, isShopWeapon:isShopWeapon, POTION_MAX:POTION_MAX, ANTIDOTE_MAX:ANTIDOTE_MAX, applyPoison:applyPoison, stepPoison:stepPoison, useAntidoteOn:useAntidoteOn, anyPoisoned:anyPoisoned, innState:innState, openInn:openInn, closeInn:closeInn, makeTransferCode:makeTransferCode, applyTransferCode:applyTransferCode, TRANSFER_KEYS:TRANSFER_KEYS, areaHudName:areaHudName, AREA_HUD_NAMES:AREA_HUD_NAMES, AREA_REC_LV:AREA_REC_LV, areaRecLv:areaRecLv, stepPlazaAnimals:stepPlazaAnimals, makePlazaAnimals:makePlazaAnimals, BIRD_PERCHES:BIRD_PERCHES, MP:MP, mpTick:mpTick, mpCurArea:mpCurArea, mpConnect:mpConnect, mpJoin:mpJoin, mpLeave:mpLeave, mpSendChat:mpSendChat, mpLogPush:mpLogPush, mpOpenPrompt:mpOpenPrompt, mpClosePrompt:mpClosePrompt, mpCancelPrompt:mpCancelPrompt, mpHandleMsg:mpHandleMsg, mpAddPeer:mpAddPeer, mpPeerList:mpPeerList, drawPeer:drawPeer, mpMyAvatar:mpMyAvatar, MP_PRESETS:MP_PRESETS, mpSendPreset:mpSendPreset, MP_CUSTOM:MP_CUSTOM, get MP_ORDER(){ return MP_ORDER; }, MP_ORDER_KEY:MP_ORDER_KEY, MP_CUSTOM_MAX:MP_CUSTOM_MAX, MP_CUSTOM_LEN:MP_CUSTOM_LEN, MP_CUSTOM_KEY:MP_CUSTOM_KEY, mpCustomSaveAt:mpCustomSaveAt, mpCustomDeleteAt:mpCustomDeleteAt, mpToggleCustomPanel:mpToggleCustomPanel, get MP_CUSTOM_OPEN(){ return MP_CUSTOM_OPEN; }, RD:RD, enterRaid:enterRaid, exitRaid:exitRaid, enterRaidField:enterRaidField, isRaid:isRaid, RAID_FIELDS:RAID_FIELDS, RAID_NEXT:RAID_NEXT, raidRevive:raidRevive, RAID_EXIT:RAID_EXIT, weaponDispName:weaponDispName, weaponDispDesc:weaponDispDesc, skillDefFor:skillDefFor, playerSkillDef:playerSkillDef, MAGIC_WEAPON_NAMES:MAGIC_WEAPON_NAMES, cleanAlphaBorder:cleanAlphaBorder, npcCleanImg:npcCleanImg, castlePlaceParty:castlePlaceParty, CASTLE_TOASTER:CASTLE_TOASTER, pokeToaster:pokeToaster, GROUP_PRESETS:GROUP_PRESETS, groupPresetUnlocked:groupPresetUnlocked, castleDims:castleDims, cW:cW, cH:cH, THRONE_W:THRONE_W, THRONE_H:THRONE_H, mpFinCast:mpFinCast, raidOnState:raidOnState, stepRaidSync:stepRaidSync, drawRaidBoss:drawRaidBoss, raidTetherLimit:raidTetherLimit, tavernInfoState:tavernInfoState, openTavernInfo:openTavernInfo, closeTavernInfo:closeTavernInfo, tavernInfoHtml:tavernInfoHtml, loadBossBest:loadBossBest, recordBossClear:recordBossClear, fmtFightTime:fmtFightTime, BOSS_BEST_KEY:BOSS_BEST_KEY, TAVERN_PATRONS:TAVERN_PATRONS, TAVERN_RUMORS:TAVERN_RUMORS, LEGEND_RECORDS:LEGEND_RECORDS, startPatronDialog:startPatronDialog, tavernResolve:tavernResolve, TAVERN_TABLES:TAVERN_TABLES, TAVERN_BARRELS:TAVERN_BARRELS, TAVERN_BOARD:TAVERN_BOARD, tavernCamUpdate:tavernCamUpdate, drawSignGlyph:drawSignGlyph, collide:collide, desiredBgm:desiredBgm, syncSceneBgm:syncSceneBgm, SCENE_KEYS:SCENE_KEYS, SCENE_PARTS:SCENE_PARTS, ensureSceneTrack:ensureSceneTrack, decodeSceneBuf:decodeSceneBuf, HUT_BODY:HUT_BODY, hutResolve:hutResolve, HUT_PROPS:HUT_PROPS, gateState:gateState, openGateChoice:openGateChoice, gateChoose:gateChoose, innRest:innRest, INN_REST_COST:INN_REST_COST, gainPartyXp:gainPartyXp, xpNext:xpNext, LV_CAP:LV_CAP, LEVELS:LEVELS, LEVEL_BAK_KEY:LEVEL_BAK_KEY, parseLevels:parseLevels, levelScore:levelScore, saveLevels:saveLevels, levelOf:levelOf, allocStat:allocStat, respecAlloc:respecAlloc, allocCritRate:allocCritRate, allocCdrRate:allocCdrRate, applyLevelStats:applyLevelStats, MOB_XP:MOB_XP, ITEMS_KEY:ITEMS_KEY, saveItems:saveItems, loadItems:loadItems, bossDie:bossDie, SMITH:SMITH, smithLevel:smithLevel, smithUpgrade:smithUpgrade, smithBonusOf:smithBonusOf, SMITH_COSTS:SMITH_COSTS, WEAPONS:WEAPONS, armorClassOf:armorClassOf, weaponClassOf:weaponClassOf, armorDefOf:armorDefOf, shopWeaponFor:shopWeaponFor, ARMORS:ARMORS, SHOP_WEAPONS:SHOP_WEAPONS, buyArmor:buyArmor, shopState:shopState, renderShop:renderShop, openShop:openShop, spirePowerLv:spirePowerLv, stepBossAdds:stepBossAdds, BOSS_ADD_PROFILE:BOSS_ADD_PROFILE, bossAddProfile:bossAddProfile, hitBossAdd:hitBossAdd, nearestBossAdd:nearestBossAdd, currentFocusPoint:currentFocusPoint, FIELD_INNS:FIELD_INNS, fieldInnFor:fieldInnFor, fieldInnObj:fieldInnObj, startFieldInn:startFieldInn, stepInnKeeper:stepInnKeeper, fieldInnObj:fieldInnObj, INN_KEEPER_LINES:INN_KEEPER_LINES, HUT_BED:HUT_BED, bossBufLoad:bossBufLoad, trimSceneBufs:trimSceneBufs, drawFieldInn:drawFieldInn, drawFieldInnKeeper:drawFieldInnKeeper, canFly:canFly, setAir:setAir, airborne:airborne, stepFlight:stepFlight, fireEnemyBolt:fireEnemyBolt, stepEprojs:stepEprojs, flightAreaBlocked:flightAreaBlocked, spawnMob:spawnMob, stepMobs:stepMobs, stepBossEntity:stepBossEntity, bossActive:bossActive, bossEverDown:bossEverDown, saveProgress:saveProgress, loadProgressRaw:loadProgressRaw, restoreProgress:restoreProgress, PROGRESS_KEY:PROGRESS_KEY, BOSS_RESPAWN_MS:BOSS_RESPAWN_MS, recordBossClear:recordBossClear, companionSay:companionSay, stepChatter:stepChatter, CHAT_LINES:CHAT_LINES, RARE_CHAT_LINES:RARE_CHAT_LINES, chatCandidates:chatCandidates, auRebuild:auRebuild, auResume:auResume, killMob:killMob, fireProjectile:fireProjectile, stepProjectiles:stepProjectiles, stepBoomerangProj:stepBoomerangProj, stepCompanion:stepCompanion, bossCompanion:bossCompanion, deployCircle:deployCircle, stepPoison:stepPoison, stepSkills:stepSkills, stepMonster:stepMonster, npcAutoSlash:npcAutoSlash, castHealManual:castHealManual, addLate:addLate, dataUriToAB:dataUriToAB, alertCallout:alertCallout, ALERT_LINES:ALERT_LINES, spokenName:spokenName, GATE_A:GATE_A, GATE_A_BACK:GATE_A_BACK, GATE_B:GATE_B, GATE_B_BACK:GATE_B_BACK, spawnFieldAMobs:spawnFieldAMobs, spawnFieldBMobs:spawnFieldBMobs, SERO_SPOT:SERO_SPOT, GATE_C:GATE_C, GATE_C_BACK:GATE_C_BACK, GATE_D:GATE_D, GATE_D_BACK:GATE_D_BACK, GATE_E:GATE_E, COHA_SPOT:COHA_SPOT, spawnForestMobs:spawnForestMobs, spawnTowerMobs:spawnTowerMobs, TREES8:TREES8, TREES9:TREES9, knightDown:knightDown, openStory:openStory, advanceStory:advanceStory, backStory:backStory, closeStory:closeStory, STORY_PAGES:STORY_PAGES, spawnCoinFx:spawnCoinFx, stepCoinFx:stepCoinFx, healCastOn:healCastOn, storySeen:storySeen, HUT_DOOR:HUT_DOOR, setCtrl:setCtrl, bossMusicState:bossMusicState, nextBossKind:nextBossKind, setNotice:setNotice, moveToward:moveToward, TREES2:TREES2, PROPS2:PROPS2, setBossAlwaysRespawn:setBossAlwaysRespawn, get BOSS_ALWAYS_RESPAWN(){ return BOSS_ALWAYS_RESPAWN; }, MIDBOSS_DEFS:MIDBOSS_DEFS, midbossActive:midbossActive, recordMidbossKill:recordMidbossKill, maybeSpawnMidboss:maybeSpawnMidboss, loadMidboss:loadMidboss, loadQuest:loadQuest, offerQuest:offerQuest, stepSpireBoss:stepSpireBoss, breakBarrier:breakBarrier, castBarrierBreak:castBarrierBreak, drawMagicCircle:drawMagicCircle, drawFlame:drawFlame, openPetRename:openPetRename, openHealPicker:openHealPicker, closeHealPicker:closeHealPicker, useHealOn:useHealOn, healPickState:healPickState, castTauntManual:castTauntManual, fireTaunt:fireTaunt, stepTaunt:stepTaunt, castHealManual:castHealManual, closePetRename:closePetRename, applyPetRename:applyPetRename, PET_NAME_KEY:PET_NAME_KEY, PET_CHOICE_KEY:PET_CHOICE_KEY, loadGraduates:loadGraduates, chosenGraduate:chosenGraduate, petInField:petInField, buildHutPets:buildHutPets, stepHutPets:stepHutPets, openPetPick:openPetPick, chooseHutPet:chooseHutPet, petHutPet:petHutPet, NAME_META_KEY:NAME_META_KEY, NAME_COST:NAME_COST, loadNameMeta:loadNameMeta, nameChangeState:nameChangeState, openNameChange:openNameChange, applyNameChange:applyNameChange, BANK_KEY:BANK_KEY, loadBank:loadBank, bankDeposit:bankDeposit, bankWithdraw:bankWithdraw, renderRecords:renderRecords, openRecords:openRecords, SHELF:SHELF, BANK_SPOT:BANK_SPOT, gameOver:gameOver, ROOM_KEY:ROOM_KEY, ROOM_IMG_KEYS:ROOM_IMG_KEYS, loadRoom:loadRoom, setRoomPart:setRoomPart, clearRoomImage:clearRoomImage, roomImage:roomImage, openRoomOv:openRoomOv, renderRoomOv:renderRoomOv, MONITOR_POS:MONITOR_POS, FLOOR_THEMES:FLOOR_THEMES, WALL_THEMES:WALL_THEMES, FIRE_POS:FIRE_POS, NEST_POS:NEST_POS, NEST_SPOTS:NEST_SPOTS, drawFireplaceAt:drawFireplaceAt, pokeFireplace:pokeFireplace, ensureHutFurniture:ensureHutFurniture, HUT_W:HUT_W, HUT_H:HUT_H, get HUT_CAMX(){ return HUT_CAMX; }, petNameOverride:petNameOverride, trickleSpawn:trickleSpawn, healAmountFor:healAmountFor, bossRespawnMs:bossRespawnMs, advUnlockedOf:advUnlockedOf, advActionMember:advActionMember, petCry:petCry, MON_CRIES:MON_CRIES, openFleeConfirm:openFleeConfirm, closeFleeConfirm:closeFleeConfirm, maouPresetUnlocked:maouPresetUnlocked, presetListForPicker:presetListForPicker, drawAdvAura:drawAdvAura, ADV_JOBS:ADV_JOBS, advJobOf:advJobOf, advJobIdOf:advJobIdOf, advDefOf:advDefOf, advBranchesFor:advBranchesFor, startAdvCeremony:startAdvCeremony, openAdvDecide:openAdvDecide, openAdvInfo:openAdvInfo, closeAdvInfo:closeAdvInfo, fleeBoss:fleeBoss, useSeal:useSeal, SEAL_MAX:SEAL_MAX, isAdvanced:isAdvanced, ADV_LV:ADV_LV, roleLabel:roleLabel, rangeTagFor:rangeTagFor, applyWeapon:applyWeapon, bossStateLabels2:bossStateLabels, enterHut:enterHut, exitHut:exitHut,
   drawCastleWallTrim:drawCastleWallTrim, drawCastleFloorInlay:drawCastleFloorInlay, drawCastleRunner:drawCastleRunner, drawCastleLightPools:drawCastleLightPools, drawCastleGarland:drawCastleGarland, drawCastleGargoyle:drawCastleGargoyle, drawCastleTreasure:drawCastleTreasure, drawCastleThroneSteps:drawCastleThroneSteps, drawCastleCrystalStrings:drawCastleCrystalStrings, drawCastleRoom:drawCastleRoom, castlePt:castlePt,
   drawTavernWallTrim:drawTavernWallTrim, drawTavernMenuBoard:drawTavernMenuBoard, drawTavernPoster:drawTavernPoster, drawTavernMugRack:drawTavernMugRack, drawTavernMantel:drawTavernMantel, drawTavernCounterDetail:drawTavernCounterDetail, drawTavernStage:drawTavernStage, drawTavernLantern:drawTavernLantern, drawTavernLanterns:drawTavernLanterns, drawTavernRugPattern:drawTavernRugPattern, drawTavernCrates:drawTavernCrates, drawTavernSacks:drawTavernSacks, drawTavernRoom:drawTavernRoom, tavernPt:tavernPt,
   drawHutBunting:drawHutBunting, drawHutWindowDressing:drawHutWindowDressing, drawHutRugPattern:drawHutRugPattern, drawHutClothesRack:drawHutClothesRack, drawHutFullMirror:drawHutFullMirror, drawHutSewingBasket:drawHutSewingBasket, drawHutFloorLamp:drawHutFloorLamp, drawHutPlant:drawHutPlant, drawHutRoom:drawHutRoom, hutPt:hutPt };
