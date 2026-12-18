@@ -1,11 +1,12 @@
 /* 魔王らてらる・魔王らて子 公式ファンサイト - 共通スタイル */
+/* 2026-12-19 デザイン刷新：明るめの夜の魔王城（深紫グラデーション＋紫と赤の光＋金の装飾） */
 :root{
-  --bg:#0d0a12;
-  --panel:#171021;
-  --panel2:#1f1530;
-  --line:#3a2a52;
-  --text:#f2ecf7;
-  --muted:#b9a8cc;
+  --bg:#100a20;
+  --panel:#211540;
+  --panel2:#2c1c52;
+  --line:#5a4390;
+  --text:#f6f1ff;
+  --muted:#cbb8e8;
   --red:#e5383b;
   --purple:#a06cd5;
   --gold:#e8b34b;
@@ -13,18 +14,25 @@
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{
-  margin:0;background:var(--bg);color:var(--text);
+  margin:0;color:var(--text);
+  background:
+    radial-gradient(900px 480px at 85% -80px, rgba(160,108,213,.38), rgba(160,108,213,0) 60%),
+    radial-gradient(700px 420px at 8% 0, rgba(229,56,59,.20), rgba(229,56,59,0) 55%),
+    linear-gradient(180deg, #241545 0%, #170f2c 55%, #100a20 100%);
+  background-attachment:fixed;
+  background-color:var(--bg);
   font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI","Yu Gothic",Meiryo,sans-serif;
   line-height:1.8;
 }
-a{color:var(--purple)}
-a:hover{color:#c39bf0}
+a{color:#c39bf0}
+a:hover{color:#ddbffd}
 
 /* ヘッダー・ナビ */
 header.site{
   position:sticky;top:0;z-index:10;
-  background:rgba(13,10,18,.92);backdrop-filter:blur(6px);
-  border-bottom:1px solid var(--line);
+  background:rgba(23,14,44,.88);backdrop-filter:blur(6px);
+  border-bottom:2px solid var(--gold);
+  box-shadow:0 4px 18px rgba(0,0,0,.45);
 }
 header.site .inner{
   max-width:1024px;margin:0 auto;padding:10px 16px;
@@ -39,29 +47,31 @@ nav.main a:hover,nav.main a.active{color:var(--text)}
 /* レイアウト */
 main{max-width:1024px;margin:0 auto;padding:0 16px 64px}
 section{margin-top:56px}
-h1.page{font-size:1.7rem;margin:40px 0 8px;letter-spacing:.03em}
-h2{font-size:1.35rem;margin:0 0 16px;padding-left:12px;border-left:4px solid var(--red);letter-spacing:.03em}
+h1.page{font-size:1.7rem;margin:40px 0 8px;letter-spacing:.03em;text-shadow:0 0 18px rgba(160,108,213,.45)}
+h2{font-size:1.35rem;margin:0 0 16px;padding-left:12px;border-left:5px solid var(--gold);letter-spacing:.03em;text-shadow:0 0 14px rgba(232,179,75,.30)}
 .lead{color:var(--muted)}
 
 /* ヒーロー */
 .hero{margin:24px -16px 0}
-.hero img,.hero video{width:100%;height:auto;display:block;border-bottom:2px solid var(--line)}
+.hero img,.hero video{width:100%;height:auto;display:block;border-bottom:2px solid var(--gold);box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .hero .catch{
   text-align:center;padding:28px 16px 4px;
 }
-.hero .catch .title{font-size:1.9rem;font-weight:700;letter-spacing:.06em;margin:0}
+.hero .catch .title{font-size:1.9rem;font-weight:700;letter-spacing:.06em;margin:0;text-shadow:0 0 22px rgba(160,108,213,.55)}
 .hero .catch .title .line{display:block}
 .hero .catch .title .cross{display:block;text-align:center;font-size:1.15rem;line-height:1.15;color:var(--muted);margin:2px 0}
-.hero .catch .title .r{color:var(--red)}
-.hero .catch .title .p{color:var(--purple)}
+.hero .catch .title .r{color:#ff5a5e}
+.hero .catch .title .p{color:#c39bf0}
 .hero .catch p{color:var(--muted);margin:8px 0 0}
 
 /* カード */
 .cards{display:grid;grid-template-columns:1fr 1fr;gap:20px}
 @media (max-width:720px){.cards{grid-template-columns:1fr}}
 .card{
-  background:var(--panel);border:1px solid var(--line);border-radius:14px;
+  background:linear-gradient(180deg, var(--panel2), var(--panel));
+  border:1px solid var(--line);border-radius:14px;
   padding:24px;
+  box-shadow:0 8px 22px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.10);
 }
 .card h3{margin:0 0 4px;font-size:1.25rem}
 .card .role{color:var(--gold);font-size:.9rem;margin:0 0 12px}
@@ -78,37 +88,43 @@ h2{font-size:1.35rem;margin:0 0 16px;padding-left:12px;border-left:4px solid var
 .news-list .body{flex:1}
 .tag{
   display:inline-block;font-size:.72rem;line-height:1;padding:4px 8px;border-radius:99px;
-  border:1px solid var(--purple);color:var(--purple);margin-left:8px;vertical-align:middle;
+  border:1px solid var(--purple);color:#c39bf0;margin-left:8px;vertical-align:middle;
 }
 
 /* ボタン・パネル */
 .btn{
-  display:inline-block;background:var(--red);color:#fff;text-decoration:none;
+  display:inline-block;background:linear-gradient(90deg, var(--red), var(--purple));color:#fff;text-decoration:none;
   padding:10px 22px;border-radius:10px;font-weight:700;border:none;cursor:pointer;font-size:1rem;
+  box-shadow:0 6px 16px rgba(160,108,213,.45);
 }
-.btn:hover{background:#f05255;color:#fff}
-.btn.sub{background:var(--panel2);border:1px solid var(--line);color:var(--text)}
+.btn:hover{filter:brightness(1.12);color:#fff}
+.btn.sub{background:var(--panel2);border:1px solid var(--line);color:var(--text);box-shadow:none}
 .btn.disabled{background:#3a3345;color:#9a8fae;pointer-events:none}
 .panel{
-  background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px;
+  background:linear-gradient(180deg, var(--panel2), var(--panel));
+  border:1px solid var(--line);border-radius:14px;padding:24px;
+  box-shadow:0 8px 22px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.10);
 }
 .note{color:var(--muted);font-size:.9rem}
 .menu-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}
 .menu-grid a{
-  display:block;background:var(--panel);border:1px solid var(--line);border-radius:14px;
+  display:block;background:linear-gradient(180deg, var(--panel2), var(--panel));border:1px solid var(--line);border-radius:14px;
   padding:20px;color:var(--text);text-decoration:none;
+  box-shadow:0 6px 18px rgba(0,0,0,.40), inset 0 1px 0 rgba(255,255,255,.10);
+  transition:transform .15s ease, border-color .15s ease, box-shadow .15s ease;
 }
-.menu-grid a:hover{border-color:var(--purple)}
+.menu-grid a:hover{border-color:var(--purple);transform:translateY(-2px);box-shadow:0 10px 24px rgba(0,0,0,.5), 0 0 0 1px rgba(160,108,213,.35), inset 0 1px 0 rgba(255,255,255,.12)}
 .menu-grid .t{font-weight:700;font-size:1.05rem}
 .menu-grid .d{color:var(--muted);font-size:.9rem;margin-top:4px}
-.menu-grid a.feature{grid-column:1/-1;border-color:rgba(255,217,77,.65);background:linear-gradient(135deg,rgba(255,217,77,.16),rgba(160,108,213,.14))}
+.menu-grid a.feature{grid-column:1/-1;border-color:rgba(255,217,77,.65);background:linear-gradient(135deg,rgba(255,217,121,.30),rgba(160,108,213,.30));box-shadow:0 8px 24px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.18)}
 .menu-grid a.feature .t{font-size:1.3rem}
 .menu-grid a.feature .d{color:var(--text);font-size:1rem}
 
 /* チャット体験版 */
 .chat-box{
-  background:var(--panel);border:1px solid var(--line);border-radius:14px;
+  background:linear-gradient(180deg, var(--panel2), var(--panel));border:1px solid var(--line);border-radius:14px;
   padding:16px;height:380px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;
+  box-shadow:0 8px 22px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.10);
 }
 .msg{max-width:82%;padding:10px 14px;border-radius:14px;white-space:pre-wrap;word-break:break-word}
 .msg.bot{background:var(--panel2);align-self:flex-start;border:1px solid var(--line)}
@@ -126,7 +142,7 @@ h2{font-size:1.35rem;margin:0 0 16px;padding-left:12px;border-left:4px solid var
 .char-switch button.active{border-color:var(--red);color:var(--text);background:var(--panel2)}
 
 footer.site{
-  border-top:1px solid var(--line);padding:24px 16px 40px;text-align:center;
+  border-top:2px solid rgba(232,179,75,.5);padding:24px 16px 40px;text-align:center;
   color:var(--muted);font-size:.85rem;
 }
 
