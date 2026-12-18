@@ -423,7 +423,7 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
 </div>
 <div id="bedOv">
   <div class="stTitle">小屋のベッド</div>
-  <p class="inAsk">休みますか？<br>10ラテで仲間全員が全回復します</p>
+  <p class="inAsk">休みますか？<br>無料で仲間全員が全回復します</p>
   <button type="button" id="btnBedYes">はい</button>
   <button type="button" id="btnBedNo">いいえ</button>
 </div>
@@ -1835,8 +1835,7 @@ function closeBedConfirm(){ var ov = document.getElementById('bedOv'); if(ov) ov
 function bedSleepStart(){
   closeBedConfirm();
   if(!G || G.mode !== 'hut' || G.sleeping) return;
-  var need = party().some(function(m){ return m.down || m.hp < m.maxhp || (m.poisonT || 0) > 0; });
-  if(need && !spendLate(INN_REST_COST)){ setNotice('ラテが足りません'); return; }
+  /* 小屋のベッドは無料（記録370・魔王様の指定）。フィールドの宿は従来どおり有料 */
   var p = G.ctrl; if(!p) return;
   p.x = HUT_BED.x; p.y = HUT_BED.y - 4; p.tx = p.x; p.ty = p.y; p.walk = 0;
   G.sleeping = true; G.sleepT = 0;
@@ -1895,7 +1894,7 @@ function renderRecords(){
 function openRecords(){ renderRecords(); var ov = document.getElementById('recordsOv'); if(ov) ov.style.display = 'flex'; }
 function closeRecords(){ var ov = document.getElementById('recordsOv'); if(ov) ov.style.display = 'none'; }
 /* 貯金箱（全滅で半分になるのは手持ちだけ） */
-var BANK_KEY = 'braveBankV1', BANK_SPOT = {x: 300, y: 730}; /* 南寄り（記録363で分散） */
+var BANK_KEY = 'braveBankV1', BANK_SPOT = {x: 90, y: 730}; /* 記録370：左端へ移動（画面左の隅） */
 function loadBank(){ try{ var v = parseInt(localStorage.getItem(BANK_KEY) || '0', 10); return (isFinite(v) && v > 0) ? v : 0; }catch(e){ return 0; } }
 function saveBank(n){ try{ localStorage.setItem(BANK_KEY, String(Math.max(0, Math.floor(n)))); }catch(e){} }
 function renderBank(){ var el = document.getElementById('bankInfo'); if(el) el.innerHTML = '預かり：' + loadBank() + 'ラテ<br>手持ち：' + getLate() + 'ラテ<br>全滅しても、預けたラテは減りません'; }
@@ -3068,10 +3067,10 @@ function toWorld(p){
 var ISO_C = 0.5, ISO_S = 0.25;
 function isoOn(){ return !!(G && G.mode === 'field' && imgOk(groundImg())); }
 var A_C = 0.5, A_S = 0.25, A_OX = 325, A_OY = 170;
-var HUT_W = 1040, HUT_H = 800, H_OX = 240, H_OY = 205;
+var HUT_W = 1300, HUT_H = 800, H_OX = 240, H_OY = 205; /* 記録370：右上（東）へ拡張 1040→1300 */
 var HUT_CAMX = 0; /* 小屋のカメラ（記録362：部屋が4倍になったので横にパンする） */
 function hutOX(){ return H_OX + HUT_CAMX; }
-function hutCamTarget(p){ var pcx = H_OX + (p.x - p.y) * 0.5; return Math.max(-220, Math.min(160, 270 - pcx)); }
+function hutCamTarget(p){ var pcx = H_OX + (p.x - p.y) * 0.5; return Math.max(-350, Math.min(160, 270 - pcx)); }
 var HUT_DOOR = {x: MON_SPOT.x - 92, y: MON_SPOT.y - 2};
 var HUT_BODY = {x: MON_SPOT.x - 92, y: MON_SPOT.y - 20, r: 34};
 var DRESSER = {x:880, y:470}; /* 東の壁際（記録363で分散） */
@@ -9394,19 +9393,31 @@ function drawHutPlant(pt){
   });
 }
 function drawSleepBlanket(p){
+  /* 記録370：布団の山は「寝ている姿」に見えなかったため、魔王様の指定で回転方式に変更。
+     主人公の絵を90度回転させてベッドに横たわらせ、頭を枕側（画面右）に向ける */
   var t = G ? (G.t || 0) : 0;
-  var wig = (Math.sin(t * 1.1) > 0.86) ? Math.sin(t * 40) * 2.2 : 0; /* たまに寝返りでもぞもぞする */
-  var br = Math.sin(t * 2.2) * 1.6; /* 呼吸でふくらむ */
-  ctx.fillStyle = '#7a4a6e';
-  ctx.beginPath(); ctx.ellipse(p[0] + wig, p[1] - 26 + br * 0.3, 86, 30 + br, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = '#8f5a82';
-  ctx.beginPath(); ctx.ellipse(p[0] + wig - 6, p[1] - 34 + br * 0.3, 74, 24 + br, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = '#f3e9ff';
-  ctx.beginPath(); ctx.ellipse(p[0] - 62 + wig, p[1] - 30, 20, 12, 0, 0, 7); ctx.fill(); /* 枕 */
+  var br = Math.sin(t * 2.2) * 1.6; /* 呼吸でわずかに上下する */
+  var wig = (Math.sin(t * 1.1) > 0.86) ? Math.sin(t * 40) * 0.05 : 0; /* たまに寝返りでもぞもぞする */
+  var bh = 200;
+  if(imgOk(IMG.hut_bed) && IMG.hut_bed.naturalWidth) bh = 215 * IMG.hut_bed.naturalHeight / IMG.hut_bed.naturalWidth;
+  var cx = p[0], cy = p[1] - bh * 0.46 + br * 0.4;
+  var spr = (G && G.player) ? chibiSprite(G.player) : null;
+  if(imgOk(spr)){
+    var ar = (spr.naturalWidth && spr.naturalHeight) ? spr.naturalHeight / spr.naturalWidth : 1;
+    var len = 118, w = len, h = len * ar;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(Math.PI / 2 + wig);
+    ctx.drawImage(spr, -w / 2, -h / 2, w, h);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = '#7a4a6e';
+    ctx.beginPath(); ctx.ellipse(cx, cy, 86, 30 + br, 0, 0, 7); ctx.fill();
+  }
   ctx.fillStyle = '#fff'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
   var zph = (t % 1.6) / 1.6;
   ctx.globalAlpha = 1 - zph * 0.5;
-  ctx.fillText('…zzz', p[0] + 34, p[1] - 64 - zph * 16);
+  ctx.fillText('…zzz', cx + 44, cy - 34 - zph * 16);
   ctx.globalAlpha = 1;
 }
 function drawHutRoom(){
