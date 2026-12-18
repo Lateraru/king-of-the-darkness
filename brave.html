@@ -1577,7 +1577,7 @@ var WALL_THEMES = {
   wa_a:     ['#d8c9a3', '#c4b28c'],
   star:   ['#26264a', '#202040']
 };
-var MONITOR_POS = {x: 430, y: 0};
+var MONITOR_POS = {x:350, y:0};
 var ROOM_FLOOR_MIG = {wood: 'wood_a', stone: 'stone_a', tatami: 'tatami_a'};
 var ROOM_WALL_MIG = {wood: 'wood_a', castle: 'castle_a', wa: 'wa_a'};
 function loadRoom(){
@@ -1655,7 +1655,6 @@ function renderRoomOv(){
     roomRowHtml('floor', '床', [['wood_p', '木材・実写風'], ['wood_a', '木材・アニメ調'], ['stone_p', '石畳・実写風'], ['stone_a', '石畳・アニメ調'], ['tatami_p', '畳・実写風'], ['tatami_a', '畳・アニメ調'], ['star', '星空']]) +
     roomRowHtml('wall', '壁', [['wood_p', '木板・実写風'], ['wood_a', '木板・アニメ調'], ['castle_p', '石壁・実写風'], ['castle_a', '石壁・アニメ調'], ['wa_p', '土壁・実写風'], ['wa_a', '和風・アニメ調'], ['star', '星空']]) +
     roomRowHtml('mon', 'モニターの絵', [['castle', '魔王城'], ['ch', 'らてまりチャンネル'], ['meadow', '野原'], ['off', '消す']]) +
-    roomRowHtml('ceil', '天井', [['wood_p', '木板・実写風'], ['wood_a', '木板・アニメ調'], ['castle_p', '石壁・実写風'], ['castle_a', '石壁・アニメ調'], ['wa_p', '土壁・実写風'], ['wa_a', '和風・アニメ調'], ['star', '星空'], ['off', '天井なし']]) +
     '<p class="inAsk">アップした画像は、この端末の中だけに表示されます</p>';
 }
 function openRoomOv(){
@@ -1853,9 +1852,9 @@ function nameChangeState(){
   if(m.lastChangeAt && now - m.lastChangeAt < NAME_LOCK_MS){ var d = Math.ceil((NAME_LOCK_MS - (now - m.lastChangeAt)) / 86400000); return {can: false, cost: NAME_COST, msg: '前回の変更から1週間たつまで変えられません（あと約' + d + '日）'}; }
   return {can: true, cost: NAME_COST, msg: '変更には3000ラテかかります（手持ち ' + getLate() + 'ラテ）'};
 }
-var KARAOKE_POS = {x:1265, y:300}; /* 小屋の右の端（記録373：右上寄せ） */
+var KARAOKE_POS = {x:1030, y:130}; /* 鏡の空いた場所へ（記録374） */
 var BOOKSHELF_POS = {x:1235, y:55}; /* 冒険の記録の本棚：右上の端（記録373） */
-var MIRROR_POS = {x:1010, y:120}; /* 職業変更の鏡：北の壁の東寄り（記録373） */
+var MIRROR_POS = {x:700, y:60}; /* 職業変更の鏡：モニター寄り（記録374） */
 var HUT_EXIT_PT = {x:650, y:970}; /* 「出る」は枠外の黒い部分に描く（記録373）。y=HUT_H+170 */
 var LYRICS404 = [
 [0,'♪ ♪ ♪'],
@@ -1992,7 +1991,7 @@ function renderRecords(){
 function openRecords(){ renderRecords(); var ov = document.getElementById('recordsOv'); if(ov) ov.style.display = 'flex'; }
 function closeRecords(){ var ov = document.getElementById('recordsOv'); if(ov) ov.style.display = 'none'; }
 /* 貯金箱（全滅で半分になるのは手持ちだけ） */
-var BANK_KEY = 'braveBankV1', BANK_SPOT = {x: 90, y: 730}; /* 記録370：左端へ移動（画面左の隅） */
+var BANK_KEY = 'braveBankV1', BANK_SPOT = {x: 58, y: 778}; /* 記録370：左端へ→記録374：さらに左下へ */
 function loadBank(){ try{ var v = parseInt(localStorage.getItem(BANK_KEY) || '0', 10); return (isFinite(v) && v > 0) ? v : 0; }catch(e){ return 0; } }
 function saveBank(n){ try{ localStorage.setItem(BANK_KEY, String(Math.max(0, Math.floor(n)))); }catch(e){} }
 function renderBank(){ var el = document.getElementById('bankInfo'); if(el) el.innerHTML = '預かり：' + loadBank() + 'ラテ<br>手持ち：' + getLate() + 'ラテ<br>全滅しても、預けたラテは減りません'; }
@@ -3172,7 +3171,7 @@ function hutCamTarget(p){ var pcx = H_OX + (p.x - p.y) * 0.5; return Math.max(-3
 var HUT_DOOR = {x: MON_SPOT.x - 92, y: MON_SPOT.y - 2};
 var HUT_BODY = {x: MON_SPOT.x - 92, y: MON_SPOT.y - 20, r: 34};
 var DRESSER = {x:880, y:470}; /* 東の壁際（記録363で分散） */
-var FIRE_POS = {x:120, y:200}; /* 地面置きの暖炉（記録362） */
+var FIRE_POS = {x:210, y:130}; /* 地面置きの暖炉（記録362／記録374：右上へ・ベッドと間隔を確保） */
 function bossIso(){ return !!(G && G.mode === 'boss'); }
 function vx(x, y){
   if(G.mode === 'boss') return A_OX + (x - (y === undefined ? x : y)) * A_C;
@@ -4989,7 +4988,7 @@ function stepHut(dt){
   if(Math.hypot(p.x - HUT_BED.x, p.y - HUT_BED.y) < 66 && G.t - (G.bedHintT || -9) > 6){ G.bedHintT = G.t; setMsg('ベッドをタップすると休めます'); }
   if(Math.hypot(p.x - 620, p.y - 760) < 62 && G.t - (G.shelfHintT || -9) > 6){ G.shelfHintT = G.t; setMsg('看板をタップすると冒険の記録が見られます'); }
   if(Math.hypot(p.x - BANK_SPOT.x, p.y - BANK_SPOT.y) < 62 && G.t - (G.bankHintT || -9) > 6){ G.bankHintT = G.t; setMsg('貯金箱をタップするとラテを預けられます'); }
-  if(Math.abs(p.x - MONITOR_POS.x) < 90 && p.y < 200 && G.t - (G.monHintT || -9) > 6){ G.monHintT = G.t; setMsg('モニターや床・壁・天井は、鏡の模様替えで変えられます'); }
+  if(Math.abs(p.x - MONITOR_POS.x) < 90 && p.y < 200 && G.t - (G.monHintT || -9) > 6){ G.monHintT = G.t; setMsg('モニターや床・壁は、鏡の模様替えで変えられます'); }
   if(Math.hypot(p.x - FIRE_POS.x, p.y - FIRE_POS.y) < 84 && G.t - (G.fireHintT || -9) > 6){ G.fireHintT = G.t; setMsg('暖炉をタップしてみてください'); }
   if(p.y > HUT_H - 48 && Math.abs(p.x - HUT_W/2) < 54) exitHut();
 }
@@ -9572,7 +9571,7 @@ function drawHutRoom(){
   }
   }
   /* 北の壁 */
-  var nw0 = hutPt(0, 0), nw1 = hutPt(HUT_W, 0), WH = 354; /* 壁は3倍の高さ（記録367） */
+  var nw0 = hutPt(0, 0), nw1 = hutPt(HUT_W, 0), WH = 430; /* 壁の高さ（記録367で3倍→記録374：天井を廃してさらに高く） */
   var wp = WALL_THEMES[roomF.wall] || WALL_THEMES.wood;
   var wallIm = null;
   if(roomF.wall === 'custom'){ if(imgOk(roomImage('wall'))) wallIm = roomImage('wall'); }
@@ -9598,27 +9597,7 @@ function drawHutRoom(){
     drawImageCover(wIm, ww1[0], nw0[1] - WH, nw1[0] - ww1[0], ww1[1] - (nw0[1] - WH));
     ctx.restore();
   }
-  /* 天井（記録367：高い壁の上に天井を設置。床・壁と同じく模様替えと自分の画像に対応） */
-  var ceilId = roomF.ceil || 'wood_a';
-  if(ceilId !== 'off'){
-    var ceilIm = null;
-    if(ceilId === 'custom'){ if(imgOk(roomImage('ceil'))) ceilIm = roomImage('ceil'); }
-    else if(imgOk(IMG['hut_wall_' + ceilId])) ceilIm = IMG['hut_wall_' + ceilId];
-    var cq0 = hutPt(0, 0), cq1 = hutPt(HUT_W, 0), cq2 = hutPt(HUT_W, 460), cq3 = hutPt(0, 460);
-    var cx0 = Math.min(cq0[0], cq3[0]), cx1 = Math.max(cq1[0], cq2[0]);
-    var cy0 = Math.min(cq0[1], cq1[1]) - WH, cy1 = Math.max(cq2[1], cq3[1]) - WH;
-    ctx.save();
-    ctx.beginPath(); ctx.moveTo(cq0[0], cq0[1] - WH); ctx.lineTo(cq1[0], cq1[1] - WH); ctx.lineTo(cq2[0], cq2[1] - WH); ctx.lineTo(cq3[0], cq3[1] - WH); ctx.closePath(); ctx.clip();
-    if(ceilIm) drawImageCover(ceilIm, cx0, cy0, cx1 - cx0, cy1 - cy0);
-    else { var cth = WALL_THEMES[ceilId] || WALL_THEMES.wood_a; ctx.fillStyle = cth[1]; ctx.fillRect(cx0 - 4, cy0 - 4, (cx1 - cx0) + 8, (cy1 - cy0) + 8); }
-    ctx.restore();
-    ctx.strokeStyle = 'rgba(40,26,14,0.55)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(cq3[0], cq3[1] - WH); ctx.lineTo(cq2[0], cq2[1] - WH); ctx.stroke();
-    var shGr = ctx.createLinearGradient(0, cq3[1] - WH, 0, cq3[1] - WH + 46);
-    shGr.addColorStop(0, 'rgba(0,0,0,0.20)'); shGr.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = shGr;
-    ctx.beginPath(); ctx.moveTo(cq3[0], cq3[1] - WH); ctx.lineTo(cq2[0], cq2[1] - WH); ctx.lineTo(cq2[0], cq2[1] - WH + 46); ctx.lineTo(cq3[0], cq3[1] - WH + 46); ctx.closePath(); ctx.fill();
-  }
+  /* 天井の画像表示は記録374で廃止（魔王様の指示）。代わりに壁を高くした */
   /* ガーランド等のプログラム絵画は記録363で全廃（画像素材に統一） */
   /* 窓（月明かり） */
   var win = hutPt(300, 0);
@@ -9640,10 +9619,10 @@ function drawHutRoom(){
   drawHutRugPattern(rc); }
   /* ペットの寝床（記録362：魔王様の画像） */
   var nest = hutPt(NEST_POS.x, NEST_POS.y);
-  if(imgOk(IMG.hut_nest)){ var nw2 = 190, nh2 = nw2 * IMG.hut_nest.naturalHeight / IMG.hut_nest.naturalWidth; ctx.drawImage(IMG.hut_nest, nest[0] - nw2/2, nest[1] - nh2 + 16, nw2, nh2); }
+  if(imgOk(IMG.hut_nest)){ var nw2 = 150, nh2 = nw2 * IMG.hut_nest.naturalHeight / IMG.hut_nest.naturalWidth; /* 記録374：一まわり小さく */ ctx.drawImage(IMG.hut_nest, nest[0] - nw2/2, nest[1] - nh2 + 16, nw2, nh2); }
   else { ctx.fillStyle = '#c9a86a'; ctx.beginPath(); ctx.ellipse(nest[0], nest[1], 52, 22, 0, 0, 7); ctx.fill(); }
   ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText('ペットの寝床', nest[0], nest[1] - 104);
+  ctx.fillText('ペットの寝床', nest[0], nest[1] - 84);
   /* モニター（記録362：大きく壁掛けに） */
   var mp = hutPt(MONITOR_POS.x, 0);
   ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(mp[0] - 124 + 7, mp[1] - 162 + 9, 248, 156);
@@ -9655,7 +9634,8 @@ function drawHutRoom(){
   if(imgOk(IMG.hut_mirror)){ var mh2 = 176, mw2 = mh2 * IMG.hut_mirror.naturalWidth / IMG.hut_mirror.naturalHeight; ctx.drawImage(IMG.hut_mirror, mr[0] - mw2/2, mr[1] - mh2, mw2, mh2); }
   else drawHutFullMirror(mr);
   ctx.fillStyle = '#fff'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText('職業変更', mr[0], mr[1] - 184);
+  ctx.fillText('職業変更', mr[0], mr[1] - 200);
+  ctx.fillText('名前変更', mr[0], mr[1] - 186);
   /* カラオケマシン（記録372：小屋の右端・暖炉ほどの大きさ） */
   var kbp = hutPt(KARAOKE_POS.x, KARAOKE_POS.y);
   if(imgOk(IMG.hut_karaoke)){ var kh2 = 118, kw2 = kh2 * IMG.hut_karaoke.naturalWidth / IMG.hut_karaoke.naturalHeight; ctx.drawImage(IMG.hut_karaoke, kbp[0] - kw2/2, kbp[1] - kh2, kw2, kh2); }
