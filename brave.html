@@ -55,7 +55,9 @@ button{font-family:inherit;border:none;border-radius:10px;padding:10px 8px;font-
 button:active{transform:translateY(2px);box-shadow:none}
 button:disabled{opacity:.45;cursor:default}
 button.skill{background:#efe6ff;box-shadow:0 2px 0 #b49ae0}
-.row.slim button{padding:3px 6px;font-size:12px}
+.row.slim{display:flex;flex-wrap:nowrap}
+.row.slim button{padding:3px 6px;font-size:12px;flex:1 1 0;min-width:0}
+.row.slim button.mini{flex:0 1 auto;padding:3px 7px;white-space:nowrap}
 .iconCol{position:absolute;bottom:12px;z-index:6;display:none;flex-direction:column;gap:6px}
 #iconColL{left:12px}
 #iconColR{right:12px;align-items:flex-end}
@@ -533,17 +535,18 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
 </div>
 <div class="row slim">
   <button class="skill" id="btnPotion">やくそう ×3</button>
-  <button class="skill" id="btnSound" type="button">音：入</button>
+  <button class="skill mini" id="btnSound" type="button">音入</button>
   <button class="skill" id="btnHeal" type="button" style="display:none">回復魔法</button>
   <button class="skill" id="btnTaunt" type="button" style="display:none">挑発</button>
+  <button class="skill" id="btnCircle" type="button" style="display:none">守護陣</button>
   <button class="skill" id="btnSeal" type="button" style="display:none">破界の札</button>
   <button class="skill" id="btnBarrier" type="button" style="display:none">結界破り</button>
   <button class="skill" id="btnRewind" type="button" style="display:none">時戻し</button>
   <button class="skill" id="btnFlee" type="button" style="display:none;opacity:.55">逃げる</button>
-  <button class="skill" id="btnAirUp" type="button" style="display:none">浮く ↑</button>
-  <button class="skill" id="btnAirDown" type="button" style="display:none">降りる ↓</button>
-  <button class="skill" id="btnWallUp" type="button" style="display:none">壁↑</button>
-  <button class="skill" id="btnWallDown" type="button" style="display:none">壁↓</button>
+  <button class="skill mini" id="btnAirUp" type="button" style="display:none">浮く↑</button>
+  <button class="skill mini" id="btnAirDown" type="button" style="display:none">降りる↓</button>
+  <button class="skill mini" id="btnWallUp" type="button" style="display:none">壁↑</button>
+  <button class="skill mini" id="btnWallDown" type="button" style="display:none">壁↓</button>
 </div>
 <div class="msg" id="msg"></div>
 <p class="note">あそび方：画面を押したまま、進みたい方向へ指を滑らせると主人公がその方向へ歩きます　「画面固定」を入れると、画面がスクロールしなくなります　上の名前をタップすると、その仲間を操作できます　ステータスでは装備の変更と特技・魔法の確認ができます　近くの敵とは自動で戦います　星狼さんとぎゅーたんさんは、進むにつれて合流する仲間のNPCで、自動で助けてくれます　北の門の先に巨人がいます　必殺ゲージが100%たまると、それぞれの必殺技が使えます　「ステータス」では装備の変更と特技・魔法の確認ができます（開いている間も戦いは続きます）</p>
@@ -3408,6 +3411,7 @@ function tapAt(wx, wy){
 /* ---------- ユーティリティ ---------- */
 function dist(a,b){ return Math.hypot(a.x-b.x, a.y-b.y); }
 function moveToward(m, tx, ty, dt, speedMul){
+  if(m.kind && m !== G.ctrl && m.jHoldT && G.t < m.jHoldT){ m.walk = 0; return false; } /* 記録381：詰まり静止中 */
   var dx = tx-m.x, dy = ty-m.y, d = Math.hypot(dx,dy);
   var sp = m.speed*(speedMul||1) * (m.air ? 1.25 : 1); /* 浮いている間は移動が速い */
   if(d < 4){ m.walk = 0; return true; }
@@ -3422,6 +3426,11 @@ function moveToward(m, tx, ty, dt, speedMul){
   /* 木などに引っかかって進めていない時は歩行アニメを止める（その場で震えて見える現象の対策） */
   if(movedPx > 0.4) m.walk += dt * 9 * Math.min(1, movedPx / Math.max(0.001, step));
   else m.walk = 0;
+  /* 記録381：障害物に詰まって微振動する対策。進もうとして進めていない状態が続いたら1秒止まる（操作キャラと敵は対象外） */
+  if(m.kind && m !== G.ctrl){
+    if(step > 1.5 && movedPx < step * 0.25){ m.jStuck = (m.jStuck || 0) + dt; if(m.jStuck > 0.45){ m.jHoldT = G.t + 1.0; m.jStuck = 0; m.walk = 0; } }
+    else m.jStuck = 0;
+  }
   return d-step < 6;
 }
 /* ---------- 飛行（2026-12-14 実装、仕様 flight-and-earlyfields-spec-v1） ----------
@@ -4124,8 +4133,10 @@ function memberAttack(m, target, dt){
   m.face = target.x >= m.x ? 1 : -1;
   if(m.cd <= 0){
     if(m.ranged && m === G.ctrl && d - (target.r || 14) < RANGED_MIN_EDGE){ closeNote(m, dt); return; }
+    if(m !== G.ctrl && (m.kind === 'sero' || m.kind === 'coha') && d < 120) return; /* 記録381：星狼・こはは近距離では撃たない（離れてから撃つ） */
     m.cd = m.interval;
     if(m.ranged){ fireProjectile(m, target, false); return; }
+    if(m.kind === 'sero' || m.kind === 'coha') return; /* 記録381：星狼・こはが切りつける経路を残さない */
     var cmul = rollCritMul(m);
     var dmg = Math.round(memberAtkBase(m) * (0.9+Math.random()*0.25) * (cmul || 1));
     hitEnemy(target, dmg, m, !!cmul);
@@ -7568,8 +7579,11 @@ function bossCompanion(m, dt, off){
     moveToward(m, m.x + (m.x-t.x)/kd2*90, m.y + (m.y-t.y)/kd2*90, dt, 1.05);
   } else m.walk = 0;
   m.face = t.x >= m.x ? 1 : -1;
-  if(m.cd <= 0){ m.cd = m.interval;
+  if(m.cd <= 0){
+    if((m.kind === 'sero' || m.kind === 'coha') && d < t.r + 120) return; /* 記録381：ボス戦でも近距離では撃たない */
+    m.cd = m.interval;
     if(m.ranged){ fireProjectile(m, t, true); return; }
+    if(m.kind === 'sero' || m.kind === 'coha') return;
     var cmul = rollCritMul(m);
     bossHit(t, Math.round(memberAtkBase(m)*(0.9+Math.random()*0.25)*(cmul || 1)), m, !!cmul);
     attackFx(m, t.x, t.y);
@@ -7607,6 +7621,13 @@ function castCtrlSkill(){
   }
 }
 document.getElementById('btnSkillIcon').addEventListener('click', castCtrlSkill);
+document.getElementById('btnCircle').addEventListener('click', function(){
+  if(!G || !G.started || G.over || G.clear) return;
+  if(!G.gyutan || !G.joined || !G.joined.gyutan || G.gyutan.down) return;
+  if(G.circle || G.circleCd > 0) return;
+  deployCircle();
+  G.gyutan.bubble = '守護陣'; G.gyutan.bubbleT = 1.2;
+});
 document.getElementById('btnHeal').addEventListener('click', castHealManual);
 document.getElementById('btnTaunt').addEventListener('click', castTauntManual);
 document.getElementById('btnSeal').addEventListener('click', useSeal);
@@ -8705,7 +8726,7 @@ document.getElementById('customClassBtns').addEventListener('click', function(e)
 })();
 (function(){
   var sb = document.getElementById('btnSound');
-  var sync = function(){ sb.textContent = AU.muted ? '音：切' : '音：入'; };
+  var sync = function(){ sb.textContent = AU.muted ? '音切' : '音入'; };
   sync();
   sb.addEventListener('click', function(){
     AU.muted = !AU.muted;
@@ -11259,24 +11280,24 @@ function drawDialog(){
   if(!line) return;
   var pr = dialogPortraitRect(line);
   if(pr) ctx.drawImage(pr.img, pr.x, pr.y, pr.w, pr.h);
-  rrPath(10, 528, 520, 182, 14);
+  rrPath(78, 528, 384, 182, 14); /* 記録381：会話枠は左右のアイコン列の内側に収める */
   ctx.fillStyle = 'rgba(18,12,32,0.92)'; ctx.fill();
   ctx.strokeStyle = 'rgba(200,170,255,0.5)'; ctx.lineWidth = 1.5; ctx.stroke();
   ctx.font = 'bold 14px sans-serif';
   var nw = ctx.measureText(line.name).width + 30;
-  rrPath(26, 510, nw, 30, 8);
+  rrPath(90, 510, nw, 30, 8);
   ctx.fillStyle = '#2a1e4a'; ctx.fill();
   ctx.strokeStyle = 'rgba(255,217,77,0.65)'; ctx.lineWidth = 1; ctx.stroke();
   ctx.fillStyle = '#ffe98a'; ctx.textAlign = 'center';
-  ctx.fillText(line.name, 26 + nw/2, 531);
+  ctx.fillText(line.name, 90 + nw/2, 531);
   ctx.textAlign = 'left';
   ctx.fillStyle = '#f4efff'; ctx.font = '16px sans-serif';
   var shown = line.text.slice(0, Math.floor(d.ch));
-  var ls = wrapText(shown, 478);
-  for(var i=0;i<ls.length && i<5;i++) ctx.fillText(ls[i], 30, 572 + i*25);
+  var ls = wrapText(shown, 344);
+  for(var i=0;i<ls.length && i<5;i++) ctx.fillText(ls[i], 92, 572 + i*25);
   if(d.ch >= line.text.length && Math.floor(G.t*2) % 2 === 0){
     ctx.fillStyle = '#ffe98a'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('▼', 502, 696); ctx.textAlign = 'left';
+    ctx.fillText('▼', 446, 696); ctx.textAlign = 'left';
   }
 }
 var CAMTAB = {x:492, y:6, w:42, h:30};
@@ -11480,6 +11501,15 @@ function updateHud(){
   if(showAir){
     document.getElementById('btnAirUp').disabled = !!G.ctrl.air;
     document.getElementById('btnAirDown').disabled = !G.ctrl.air;
+  }
+  var ciB = document.getElementById('btnCircle');
+  if(ciB){
+    var showCircle = !!(G.started && G.gyutan && G.joined && G.joined.gyutan && !G.gyutan.down);
+    ciB.style.display = showCircle ? '' : 'none';
+    if(showCircle){
+      ciB.disabled = !!G.circle || G.circleCd > 0;
+      ciB.textContent = G.circle ? '守護陣 展開中' : (G.circleCd > 0 ? '守護陣（あと' + Math.ceil(G.circleCd) + '秒）' : '守護陣');
+    }
   }
   var heB = document.getElementById('btnHeal');
   if(heB){
