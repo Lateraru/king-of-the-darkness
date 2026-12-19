@@ -55,6 +55,9 @@ button{font-family:inherit;border:none;border-radius:10px;padding:10px 8px;font-
 button:active{transform:translateY(2px);box-shadow:none}
 button:disabled{opacity:.45;cursor:default}
 button.skill{background:#efe6ff;box-shadow:0 2px 0 #b49ae0}
+.row.slim button{padding:5px 8px}
+#wallShiftRow{grid-auto-columns:auto;justify-content:center;align-items:center}
+#wallShiftRow button{padding:5px 18px;font-size:15px}
 button#btnGuard{touch-action:none;user-select:none;-webkit-user-select:none}
 button#btnGuard.guarding{background:#a8d8ff;box-shadow:0 2px 0 #5b8ac4}
 button.gauge{background:#ffe9a8;box-shadow:0 2px 0 #d8ae4e}
@@ -516,7 +519,7 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
   <div id="mpPresets"></div>
   <div id="mpCustomPanel"></div>
 </div>
-<div class="row">
+<div class="row slim">
   <button class="skill" id="btnSlash">魔剣連斬</button>
   <button class="skill" id="btnPotion">やくそう ×3</button>
   <button class="skill" id="btnSound" type="button">音：入</button>
@@ -3187,7 +3190,7 @@ function hutCamTarget(p){ var pcx = H_OX + (p.x - p.y) * 0.5; return Math.max(-3
 var HUT_DOOR = {x: MON_SPOT.x - 92, y: MON_SPOT.y - 2};
 var HUT_BODY = {x: MON_SPOT.x - 92, y: MON_SPOT.y - 20, r: 34};
 var DRESSER = {x:880, y:470}; /* 東の壁際（記録363で分散） */
-var FIRE_POS = {x:150, y:110}; /* 地面置きの暖炉（記録362／記録375：左上へ） */
+var FIRE_POS = {x:104, y:444}; /* 地面置きの暖炉（記録362／記録376：ベッドと交代し、ベッド・貯金箱と等間隔に） */
 function bossIso(){ return !!(G && G.mode === 'boss'); }
 function vx(x, y){
   if(G.mode === 'boss') return A_OX + (x - (y === undefined ? x : y)) * A_C;
@@ -3310,7 +3313,7 @@ function tapAt(wx, wy){
     var exp9 = hutPt(HUT_EXIT_PT.x, HUT_EXIT_PT.y);
     if(Math.abs(hsp[0] - exp9[0]) < 76 && hsp[1] > exp9[1] - 42 && hsp[1] < exp9[1] + 34){ exitHut(); return; } /* 枠外の「出る」は近づかなくても押せる（記録373） */
     var mpc2 = hutPt(MONITOR_POS.x, 0);
-    if(Math.abs(hsp[0] - mpc2[0]) < 134 && hsp[1] > mpc2[1] - 176 && hsp[1] < mpc2[1] + 10){ openRoomOv(); return; }
+    if(Math.abs(hsp[0] - mpc2[0]) < 112 && hsp[1] > mpc2[1] - 176 && hsp[1] < mpc2[1] + 10){ openRoomOv(); return; } /* 記録376：モニター幅に合わせて判定も狭く */
     var fpc2 = hutPt(FIRE_POS.x, FIRE_POS.y);
     if(Math.abs(hsp[0] - fpc2[0]) < 74 && hsp[1] > fpc2[1] - 108 && hsp[1] < fpc2[1] + 10){ pokeFireplace(); return; }
     var kbp3 = hutPt(KARAOKE_POS.x, KARAOKE_POS.y);
@@ -4965,7 +4968,7 @@ function exitHut(){
   if(G.joined.gyutan && !G.gyutan.down && !(G.away && G.away.gyutan)){ G.gyutan.bubble = 'おかえり！'; G.gyutan.bubbleT = 2.6; }
 }
 var HUT_PROPS = [[120, 200, 42], [960, 300, 26], [300, 730, 28], [120, 470, 58], [330, 500, 14]]; /* 記録367：タンス・テーブル・物干し・観葉植物・本棚の当たり判定を撤去 */
-var HUT_BED = {x:120, y:470}; /* 西の壁際（記録363で分散） */ /* 小屋のベッド：タップで休める（宿屋と同じ全回復・蘇生）。南西の寝床エリア＝北側と中央の動線を塞がない位置 */
+var HUT_BED = {x:150, y:110}; /* 記録376：暖炉と位置を交代 */ /* 西の壁際（記録363で分散） */ /* 小屋のベッド：タップで休める（宿屋と同じ全回復・蘇生）。南西の寝床エリア＝北側と中央の動線を塞がない位置 */
 function hutResolve(p){
   /* 家具に触れたら押し出すだけにして、移動先（tx/ty）は消さない。
      以前は移動先も消していたため、家具に少し触れただけでその場に止まってしまった */
@@ -9589,7 +9592,7 @@ function drawHutRoom(){
   }
   }
   /* 北の壁 */
-  var nw0 = hutPt(0, 0), nw1 = hutPt(HUT_W, 0), WH = 500; /* 壁の高さ（記録367で3倍→記録374→記録375：さらに高く） */
+  var nw0 = hutPt(0, 0), nw1 = hutPt(HUT_W, 0), WH = 750; /* 壁の高さ（記録367で3倍→記録374→記録375→記録376：1.5倍） */
   var wp = WALL_THEMES[roomF.wall] || WALL_THEMES.wood;
   var wallIm = null;
   if(roomF.wall === 'custom'){ if(imgOk(roomImage('wall'))) wallIm = roomImage('wall'); }
@@ -9646,7 +9649,7 @@ function drawHutRoom(){
   ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(mp[0] - 124 + 7, mp[1] - 162 + 9, 248, 156);
   ctx.fillStyle = '#17171f'; ctx.fillRect(mp[0] - 124, mp[1] - 162, 248, 156);
   ctx.fillStyle = '#2c2c3a'; ctx.fillRect(mp[0] - 118, mp[1] - 156, 236, 144);
-  drawMonitorScreen(mp[0] - 115, mp[1] - 153, 230, 138);
+  drawMonitorScreen(mp[0] - 92, mp[1] - 153, 184, 138); /* 記録376：横幅を狭く */
   /* 立ち鏡（記録362：魔王様の画像） */
   var mr = hutPt(MIRROR_POS.x, MIRROR_POS.y);
   if(imgOk(IMG.hut_mirror)){ var mh2 = 176, mw2 = mh2 * IMG.hut_mirror.naturalWidth / IMG.hut_mirror.naturalHeight; ctx.drawImage(IMG.hut_mirror, mr[0] - mw2/2, mr[1] - mh2, mw2, mh2); }
