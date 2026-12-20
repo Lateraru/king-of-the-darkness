@@ -1288,14 +1288,17 @@ var TOWER_GUARD = {x: 1390, y: 1475, name: '塔の番兵'}; /* 記録405：塔�
 var TOWER_GUARD_FLOAT = 72; /* 記録402：実機の高さはこの値で確定（魔王様「高さはOK」） */
 var TOWER_GUARD_DX = -35; /* 記録404：同じ高さのまま描画を左へずらし、外階段の段の中央に立たせる（等角投影のため画面の左＝原画の段の中心） */ /* 記録398：入口の右側の外階段の上に立つ番兵NPC（魔王様の指示で移設） */
 var TOWER_GUARD_LINES = [
-  '魔王様から誰も通すなと言われている',
-  'まだ安全が確保できていない',
   '交代の時間まだかな',
   '夕飯何にしよう',
-  'YouTube『魔王らてらる』で検索って言うよう言われている',
-  'YouTube『魔王らて子』で検索って言うよう言われている',
-  'ドラゴントースター買わなくて良かった'
-]; /* 記録395：タップのたびにランダムで言う（魔王様指定の文言） */
+  'YouTube『魔王らてらる』で検索',
+  'YouTube『魔王らて子』で検索',
+  'ドラゴントースター買うべきか…',
+  'この棟にはゴーストがいるぞ',
+  'ここのボスは強敵だぞ',
+  '上司のインスタ ドヤ顔だった',
+  '親のインスタ キモくて泣いた',
+  'やめられない5本指ソックス'
+]; /* 記録406：魔王様指定の文言に差し替え（2本削除・3本修正・5本追加） */
 function towerGuardSay(){
   var line = TOWER_GUARD_LINES[Math.floor(Math.random() * TOWER_GUARD_LINES.length)];
   G.guardBubble = line; G.guardBubbleUntil = (G.t || 0) + 3.0;
@@ -1462,7 +1465,7 @@ function areaHudName(){
   if(G.mode === 'castle') return G.castleRoom === 'throne' ? '魔王の玉座の部屋' : '魔王城';
   return AREA_HUD_NAMES[G.area] || '';
 }
-function northGate(){ if(!G || G.area === 3 || G.area === 4 || G.area === 5 || G.area === 8 || G.area === 9 || G.area === 10 || G.area === 11 || G.area === 12 || G.area === 13 || G.area === 14 || G.area === 15 || G.area === 'plaza' || isRaid(G.area)) return null; /* 記録393：エリア9の入口は塔の扉（北門の門絵は描かない） */ /* 記録385：王都方面の門は専用に描く（既定のボス門が幽霊表示されるのを防ぐ） */ /* 4・5・8の北門はボス門ではない（別々に描く）。既定のGATEを返すと「ボスの門」が幽霊のように描かれてしまう（2026-12-15 実機報告：魔法の森で街道2の門と並んでいた） */ if(G.area === 2) return GATE2; if(G.area === 6) return GATE_A; if(G.area === 7) return GATE_B; if(G.area === 16) return GATE16_N; return GATE; } /* 記録388：最上階の北門はヴァルガの門 */
+function northGate(){ if(!G || G.area === 3 || G.area === 4 || G.area === 5 || G.area === 8 || G.area === 9 || G.area === 10 || G.area === 11 || G.area === 12 || G.area === 13 || G.area === 14 || G.area === 15 || G.area === 16 || G.area === 'plaza' || isRaid(G.area)) return null; /* 記録406：最上階も門の絵なし */ /* 記録393：エリア9の入口は塔の扉（北門の門絵は描かない） */ /* 記録385：王都方面の門は専用に描く（既定のボス門が幽霊表示されるのを防ぐ） */ /* 4・5・8の北門はボス門ではない（別々に描く）。既定のGATEを返すと「ボスの門」が幽霊のように描かれてしまう（2026-12-15 実機報告：魔法の森で街道2の門と並んでいた） */ if(G.area === 2) return GATE2; if(G.area === 6) return GATE_A; if(G.area === 7) return GATE_B; return GATE; } /* 記録406：最上階の北は門の絵を描かない（ヴァルガの門は魔法陣だけにする・魔王様の指示） */
 function ironDown(){ return !!(G && (G.ironDown || G.clear)); }
 /* ストーリーボスは倒してから3時間で復活する（魔王様の仕様 2026-12-14）。進行（門の開放など）は討伐記録があれば戻らない */
 var BOSS_RESPAWN_MS = 3 * 60 * 60 * 1000;
@@ -3652,7 +3655,7 @@ function tapAt(wx, wy){
   var fiDef = fieldInnFor(G.area);
   if(fiDef && Math.hypot(wx - (fiDef.x - 40), wy - (fiDef.y + 78)) < 100){ startFieldInn(); return; } /* 記録386：本人タップで話しかける（距離不問） */
   if(G.area === 4 && Math.hypot(wx - SENTRY.x, wy - SENTRY.y) < 100){ startSentryDialog(); return; } /* 記録386：本人タップで話しかける（距離不問） */
-  if(G.area === 9 && Math.hypot(wx - TOWER_GUARD.x, wy - TOWER_GUARD.y) < 100){ towerGuardSay(); return; } /* 記録395：塔の番兵タップでランダムな一言 */
+  /* 記録406：番兵は浮いていてタップ位置がずれるため、タップで喋る仕様は廃止（勝手に喋る） */
   /* フィールド：敵タップで集中先（判定は画面上の見た目＋足元） */
   var fsx = vx(wx, wy), fsy = vy(wx, wy);
   for(var j=0;j<G.mobs.length;j++){ var m = G.mobs[j];
@@ -5123,7 +5126,7 @@ function stepField(dt){
   if(G.area === 1 && petInField() && dist(G.ctrl, G.monster) < 64) joinMonster();
   else if(G.area === 1 && !G.monster && G.t - G.hutHintT > 6 && dist(G.ctrl, MON_SPOT) < 76){ G.hutHintT = G.t; setMsg('魔王城の小屋\n魔王っちで卒業させた子が、ここで仲間になる'); }
   if(G.area === 4 && G.t - (G.sentryHintT || -9) > 8 && dist(G.ctrl, SENTRY) < 90){ G.sentryHintT = G.t; setMsg('王都の番兵がいる\n近づいてタップで話しかけられます'); }
-  if(G.area === 9 && G.t - (G.guardHintT || -9) > 8 && dist(G.ctrl, TOWER_GUARD) < 150){ G.guardHintT = G.t; setMsg('塔の番兵がいる\n近づいてタップで話しかけられます'); } /* 記録395/398 */
+  if(G.area === 9 && dist(G.ctrl, TOWER_GUARD) < 460 && G.t > (G.guardNextSayT || 0)){ towerGuardSay(); G.guardNextSayT = G.t + 8 + Math.random() * 8; } /* 記録406：近くにいると8〜16秒おきに勝手にランダムで喋る */
   var fiHint = fieldInnFor(G.area);
   if(fiHint && G.t - (G.innHintT || -9) > 8 && Math.hypot(G.ctrl.x - (fiHint.x - 40), G.ctrl.y - (fiHint.y + 78)) < 100){ G.innHintT = G.t; setMsg(fiHint.keeper + 'がいる\n近づいてタップで休めます（10ラテ）'); }
   if(G.area === 6 && !G.joined.sero && dist(G.ctrl, G.sero) < 64) joinMember('sero');
