@@ -73,6 +73,8 @@ button.gauge.full{background:#ffd94d;animation:pulse 0.8s infinite alternate}
 button.fin{background:#e6d4ff;box-shadow:0 2px 0 #9a7ac9}
 button.fin.full{background:#c9a7ff;animation:pulse 0.8s infinite alternate}
 button.fin:disabled{opacity:0.45}
+#loadPct{animation:loadBlink 1s ease-in-out infinite} /* 記録389：読み込み中は点滅させて「動いている」ことを示す */
+@keyframes loadBlink{0%,100%{opacity:1}50%{opacity:0.2}}
 @keyframes pulse{from{filter:brightness(1)}to{filter:brightness(1.18)}}
 button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
 .msg{background:var(--paper);border-radius:10px;padding:9px 11px;margin-top:8px;font-size:13px;line-height:1.7;min-height:44px;white-space:pre-wrap}
@@ -280,7 +282,7 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
   <button id="btnStart" type="button">冒険に出る</button>
   <button id="btnStory" type="button">物語を読む</button>
   <button id="btnHelpTitle" type="button">くわしい遊び方</button>
-  <div id="loadPct" style="font-size:12px;color:#cbb8ea;margin-top:2px">読み込み中 0%</div>
+  <div id="loadPct" style="font-size:22px;font-weight:800;color:#ffe9a8;margin-top:10px">読み込み中 0%</div>
   <button id="btnOp" type="button" style="display:none">オープニングを見る</button>
   <p class="tNote">試作版です<br>遊んだ感想をいただけると助かります</p>
 </div>
@@ -1894,7 +1896,7 @@ function findHutPet(key){ if(!G || !G.hutPets) return null; for(var i = 0; i < G
 var hutPickKey = '';
 function openPetPick(hp){
   hutPickKey = hp.key;
-  var active = hp.key === '__cur' || !!(G.monster && G.monster.gkey === hp.key);
+  var active = !!(G.monsterJoined && G.monster && !G.monster.atHut && (hp.key === '__cur' || G.monster.gkey === hp.key)); /* 記録389：実際に連れて歩いている時だけ「冒険中」。小屋にいる相棒は連れて行ける */
   var t = document.getElementById('petPickText'); if(t) t.innerHTML = hp.name + '（' + hp.form + '）<br>' + (active ? '今いっしょに冒険している子です' : 'この子を連れて行きますか');
   var jb = document.getElementById('btnPetPickJoin'); if(jb) jb.style.display = active ? 'none' : '';
   var ov = document.getElementById('petPickOv'); if(ov) ov.style.display = 'flex';
@@ -1907,7 +1909,15 @@ function petHutPet(){
 }
 function chooseHutPet(){
   var hp = findHutPet(hutPickKey); closePetPick(); if(!hp) return;
-  if(hp.key === '__cur'){ setNotice('今いっしょに冒険している子です'); return; }
+  if(hp.key === '__cur'){
+    if(G.monster && !G.monsterJoined){ /* 記録389：小屋にいる相棒（名簿外）を連れて行く */
+      G.monsterJoined = true; G.monster.atHut = false; G.monster.fledToHut = false; G.monster._hutSwap = true;
+      G.monster.hp = G.monster.maxhp; G.monster.down = false;
+      addPart(hp.x, hp.y, '#ffe98a', 12); sfx('join'); saveProgress();
+      setNotice(G.monster.name + 'を連れて行くことにした');
+    } else setNotice('今いっしょに冒険している子です');
+    return;
+  }
   if(G.monster && G.monster.gkey === hp.key && G.monsterJoined) return;
   try{ localStorage.setItem(PET_CHOICE_KEY, hp.key); }catch(e){}
   var mb = MON_SPECIES[hp.species];
