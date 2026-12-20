@@ -1307,7 +1307,7 @@ var GATE13_N = {x: 1300, y: 66, r: 52}; var GATE13_S = {x: 1300, y: AREA_H[13] -
 var GATE14_N = {x: 1000, y: 66, r: 52}; var GATE14_S = {x: 1000, y: AREA_H[14] - 66, r: 52};
 var GATE15_N = {x: 1000, y: 66, r: 52}; var GATE15_S = {x: 1000, y: AREA_H[15] - 66, r: 52};
 var GATE16_N = {x: 1000, y: 66, r: 52}; var GATE16_S = {x: 1000, y: AREA_H[16] - 66, r: 52};
-var WARP9 = {x: 1105, y: 1690, r: 46}; /* 記録388：ヴァルガ初討伐後に開く転送陣。記録393：塔の手前（南西）へ移動 */
+var WARP9 = {x: 1470, y: 1690, r: 46}; /* 記録388：ヴァルガ初討伐後に開く転送陣。記録399：階段の足元（塔の右下）へ移設（魔王様の決定。左下の旧位置は入口と紛らわしいため） */
 var WARP16 = {x: 700, y: AREA_H[16] - 110, r: 46}; /* 記録388：最上階→ふもとの転送陣 */
 function spireWarpOpen(){ return !!loadBossBest().spire; } /* ヴァルガを一度倒すと転送陣が開く */
 var GATE4 = {x: AREA_W[3] - 66, y: 1080, r: 52};
@@ -8707,16 +8707,16 @@ var WEAPONS = {
     {id:'hoshiyomi', name:'星詠みの魔導書', ranged:true, range:270, atk:17, interval:0.85, desc:'中距離・星の導きで魔力の弾を放つ、せろ専用の魔導書'}
   ],
   gyutan:[
-    {id:'oogama', name:'大鎌', ranged:false, range:54, atk:13, interval:0.7, desc:'近距離・薙ぎ払いが届く'},
-    {id:'nagegama', name:'投げ鎌', ranged:true, range:200, atk:13, interval:0.8, desc:'中距離・鎌を投げて戦う'},
-    {id:'shugogama', name:'守護の大鎌', ranged:false, range:58, atk:12, interval:0.75, desc:'近距離・守り向きの重さ'},
-    {id:'kokuyoku', name:'黒翼の大鎌', ranged:false, range:60, atk:18, interval:0.7, desc:'近距離・黒翼をまとう、ぎゅーたん専用の大鎌'}
+    {id:'oogama', name:'大鎌', ranged:false, range:54, atk:13, interval:0.7, desc:'近距離では薙ぎ払い、中距離では投げて戦う'},
+    {id:'nagegama', name:'投げ鎌', ranged:true, range:200, atk:13, interval:0.8, desc:'近距離では切りつけ、中距離では鎌を投げて戦う'},
+    {id:'shugogama', name:'守護の大鎌', ranged:false, range:58, atk:12, interval:0.75, desc:'近距離では守りの一撃、中距離では投げて戦う'},
+    {id:'kokuyoku', name:'黒翼の投げ大鎌', ranged:false, range:60, atk:18, interval:0.7, desc:'近距離では切りつけ、中距離では投げる。黒翼をまとう、ぎゅーたん専用の大鎌'}
   ],
   coha:[
-    {id:'kojutsue', name:'古術の杖', ranged:true, range:250, atk:12, interval:0.95, desc:'中距離・魔力の弾を放つ'},
-    {id:'musubitsue', name:'結びの杖', ranged:true, range:230, atk:11, interval:0.8, desc:'中距離・手数が多い'},
-    {id:'hoshimitsue', name:'星見の杖', ranged:true, range:265, atk:14, interval:1.1, desc:'中距離・一撃が重い'},
-    {id:'hakai', name:'破界の大杖', ranged:true, range:275, atk:18, interval:1.0, desc:'中距離・結界を打ち破る力を秘めた、こは専用の大杖'}
+    {id:'kojutsue', name:'古術の杖', ranged:true, range:250, atk:12, interval:0.95, desc:'近距離では殴りつけ、中距離では魔力の弾を放つ'},
+    {id:'musubitsue', name:'結びの杖', ranged:true, range:230, atk:11, interval:0.8, desc:'近距離では殴りつけ、中距離では手数で攻める'},
+    {id:'hoshimitsue', name:'星見の杖', ranged:true, range:265, atk:14, interval:1.1, desc:'近距離では殴りつけ、中距離では重い一撃'},
+    {id:'hakai', name:'破界の大杖', ranged:true, range:275, atk:18, interval:1.0, desc:'近距離では殴りつけ、中距離では魔力の弾を放つ。結界を打ち破る力を秘めた、こは専用の大杖'}
   ]
 };
 var EQUIP_SAVE = (function(){ try{ return JSON.parse(localStorage.getItem('braveEquipV1') || '{}') || {}; }catch(e){ return {}; } })();
@@ -8970,7 +8970,7 @@ function fleeBoss(){
   sfx('warp');
   setMsg('ボスから逃げ出した　立て直して再挑戦しよう');
 }
-function rangeTagFor(m, ranged){ if(ranged) return isAdvanced(m) ? '遠距離' : '中距離'; return '近距離'; }
+function rangeTagFor(m, ranged){ if(m && m.dual) return '近・中距離'; /* 記録399 */ if(ranged) return isAdvanced(m) ? '遠距離' : '中距離'; return '近距離'; }
 function applyWeapon(m){ var w = weaponOf(m); if(!w) return; var jobW = advJobOf(m); var jobIdW = advJobIdOf(m);
   m.atk = w.atk + smithBonusOf(w.id) + ((m.kind === 'player' && CLASSES[m.cls]) ? CLASSES[m.cls].atkB : 0) + allocAtkOf(m) + (jobW ? (jobW.atk || 0) : 0); /* 鍛冶の強化分（記録325） */
   m.range = w.range; m.interval = w.interval; m.ranged = !!w.ranged;
