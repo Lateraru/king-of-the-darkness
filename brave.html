@@ -4528,7 +4528,7 @@ function fireTaunt(){
   if(!p || p.down || p.cls !== 'warrior' || G.tauntT > 0 || G.tauntCd > 0) return false;
   G.tauntT = 6; G.tauntCd = Math.round(12 * cdMul(G.player));
   G.tauntAnimT = G.t || 0; /* 「来いよ」の指ジェスチャー用（記録355） */
-  p.bubble = '挑発'; p.bubbleT = 1.5;
+  p.bubble = '敵の攻撃は引き受ける‼️'; p.bubbleT = 2.0; /* 記録390：挑発のセリフ（魔王様の指定） */
   sfx('bell');
   return true;
 }
@@ -4568,7 +4568,8 @@ function stepSkills(dt){
   if(G.reading > 0) G.reading -= dt;
   if(G.readingCd > 0) G.readingCd -= dt;
   var inCombat = (G.mode==='boss' && G.boss && !G.boss.dead) || nearestMob(G.sero.x, G.sero.y, 260);
-  if(G.joined.sero && !G.sero.down && G.ctrl !== G.sero && G.reading <= 0 && G.readingCd <= 0 && inCombat) startReading();
+  var readingCombat = (G.mode === 'boss' && G.boss && !G.boss.dead) || isRaid(G.area); /* 記録390：星読みの自動発動はボス戦と共闘だけ（フィールドではほぼ意味がない＝魔王様の指定）。守護陣の判定には今まで通り inCombat を使う */
+  if(G.joined.sero && !G.sero.down && G.ctrl !== G.sero && G.reading <= 0 && G.readingCd <= 0 && readingCombat) startReading();
   /* 戦乙女の守護陣：星狼か主人公の危機で、ぎゅーたんが張る */
   if(G.circle){ G.circle.t -= dt;
     party().forEach(function(m){ if(!m.down && dist(m, G.circle) < G.circle.r) healMember(m, m.maxhp * 0.02 * dt); }); /* 陣の中は最大HPの2%/秒で回復 */
@@ -9752,7 +9753,7 @@ var CHAT_LINES = {
 /* 低確率で出る特別な一言（2026-12-14 魔王様の指定） */
 var RARE_CHAT_LINES = ['帰ったら「らてまりチャンネル」観なきゃ'];
 /* どの仲間も言う共通の雑談（記録355・魔王様の指定セリフ） */
-var COMMON_CHAT_LINES = ['ボンボンドロップシールの発売日いつだったかなー', '経験値おいしいです！', '回復お願い‼️', '魔王軍の底力を見せてやる', 'はっ、はっ、はま寿司‼️', 'あうあう', 'なっ、なんだってー', 'ファイヤー🔥', 'レタスとキャベツが同じに見える', 'アバ隠し注意ね', '写真はしれっとどうぞ', '早くらて子ちゃんの曲聴きたいなー', 'レジで気付く 無い財布', '今日も毎日エブリデイ', 'YouTube『魔王らてらる』で検索', 'YouTube『魔王らて子』で検索', '伸びた分カットが のびた君カット', '100点取っても課金は却下']; /* 記録388：魔王様指定の共通セリフ */
+var COMMON_CHAT_LINES = ['ボンボンドロップシールの発売日いつだったかなー', '経験値おいしいです！', '回復お願い‼️', '魔王軍の底力を見せてやる', 'はっ、はっ、はま寿司‼️', 'あうあう', 'なっ、なんだってー', 'ファイヤー🔥', 'レタスとキャベツが同じに見える', 'アバ隠し注意ね', '写真はしれっとどうぞ', '早くらて子ちゃんの曲聴きたいなー', 'レジで気付く 無い財布', '今日も毎日エブリデイ', 'YouTube『魔王らてらる』で検索', 'YouTube『魔王らて子』で検索', '伸びた分カットが のびた君カット', '100点取っても課金は却下', 'レベル上がったらステータス何増やそうかな', '魔王さん作のLINEスタンプいっぱいあるね', 'らて子ちゃん新曲出すらしいよ']; /* 記録388・390：魔王様指定の共通セリフ */
 function chatCandidates(excludeCtrl){
   var out = [];
   ['sero','gyutan','coha'].forEach(function(k){ var m = G[k]; if(G.joined[k] && m && !m.down && !(G.away && G.away[k]) && (!excludeCtrl || G.ctrl !== m)) out.push(k); });
@@ -9790,6 +9791,10 @@ function alertCallout(subject, kind2){
   }
 }
 function maybeLowAlert(m){
+  if(m.hp > 0 && !m.down && !m.isMonster && !m.halfAlerted && m.hp / m.maxhp <= 0.5){ /* 記録390：半分を切ったら本人が言う（ペットは鳴き声があるので除く） */
+    m.halfAlerted = true;
+    if(!(m.bubbleT > 0 && m.bubble)){ m.bubble = '回復しないと'; m.bubbleT = 2.0; }
+  }
   if(m.hp > 0 && !m.down && !m.lowAlerted && m.hp / m.maxhp <= 0.25){ m.lowAlerted = true; alertCallout(m, 'low'); }
 }
 function companionSay(kind, cat){
@@ -9809,7 +9814,7 @@ function stepChatter(dt){
   if(G.chatCd > 0) G.chatCd -= dt;
   if(G.noticeT > 0) G.noticeT -= dt;
   if(G.alertCd > 0) G.alertCd -= dt;
-  party().forEach(function(m){ if(m.hp / m.maxhp > 0.5) m.lowAlerted = false; }); /* 半分以上戻れば、残り僅かの知らせはまた出せる */
+  party().forEach(function(m){ if(m.hp / m.maxhp > 0.5){ m.lowAlerted = false; m.halfAlerted = false; } }); /* 半分以上戻れば、残り僅かの知らせも「回復しないと」もまた出せる */
   var inCombat = false;
   if(G.mode === 'boss' && G.boss && !G.boss.dead) inCombat = true;
   else if(G.mobs && G.mobs.length){
