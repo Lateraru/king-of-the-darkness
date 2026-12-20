@@ -9841,6 +9841,15 @@ function stepChatter(dt){
       if(speaker2){ speaker2.bubble = hintLines[hintIdx]; speaker2.bubbleT = 2.6; G.chatCd = 7; G.specterHintT = G.t; }
     }
   }
+  /* 記録391：ボス戦の助言セリフ（魔王様の指定）。50秒あけて、たまに仲間が言う */
+  if(G.mode === 'boss' && G.boss && !G.boss.dead && G.chatCd <= 0 && G.t - (G.bossAdviceT || -999) > 50 && Math.random() < dt * 0.06){
+    var advLines391 = ['HP少なくなったら無理せず下がって', '回復は早めにお願い', '無理せずガードして'];
+    var advFree391 = ['sero', 'gyutan', 'coha'].map(function(k){ return memberByKind(k); }).filter(function(mm){ return mm && !mm.down && mm !== G.ctrl && !(mm.bubbleT > 0 && mm.bubble); });
+    if(advFree391.length){
+      var advSp391 = advFree391[Math.floor(Math.random() * advFree391.length)];
+      advSp391.bubble = advLines391[Math.floor(Math.random() * advLines391.length)]; advSp391.bubbleT = 2.6; G.chatCd = 7; G.bossAdviceT = G.t;
+    }
+  }
   G.wasCombat = inCombat;
   /* ペットも時々鳴く（記録335）。仲間の会話とは別の間隔で、画面にいれば聞こえる */
   if(G.monsterJoined && G.monster && !G.monster.down && (G.mode === 'field' || G.mode === 'boss')){
@@ -9964,7 +9973,17 @@ function drawBubble(x, topY, text, t){
   if(x < -40 || x > W + 40 || topY < -50 || topY > H + 60) return; /* 話し手が画面外なら吹き出し自体を出さない（記録298：画面外の宿の主人の吹き出しが端に張り付いて、文字のない白帯になっていた） */
   ctx.save();
   ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  var w = ctx.measureText(text).width + 18, h = 24;
+  /* 記録391：‼️などの絵文字は端末（特にiOS）で実測より大きく描かれ、文字が箱からはみ出していた（テスター報告）。幅に余裕を持たせ、長いセリフは2行に折る */
+  var slack391 = 0;
+  for(var ci391 = 0; ci391 < text.length; ci391++){ var cc391 = text.charCodeAt(ci391); if(cc391 === 0x203C || cc391 === 0x2049 || cc391 === 0x2757 || cc391 === 0x2764 || cc391 === 0xFE0F || (cc391 >= 0xD83C && cc391 <= 0xDBFF)) slack391 += 9; }
+  var lines391 = [text];
+  var wText391 = ctx.measureText(text).width + slack391;
+  if(wText391 > 250){
+    var best391 = -1, bestSc391 = 1e18;
+    for(var bi391 = 2; bi391 < text.length - 1; bi391++){ var wa391 = ctx.measureText(text.slice(0, bi391)).width, wb391 = ctx.measureText(text.slice(bi391)).width; var sc391 = Math.abs(wa391 - wb391) + Math.max(wa391, wb391) * 0.1; if(sc391 < bestSc391){ bestSc391 = sc391; best391 = bi391; } }
+    if(best391 > 0){ lines391 = [text.slice(0, best391), text.slice(best391)]; wText391 = Math.max(ctx.measureText(lines391[0]).width, ctx.measureText(lines391[1]).width) + slack391; }
+  }
+  var w = wText391 + 20, h = lines391.length > 1 ? 40 : 24;
   var bx = Math.max(4, Math.min(W - w - 4, x - w/2)), by = topY - h;
   var ax = Math.max(bx + 12, Math.min(bx + w - 12, x)); /* しっぽと文字の位置は箱の中に収める */
   ctx.globalAlpha = t < 0.3 ? Math.max(0, t/0.3) : 1;
@@ -9977,7 +9996,9 @@ function drawBubble(x, topY, text, t){
   ctx.closePath();
   ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.fill();
   ctx.strokeStyle = '#3a2c50'; ctx.lineWidth = 1.6; ctx.stroke();
-  ctx.fillStyle = '#3a2c50'; ctx.fillText(text, bx + w/2, by + h/2 + 1); /* 文字は箱の中央（しっぽだけ話し手の方向を指す） */
+  ctx.fillStyle = '#3a2c50';
+  if(lines391.length > 1){ ctx.fillText(lines391[0], bx + w/2, by + 13); ctx.fillText(lines391[1], bx + w/2, by + 29); }
+  else ctx.fillText(text, bx + w/2, by + h/2 + 1); /* 文字は箱の中央（しっぽだけ話し手の方向を指す） */
   ctx.restore();
 }
 var CHIBI_STATS = {};
@@ -10636,7 +10657,10 @@ function drawChibi(m){
       ctx.lineCap = 'butt';
     }
   }
-  if(m.bubbleT > 0 && !m.down) drawBubble(x, y - (usedSprC ? 54 : 27), m.bubble, m.bubbleT);
+  if(m.bubbleT > 0 && !m.down){
+    if(G.mode === 'boss' && G._bq) G._bq.push({x: x, y: y - (usedSprC ? 54 : 27), s: m.bubble, t: m.bubbleT}); /* 記録391：ボス戦では吹き出しを最後にまとめて手前へ（ボスの体に隠れて文字だけはみ出して見えた） */
+    else drawBubble(x, y - (usedSprC ? 54 : 27), m.bubble, m.bubbleT);
+  }
 }
 function drawMob(m){
   var x = vx(m.x, m.y), y = vy(m.x, m.y);
@@ -11865,6 +11889,7 @@ function drawBoss(){
     ctx.beginPath(); ctx.ellipse(vx(fp.x, fp.y), vy(fp.x, fp.y)+4, (fp.r+7)*0.72, (fp.r+7)*0.36, 0, 0, Math.PI*2); ctx.stroke();
   }
   var draws = [];
+  G._bq = []; /* 記録391：このフレームのメンバー吹き出しを集める */
   if(b && !b.dead) draws.push({y:skeyBoss(b.x, b.y+56), f:drawBossBody});
   (G.bossAdds || []).forEach(function(ad){ draws.push({y:skeyBoss(ad.x, ad.y), f:function(){ drawMob(ad); }}); });
   party().forEach(function(mb){ draws.push({y:skeyBoss(mb.x, mb.y), f:function(){ drawChibi(mb); }}); });
@@ -11882,6 +11907,7 @@ function drawBoss(){
   drawProjectiles();
   drawEprojs();
   drawFloatsParts();
+  if(G._bq && G._bq.length){ var bq391 = G._bq; G._bq = []; bq391.forEach(function(q){ drawBubble(q.x, q.y, q.s, q.t); }); } /* 記録391：吹き出しはボスより手前 */
   drawNotice();
   if(G.clear){
     ctx.fillStyle = 'rgba(10,6,20,0.55)'; ctx.fillRect(0, 0, W, H);
