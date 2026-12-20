@@ -1284,7 +1284,7 @@ var GATE_D_BACK = {x: 480, y: AREA_H[9] - 66, r: 52}; /* エリア9の南端（�
 var TOWER9 = {x: 1300, y: 1620}; /* 記録393：結界の塔の外観（エリア9の手前・南寄り。絵の足元中心） */
 var GATE_E = {x: 1289, y: 1544, r: 52}; /* 記録398：入口判定は階段を登った先の縦長の扉（記録393の足元判定から移設・魔王様の指示） */
 var TOWER_DOOR_SKEY = 1546; /* 記録398：塔の描画重なり基準（これより南は塔の手前に描く＝階段を登れる） */
-var TOWER_GUARD = {x: 1382, y: 1558, name: '塔の番兵'}; /* 記録398：入口の右側の外階段の上に立つ番兵NPC（魔王様の指示で移設） */
+var TOWER_GUARD = {x: 1345, y: 1525, name: '塔の番兵'}; /* 記録400：外階段の段の上（原画の段の位置に合わせた） */ /* 記録398：入口の右側の外階段の上に立つ番兵NPC（魔王様の指示で移設） */
 var TOWER_GUARD_LINES = [
   '魔王様から誰も通すなと言われている',
   'まだ安全が確保できていない',
@@ -11495,14 +11495,15 @@ function drawField(){
       ctx.strokeStyle = 'rgba(255,217,77,0.8)'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.ellipse(vx(NGi.x, NGi.y), vy(NGi.x, NGi.y), NGi.r+8, (NGi.r+8)*0.5, 0, 0, Math.PI*2); ctx.stroke();
     }
-    if(G.area === 9 && spireWarpOpen()){
-      var w9x = vx(WARP9.x, WARP9.y), w9y = vy(WARP9.x, WARP9.y);
-      if(w9x > -120 && w9x < W + 120 && w9y > -120 && w9y < H + 120){
+    if(G.area === 9 && spireWarpOpen()){ /* 記録400：陣は塔の土台に大きく敷く（塔が上に乗る）。発動地点とラベルは陣の南東 */
+      var w9cx = vx(TOWER9.x, TOWER9.y), w9cy = vy(TOWER9.x, TOWER9.y);
+      if(w9cx > -340 && w9cx < W + 340 && w9cy > -340 && w9cy < H + 340){
         var w9h = 0;
-        if(imgOk(IMG.warp_circle)){ var w9w = 176; w9h = w9w * IMG.warp_circle.naturalHeight / IMG.warp_circle.naturalWidth; drawWarpGlow(w9x, w9y, w9w, w9h, '#7fd4ff', WARP9.x, WARP9.y); ctx.drawImage(IMG.warp_circle, w9x - w9w / 2, w9y - w9h / 2, w9w, w9h); }
-        else drawMagicCircle(w9x, w9y, null);
+        if(imgOk(IMG.warp_circle)){ var w9w = 470; w9h = w9w * IMG.warp_circle.naturalHeight / IMG.warp_circle.naturalWidth; drawWarpGlow(w9cx, w9cy, w9w, w9h, '#7fd4ff', WARP9.x, WARP9.y); ctx.drawImage(IMG.warp_circle, w9cx - w9w / 2, w9cy - w9h / 2, w9w, w9h); }
+        else drawMagicCircle(w9cx, w9cy, null);
+        var w9lx = vx(WARP9.x, WARP9.y), w9ly = vy(WARP9.x, WARP9.y);
         ctx.fillStyle = '#e8dcff'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText('最上階への転送陣', w9x, w9y + (w9h ? w9h / 2 + 16 : 34)); ctx.textAlign = 'left';
+        ctx.fillText('最上階への転送陣', w9lx, w9ly + 26); ctx.textAlign = 'left';
       }
     }
     if(G.area === 16 && imgOk(IMG.warp_circle4)){ /* 記録396：ヴァルガの門の黒赤の渦陣 */
