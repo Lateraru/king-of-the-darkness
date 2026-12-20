@@ -71,7 +71,7 @@
 
 <div class="card">
 <h2>📣 このサイトを知り合いに教える</h2>
-<p>ミニゲームと画像便利ツールがある、魔王らてらる・魔王らて子の公式ファンサイトです</p>
+<p>ミニゲームと画像・音楽便利ツールがある、魔王らてらる・魔王らて子の公式ファンサイトです</p>
 <div class="share-row">
 <button type="button" id="shareBtn">📤 シェアする</button>
 <button type="button" id="lineBtn">LINEで送る</button>
@@ -89,7 +89,7 @@
 <div style="text-align:center;margin:22px 0 6px"><a href="index.html" style="color:#c9a227;font-weight:bold">トップページに戻る</a></div>
 <script>
 var SITE_URL = 'https://king-of-the-darkness.trailer-project.com/';
-var SHARE_TEXT = '魔王らてらる・魔王らて子の公式ファンサイト　ミニゲームと画像便利ツールがあります';
+var SHARE_TEXT = '魔王らてらる・魔王らて子の公式ファンサイト　ミニゲームと画像・音楽便利ツールがあります';
 document.getElementById('shareBtn').addEventListener('click', function(){
   if (navigator.share) { navigator.share({ title: document.title, text: SHARE_TEXT, url: SITE_URL }).catch(function(){}); }
   else { document.getElementById('shareMsg').textContent = 'お使いの環境ではシェア機能が使えません　「URLをコピー」をお使いください'; }

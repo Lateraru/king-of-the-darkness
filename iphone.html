@@ -27,7 +27,7 @@ input[type=text]{background:#100d20;color:#eee;border:1px solid #3a3358;border-r
 <a href="board.html">ファン掲示板</a>
 <a href="chat.html">魔力SIチャット</a>
 <a href="games.html">ミニゲーム</a>
-<a href="tools.html">画像便利ツール</a>
+<a href="tools.html">画像・音楽便利ツール</a>
 <a href="secret.html">秘密基地</a>
 </nav>
 </div>
@@ -120,7 +120,7 @@ document.getElementById('ipFilter').addEventListener('input', function(){
   });
 });
 var SITE_URL = 'https://king-of-the-darkness.trailer-project.com/';
-var SHARE_TEXT = '魔王らてらる・魔王らて子の公式ファンサイト　ミニゲームと画像便利ツールがあります';
+var SHARE_TEXT = '魔王らてらる・魔王らて子の公式ファンサイト　ミニゲームと画像・音楽便利ツールがあります';
 document.getElementById('shareNative').addEventListener('click', function(){
   if (navigator.share) { navigator.share({ title: document.title, text: SHARE_TEXT, url: SITE_URL }).catch(function(){}); }
   else { document.getElementById('shareMsg').textContent = 'LINEかXのボタン、またはURLコピーをお使いください'; }

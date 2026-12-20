@@ -37,7 +37,7 @@ button:hover{background:#4d3678}
 <a href="board.html">ファン掲示板</a>
 <a href="chat.html">魔力SIチャット</a>
 <a href="games.html">ミニゲーム</a>
-<a href="tools.html">画像便利ツール</a>
+<a href="tools.html">画像・音楽便利ツール</a>
 <a href="secret.html">秘密基地</a>
 </nav>
 </div>
@@ -411,7 +411,7 @@ countUpdate();
 
 /* ---------- シェア ---------- */
 var SITE_URL = 'https://king-of-the-darkness.trailer-project.com/';
-var SHARE_TEXT = '魔王らてらる・魔王らて子の公式ファンサイト　ミニゲームと画像便利ツールがあります';
+var SHARE_TEXT = '魔王らてらる・魔王らて子の公式ファンサイト　ミニゲームと画像・音楽便利ツールがあります';
 $('shareNative').addEventListener('click', function(){
   if (navigator.share) { navigator.share({ title: document.title, text: SHARE_TEXT, url: SITE_URL }).catch(function(){}); }
   else { $('shareMsg').textContent = 'LINEかXのボタン、またはURLコピーをお使いください'; }
