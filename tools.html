@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>画像便利ツール | 魔王らてらる・魔王らて子 公式ファンサイト</title>
-<meta name="description" content="背景透過、形式変換、リサイズ、円形アイコン、モザイクがブラウザで使える無料の画像便利ツール">
+<title>画像・音楽便利ツール | 魔王らてらる・魔王らて子 公式ファンサイト</title>
+<meta name="description" content="背景透過、形式変換、リサイズ、円形アイコン、モザイク、音声変換がブラウザで使える無料の画像・音楽便利ツール">
 <style>
 :root{--bg:#14101f;--panel:#1e1830;--line:#3d2f5e;--ink:#f2ead8;--muted:#b8aed0;--red:#e5383b;--purple:#a06cd5;--gold:#e8b34b}
 *{box-sizing:border-box}
@@ -30,9 +30,9 @@ a{color:var(--gold)}
 .dl{display:inline-block;margin-top:10px;background:#2c5e2e;color:#fff;padding:9px 18px;border-radius:8px;text-decoration:none}
 </style></head>
 <body><div class="wrap">
-<h1>🛠 画像便利ツール</h1>
+<h1>🛠 画像・音楽便利ツール</h1>
 <p class="small">画像の加工がブラウザでできる無料ツール集です<br>
-形式変換・リサイズ・2K拡大・円形アイコン・モザイク・圧縮・トリミング・正方形化は、あなたの端末の中だけで処理します（画像は送信されません）<br>
+形式変換・リサイズ・2K拡大・円形アイコン・モザイク・圧縮・トリミング・正方形化・音声変換は、あなたの端末の中だけで処理します（ファイルは送信されません）<br>
 背景透過と魔王の魔力SI拡大は魔王城のサーバで処理します<br>
 元画像は保存されません<br>
 サーバーで処理した結果は再ダウンロード用に24時間だけ保管し、過ぎたら自動で消去されます</p>
@@ -347,6 +347,15 @@ SNSへの投稿などにどうぞ</p>
 <div id="cdBarL2"></div>
 </div>
 </div>
+</div>
+
+<div class="card">
+<h2>🎵 音声を変換する</h2>
+<p class="small">自分の音声ファイルをMP3やWAVに変換できます<br>
+自分の動画ファイルから音だけを取り出すこともできます<br>
+変換はあなたの端末の中だけで処理します（ファイルは送信されません）<br>
+※ 自分が権利を持っている音声に使ってください</p>
+<p><a href="audioconv.html"><button type="button">音声変換ツールを開く</button></a></p>
 </div>
 
 <div class="card">
@@ -1192,7 +1201,7 @@ document.addEventListener('visibilitychange', function(){
 
 /* ---------- シェア ---------- */
 var SITE_URL = 'https://king-of-the-darkness.trailer-project.com/';
-var SHARE_TEXT = '魔王らてらる・魔王らて子の公式ファンサイト　ミニゲームと画像便利ツールがあります';
+var SHARE_TEXT = '魔王らてらる・魔王らて子の公式ファンサイト　ミニゲームと画像・音楽便利ツールがあります';
 $('shareNative').addEventListener('click', function(){
   if (navigator.share) { navigator.share({ title: document.title, text: SHARE_TEXT, url: SITE_URL }).catch(function(){}); }
   else { $('shareMsg').textContent = 'LINEかXのボタン、またはURLコピーをお使いください'; }
