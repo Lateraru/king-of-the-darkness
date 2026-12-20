@@ -1281,10 +1281,10 @@ var GATE_C = {x: 1600, y: AREA_H[5] - 66, r: 52}; /* エリア5の南端：魔�
 var GATE_C_BACK = {x: 1400, y: 66, r: 52}; /* エリア8の北端：街道2へ戻る門 */
 var GATE_D = {x: 2150, y: AREA_H[8] - 66, r: 52}; /* エリア8の南端（東寄り）：結界の塔・ふもとへの門。記録357：9側の戻り門と位置を大きくずらし、往来の混同を防ぐ */
 var GATE_D_BACK = {x: 480, y: AREA_H[9] - 66, r: 52}; /* エリア9の南端（西寄り）：魔法の森へ戻る門。記録357：8側の門（東寄り）と対角にずらした */
-var TOWER9 = {x: 1300, y: 1620}; /* 記録393：結界の塔の外観（エリア9の手前・南寄り。絵の足元中心） */
-var GATE_E = {x: 1289, y: 1544, r: 52}; /* 記録398：入口判定は階段を登った先の縦長の扉（記録393の足元判定から移設・魔王様の指示） */
-var TOWER_DOOR_SKEY = 1546; /* 記録398：塔の描画重なり基準（これより南は塔の手前に描く＝階段を登れる） */
-var TOWER_GUARD = {x: 1340, y: 1525, name: '塔の番兵'}; /* 記録400：外階段の踊り場。記録402：描画位置を原画の段に合わせ微調整 */
+var TOWER9 = {x: 1350, y: 1570}; /* 記録393：結界の塔の外観。記録405：番兵と一緒に右へずらし、2つの転送陣の間へ */
+var GATE_E = {x: 1339, y: 1494, r: 52}; /* 記録398：入口判定は階段を登った先の縦長の扉。記録405：塔と一緒に移動 */
+var TOWER_DOOR_SKEY = 1496; /* 記録405：塔の移動に合わせた */ /* 記録398：塔の描画重なり基準（これより南は塔の手前に描く＝階段を登れる） */
+var TOWER_GUARD = {x: 1390, y: 1475, name: '塔の番兵'}; /* 記録405：塔と同じ分だけ右へ */
 var TOWER_GUARD_FLOAT = 72; /* 記録402：実機の高さはこの値で確定（魔王様「高さはOK」） */
 var TOWER_GUARD_DX = -35; /* 記録404：同じ高さのまま描画を左へずらし、外階段の段の中央に立たせる（等角投影のため画面の左＝原画の段の中心） */ /* 記録398：入口の右側の外階段の上に立つ番兵NPC（魔王様の指示で移設） */
 var TOWER_GUARD_LINES = [
@@ -1437,7 +1437,7 @@ function gateHit(imgKey, NG, p, fallbackR){
   return Math.hypot(p.x - NG.x, p.y - NG.y) < fallbackR;
 }
 var GYUTAN2_SPOT = {x: 1250, y: 700}; /* 2026-12-15 進行再編：ぎゅーたんの待ち場所は新フィールドB「奥地の小道」へ移動 */
-var COHA_SPOT = {x: 1130, y: 1580}; /* こはの待ち場所：結界の塔の扉のそば（記録393で塔と一緒に手前へ） */
+var COHA_SPOT = {x: 1180, y: 1530}; /* こはの待ち場所：結界の塔の扉のそば（記録405で塔と一緒に移動） */
 var AREA_NAMES = {1:'北の森', 2:'門の向こうの荒野', 3:'魔王城周辺', 4:'王都への街道', 5:'王都への街道2', 6:'旅立ちの丘', 7:'奥地の小道', 8:'魔法の森', 9:'結界の塔・ふもと', 10:'王都の城下町', 11:'王都の中心部・南通り', 12:'王都の中心部・市場通り', 13:'王宮前広場', 14:'結界の塔・一階', 15:'結界の塔・二階', 16:'結界の塔・最上階', plaza:'噴水広場'};
 /* 画面左下に常時出すエリア名（内装モードは部屋名、ボス戦中はそのフィールド側の名前） */
 var AREA_HUD_NAMES = {1:'はじまりの野原', 2:'奥地の野原', 3:'魔王城周辺', 4:'王都への街道', 5:'王都への街道2', 6:'旅立ちの丘', 7:'奥地の小道', 8:'魔法の森', 9:'結界の塔・ふもと', 10:'王都の城下町', 11:'王都の中心部・南通り', 12:'王都の中心部・市場通り', 13:'王宮前広場', 14:'結界の塔・一階', 15:'結界の塔・二階', 16:'結界の塔・最上階', plaza:'噴水広場', raid1:'共闘の戦場・その1', raid2:'共闘の戦場・その2', raid3:'共闘の戦場・その3', raidboss:'決戦の間'};
@@ -1570,6 +1570,7 @@ function goArea(n, entry){
   else if(n === 8){ ex = GATE_C_BACK.x; ey = GATE_C_BACK.y + 150; }
   else if(n === 9 && entry === 'tower'){ ex = GATE_E.x; ey = GATE_E.y + 170; } /* 記録388：塔から出ると入口の門の手前 */
   else if(n === 9 && entry === 'warp'){ ex = 1470; ey = 1740; } /* 記録404：2つの陣の間の着地点（両方の中心から48より遠い） */
+  else if(n === 9 && entry === 'warp1f'){ ex = WARP9B.x; ey = WARP9B.y + 110; } /* 記録405：一階から戻ると東の陣の手前 */
   else if(n === 9){ ex = GATE_D_BACK.x; ey = GATE_D_BACK.y - 150; }
   else if(n === 10 && entry === 'north'){ ex = GATE_TOWN_NORTH.x; ey = GATE_TOWN_NORTH.y + 170; }
   else if(n === 10){ ex = GATE_TOWN_BACK.x + 150; ey = GATE_TOWN_BACK.y; }
@@ -2858,7 +2859,7 @@ var PROPS9 = [];
     PROPS9.push({kind: kinds[i % 4], x: Math.round(x), y: Math.round(y), s: 0.85 + rnd()*0.4}); }
 })();
 /* 記録404：転送陣の上の小物も除く */
-for(var pi9 = PROPS9.length - 1; pi9 >= 0; pi9--){ if(Math.hypot(PROPS9[pi9].x - WARP9.x, PROPS9[pi9].y - WARP9.y) < 110 || Math.hypot(PROPS9[pi9].x - WARP9B.x, PROPS9[pi9].y - WARP9B.y) < 110) PROPS9.splice(pi9, 1); }
+for(var pi9 = PROPS9.length - 1; pi9 >= 0; pi9--){ if(Math.hypot(PROPS9[pi9].x - WARP9.x, PROPS9[pi9].y - WARP9.y) < 150 || Math.hypot(PROPS9[pi9].x - WARP9B.x, PROPS9[pi9].y - WARP9B.y) < 150) PROPS9.splice(pi9, 1); } /* 記録405：半径150に拡大（右の陣の上の花） */
 var FF_CELLS9 = {};
 (function(){ var cnt = {};
   for(var i = 0; i < TREES9.length; i++){ var t = TREES9[i];
@@ -3329,11 +3330,11 @@ function collide(x, y, r, px, py){
     var tgd = Math.hypot(x - TOWER_GUARD.x, y - TOWER_GUARD.y), tgmin = 12 + r * 0.5; /* 記録395：番兵は通せんぼ */
     if(tgd < tgmin && tgd > 0.01){ x = TOWER_GUARD.x + (x - TOWER_GUARD.x) / tgd * tgmin; y = TOWER_GUARD.y + (y - TOWER_GUARD.y) / tgd * tgmin; }
     else if(tgd <= 0.01){ y = TOWER_GUARD.y + tgmin; }
-    var inCorrX = x > 1238 && x < 1314; /* 記録398：正面の階段の通り道 */
-    if(inCorrX && y < TOWER_DOOR_SKEY && py >= TOWER_DOOR_SKEY && y > 1470) y = TOWER_DOOR_SKEY; /* 扉の前で止まる（奥へは入らない） */
-    var onStairs = inCorrX && y >= 1546; /* 記録398：階段と扉のテラスは通れる */
-    if(x > 1180 && x < 1420 && y > 1470 && y < 1596 && !onStairs){ /* 記録393/398：結界の塔の本体 */
-      if(py >= 1596) y = 1596; else if(py <= 1470) y = 1470; else if(px <= 1180) x = 1180; else if(px >= 1420) x = 1420; else y = 1596;
+    var inCorrX = x > 1288 && x < 1364; /* 記録398：正面の階段の通り道。記録405：塔の移動に合わせた */
+    if(inCorrX && y < TOWER_DOOR_SKEY && py >= TOWER_DOOR_SKEY && y > 1420) y = TOWER_DOOR_SKEY; /* 扉の前で止まる（奥へは入らない） */
+    var onStairs = inCorrX && y >= 1496; /* 記録398：階段と扉のテラスは通れる */
+    if(x > 1230 && x < 1470 && y > 1420 && y < 1546 && !onStairs){ /* 記録393/398：結界の塔の本体。記録405：移動に合わせた */
+      if(py >= 1546) y = 1546; else if(py <= 1420) y = 1420; else if(px <= 1230) x = 1230; else if(px >= 1470) x = 1470; else y = 1546; /* 記録405：押し戻し先も新しい本体の縁へ */
     }
   }
   if(G && G.area === 2){
@@ -5192,7 +5193,7 @@ function stepField(dt){
         if(G.t - (G.gateHintT || -9) > 5){ G.gateHintT = G.t; setMsg('塔の結界は強い　こはの「結界破り」が必要だ'); setNotice('塔の結界は強い\nこはの「結界破り」が必要だ', 4.5); addFloat(GATE_E.x, GATE_E.y - 30, 'こはの力が必要だ', '#ffd94d'); }
       } else goArea(14); /* 記録388：塔の内部を登る（ヴァルガは最上階の門） */
     } else if(G.area === 14 && dist(G.ctrl, GATE14_S) < 56){
-      goArea(9, 'tower');
+      goArea(9, 'warp1f'); /* 記録405：一階の南の陣はふもとの東の陣へ戻る */
     } else if(G.area === 14 && dist(G.ctrl, GATE14_N) < 56){
       goArea(15);
     } else if(G.area === 15 && dist(G.ctrl, GATE15_S) < 56){
@@ -5204,8 +5205,10 @@ function stepField(dt){
     } else if(G.area === 16 && gateHit('gate_boss', GATE16_N, G.ctrl, 48)){
       if(bossActive('spire')) enterBoss('spire');
       else if(G.t - (G.gateHintT || -9) > 5){ G.gateHintT = G.t; setNotice('結界は解けた　塔は静かだ', 4.5); addFloat(GATE16_N.x, GATE16_N.y - 30, '結界は解けた　塔は静かだ', '#ffd94d'); }
-    } else if(G.area === 9 && spireWarpOpen() && (dist(G.ctrl, WARP9) < 48 || dist(G.ctrl, WARP9B) < 48)){ /* 記録404：2つの陣どちらでも */
+    } else if(G.area === 9 && spireWarpOpen() && dist(G.ctrl, WARP9) < 48){
       goArea(16, 'warp'); sfx('warp'); setNotice('転送陣で最上階へ跳んだ', 3.5); /* 記録388 */
+    } else if(G.area === 9 && G.joined && G.joined.coha && dist(G.ctrl, WARP9B) < 48){
+      goArea(14); sfx('warp'); setNotice('転送陣で一階へ跳んだ', 3.5); /* 記録405：東の陣は一階の南の陣と対 */
     } else if(G.area === 16 && spireWarpOpen() && dist(G.ctrl, WARP16) < 48){
       goArea(9, 'warp'); sfx('warp'); setNotice('転送陣でふもとへ戻った', 3.5); /* 記録388 */
     } else if(G.area === 5 && gateHit('gate_capital', CAPITAL_GATE, G.ctrl, 110)){
@@ -11172,8 +11175,12 @@ function drawProp(p){
       var ww2 = 210 * p.s, wh2 = ww2 * wim.naturalHeight / wim.naturalWidth * (p.sq || 1);
       drawWarpGlow(x, y, ww2, wh2, warpGlowCol(p.img || 'warp_circle'), p.x, p.y);
       ctx.drawImage(wim, x - ww2 / 2, y - wh2 / 2, ww2, wh2);
-      ctx.fillStyle = '#3f4657'; ctx.font = 'bold ' + Math.round(14*p.s) + 'px sans-serif'; ctx.textAlign = 'center';
-      if(p.label) ctx.fillText(p.label, x, y + wh2 / 2 + 18);
+      ctx.font = 'bold ' + Math.round(14*p.s) + 'px sans-serif'; ctx.textAlign = 'center';
+      if(p.label && G.area === 16){ /* 記録405：最上階の陣の行先は中央に */
+        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(20,16,8,0.75)';
+        ctx.strokeText(p.label, x, y + 5);
+        ctx.fillStyle = '#e8dcff'; ctx.fillText(p.label, x, y + 5);
+      } else if(p.label){ ctx.fillStyle = '#3f4657'; ctx.fillText(p.label, x, y + wh2 / 2 + 18); }
       ctx.textAlign = 'left';
       return;
     }
@@ -11504,9 +11511,9 @@ function drawField(){
       ctx.strokeStyle = 'rgba(255,217,77,0.8)'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.ellipse(vx(NGi.x, NGi.y), vy(NGi.x, NGi.y), NGi.r+8, (NGi.r+8)*0.5, 0, 0, Math.PI*2); ctx.stroke();
     }
-    if(G.area === 9 && spireWarpOpen()){ /* 記録404：塔の前に2つ横並び。中心が発動地点で、行先名も中心に */
-      var wps = [WARP9, WARP9B];
-      for(var wi = 0; wi < wps.length; wi++){ var wp = wps[wi];
+    if(G.area === 9){ /* 記録405：西の陣＝最上階（ヴァルガ討伐後）／東の陣＝一階（常時）。中心が発動地点で、行先名も中心に */
+      var wps = [{p: WARP9, label: '最上階への転送陣', open: spireWarpOpen()}, {p: WARP9B, label: '一階への転送陣', open: true}];
+      for(var wi = 0; wi < wps.length; wi++){ var wp = wps[wi].p; if(!wps[wi].open) continue;
         var w9x = vx(wp.x, wp.y), w9y = vy(wp.x, wp.y);
         if(w9x > -160 && w9x < W + 160 && w9y > -160 && w9y < H + 160){
           var w9h = 0;
@@ -11514,8 +11521,8 @@ function drawField(){
           else drawMagicCircle(w9x, w9y, null);
           ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
           ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(20,16,8,0.75)';
-          ctx.strokeText('最上階への転送陣', w9x, w9y + 5);
-          ctx.fillStyle = '#e8dcff'; ctx.fillText('最上階への転送陣', w9x, w9y + 5); ctx.textAlign = 'left';
+          ctx.strokeText(wps[wi].label, w9x, w9y + 5);
+          ctx.fillStyle = '#e8dcff'; ctx.fillText(wps[wi].label, w9x, w9y + 5); ctx.textAlign = 'left';
         }
       }
     }
@@ -11535,8 +11542,10 @@ function drawField(){
         var w16h = 0;
         if(imgOk(IMG.warp_circle)){ var w16w = 176; w16h = w16w * IMG.warp_circle.naturalHeight / IMG.warp_circle.naturalWidth; drawWarpGlow(w16x, w16y, w16w, w16h, '#7fd4ff', WARP16.x, WARP16.y); ctx.drawImage(IMG.warp_circle, w16x - w16w / 2, w16y - w16h / 2, w16w, w16h); }
         else drawMagicCircle(w16x, w16y, null);
-        ctx.fillStyle = '#e8dcff'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText('ふもとへの転送陣', w16x, w16y + (w16h ? w16h / 2 + 16 : 34)); ctx.textAlign = 'left';
+        ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+        ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(20,16,8,0.75)';
+        ctx.strokeText('ふもとへの転送陣', w16x, w16y + 5);
+        ctx.fillStyle = '#e8dcff'; ctx.fillText('ふもとへの転送陣', w16x, w16y + 5); ctx.textAlign = 'left'; /* 記録405：行先は陣の中央に */
       }
     }
     if(G.area === 2 && dist(G.ctrl, GATE2_BACK) < 130 && Math.floor(G.t*2)%2===0){
