@@ -62,7 +62,7 @@ button.skill{background:#efe6ff;box-shadow:0 2px 0 #b49ae0}
 #iconColL{left:12px}
 #iconColR{right:12px;align-items:flex-end}
 .iconBtn{position:relative;background:none;border:none;box-shadow:none;padding:0;cursor:pointer}
-.iconBtn img{display:block;height:52px;width:auto;pointer-events:none}
+.iconBtn img{display:block;height:52px;width:72px;object-fit:contain;pointer-events:none} /* 記録386：左右のアイコン列の幅を統一し、セリフ枠とのバランスを取る */
 button#btnGuard,button#btnMGuard{touch-action:none;user-select:none;-webkit-user-select:none}
 button#btnGuard.guarding{background:none;box-shadow:none;filter:brightness(1.4) drop-shadow(0 0 9px #7ec3ff)}
 button#btnMGuard.guarding{background:none;box-shadow:none;filter:brightness(1.4) drop-shadow(0 0 9px #c99aff)}
@@ -962,6 +962,9 @@ loadImg('mob_cerberus', 'assets/img/mob_cerberus.webp');
 loadImg('mon_cerberus', 'assets/img/mon_cerberus.webp');
 loadImg('mob_darkpriest', 'assets/img/mob_darkpriest.webp');
 loadImg('mob_hexer', 'assets/img/mob_hexer.webp');
+loadImg('mob_warlock', 'assets/img/mob_warlock.webp'); /* 記録386：魔王様の画像 */
+loadImg('mob_ogre', 'assets/img/mob_ogre.webp'); /* 記録386：魔王様の画像 */
+loadImg('mob_gobmage', 'assets/img/mob_gobmage.webp'); /* 記録386：魔王様の画像 */
 loadImg('mob_goblin', 'assets/img/mob_goblin.webp');
 loadImg('mob_orc', 'assets/img/mob_orc.webp');
 loadImg('mob_skeleton', 'assets/img/mob_skeleton.webp');
@@ -2324,11 +2327,14 @@ var MOB_TYPES = {
   harpy:   {name:'ハーピー',   hp:60,  atk:9,  speed:122, range:44, interval:1.05, coins:16, r:16, col:'#c9a0d8', def:0, mdef:3, fly:true}, /* ハーピーは飛ぶので空中にいる（2026-12-14 魔王様の決定） */
   darkpriest:{name:'闇の神官', hp:95,  atk:9,  speed:76,  range:235, interval:2.0,  coins:30, r:16, col:'#5a4a8a', def:1, mdef:5, magicAtk:true, healer:true}, /* 新フィールド用（記録318）：仲間の敵を回復する */
   hexer:     {name:'呪術師',   hp:85,  atk:10, speed:72,  range:245, interval:2.1,  coins:34, r:16, col:'#7a4a9e', def:0, mdef:6, magicAtk:true, aoe:true}, /* 新フィールド用（記録318）：全体攻撃魔法（予告つき範囲爆発） */
+  warlock:   {name:'闇の魔導士', hp:130, atk:12, speed:66,  range:250, interval:2.0,  coins:40, r:17, col:'#4a3a6e', def:1, mdef:7, magicAtk:true}, /* 記録386：魔王様の画像。王都の奥地の遠距離魔法使い */
+  ogre:      {name:'オーガ',     hp:380, atk:18, speed:40,  range:40,  interval:1.5,  coins:55, r:27, col:'#7a6a45', def:5, mdef:1}, /* 記録386：魔王様の画像。大型の近接 */
+  gobmage:   {name:'ゴブリン魔導士', hp:80, atk:11, speed:88, range:240, interval:1.8, coins:32, r:15, col:'#5a5a9e', def:0, mdef:5, magicAtk:true}, /* 記録386：魔王様の画像。素早い遠距離 */
   mid_golem:  {name:'遺跡の守護ゴーレム', hp:900, atk:15, speed:52, range:54, interval:1.5, coins:300, r:36, col:'#6f7d6a', def:6, mdef:2},
   mid_griffin:{name:'蒼穹のグリフォン',   hp:780, atk:13, speed:108, range:42, interval:1.1, coins:300, r:30, col:'#c9a24d', def:2, mdef:4, fly:true},
   mid_centipede:{name:'奈落の大百足', hp:1100, atk:14, speed:78, range:95, interval:1.6, coins:400, r:38, col:'#4a3a6b', def:4, mdef:5}
 };
-var MOB_SPR = {slime:'mob_slime', ghost:'mob_ghost', cerberus:'mob_cerberus', goblin:'mob_goblin', slinger:'mob_goblin', orc:'mob_orc', skeleton:'mob_skeleton', treant:'mob_treant', knight:'mob_knight', golem:'mob_golem', harpy:'mob_harpy', mid_golem:'mid_golem', mid_griffin:'mid_griffin', mid_centipede:'mid_centipede', darkpriest:'mob_darkpriest', hexer:'mob_hexer'};
+var MOB_SPR = {slime:'mob_slime', ghost:'mob_ghost', cerberus:'mob_cerberus', goblin:'mob_goblin', slinger:'mob_goblin', orc:'mob_orc', skeleton:'mob_skeleton', treant:'mob_treant', knight:'mob_knight', golem:'mob_golem', harpy:'mob_harpy', mid_golem:'mid_golem', mid_griffin:'mid_griffin', mid_centipede:'mid_centipede', darkpriest:'mob_darkpriest', hexer:'mob_hexer', warlock:'mob_warlock', ogre:'mob_ogre', gobmage:'mob_gobmage'};
 function spawnMob(kind, x, y){
   var t = MOB_TYPES[kind];
   G.mobs.push({kind:kind, name:t.name, x:x, y:y, hp:t.hp, maxhp:t.hp, atk:t.atk,
@@ -3458,10 +3464,13 @@ function tapAt(wx, wy){
     return;
   }
   if(G.mode === 'tavern'){
+    /* 記録386：話しかけは「画面上で本人をタップ」で判定する（距離不問。従来は近づく必要があり、歩き回る常連に話しかけにくかった） */
     if(Math.hypot(wx - TAVERN_BOARD.x, wy - TAVERN_BOARD.y) < 76 && Math.hypot(G.ctrl.x - TAVERN_BOARD.x, G.ctrl.y - TAVERN_BOARD.y) < 200){ openTavernInfo(); return; }
-    for(var tpi = 0; tpi < TAVERN_PATRONS.length; tpi++){ var tp2 = TAVERN_PATRONS[tpi];
-      if(Math.hypot(wx - tp2.x, wy - tp2.y) < 76 && Math.hypot(G.ctrl.x - tp2.x, G.ctrl.y - tp2.y) < 180){ startPatronDialog(tp2); return; } }
-    if(Math.hypot(wx - TAVERN_NPC.x, wy - TAVERN_NPC.y) < 84 && Math.hypot(G.ctrl.x - TAVERN_NPC.x, G.ctrl.y - TAVERN_NPC.y) < 170){ startTavernDialog(); }
+    var spT = tavernPt(wx, wy);
+    for(var tpi = 0; tpi < TAVERN_PATRONS.length; tpi++){ var tp2 = TAVERN_PATRONS[tpi]; var ppT = tavernPt(tp2.x, tp2.y);
+      if(Math.abs(spT[0] - ppT[0]) < 36 && spT[1] > ppT[1] - (tp2.h || 56) - 18 && spT[1] < ppT[1] + 16){ startPatronDialog(tp2); return; } }
+    var kpT = tavernPt(TAVERN_NPC.x, TAVERN_NPC.y);
+    if(Math.abs(spT[0] - kpT[0]) < 40 && spT[1] > kpT[1] - (TAVERN_NPC.h || 66) - 18 && spT[1] < kpT[1] + 16){ startTavernDialog(); return; }
     return;
   }
   if(G.mode==='boss'){
@@ -3485,8 +3494,8 @@ function tapAt(wx, wy){
     return;
   }
   var fiDef = fieldInnFor(G.area);
-  if(fiDef && Math.hypot(wx - (fiDef.x - 40), wy - (fiDef.y + 78)) < 84 && Math.hypot(G.ctrl.x - (fiDef.x - 40), G.ctrl.y - (fiDef.y + 78)) < 190){ startFieldInn(); return; }
-  if(G.area === 4 && Math.hypot(wx - SENTRY.x, wy - SENTRY.y) < 84 && Math.hypot(G.ctrl.x - SENTRY.x, G.ctrl.y - SENTRY.y) < 170){ startSentryDialog(); return; }
+  if(fiDef && Math.hypot(wx - (fiDef.x - 40), wy - (fiDef.y + 78)) < 100){ startFieldInn(); return; } /* 記録386：本人タップで話しかける（距離不問） */
+  if(G.area === 4 && Math.hypot(wx - SENTRY.x, wy - SENTRY.y) < 100){ startSentryDialog(); return; } /* 記録386：本人タップで話しかける（距離不問） */
   /* フィールド：敵タップで集中先（判定は画面上の見た目＋足元） */
   var fsx = vx(wx, wy), fsy = vy(wx, wy);
   for(var j=0;j<G.mobs.length;j++){ var m = G.mobs[j];
@@ -6654,13 +6663,15 @@ function drawTavernRoom(){
   var pl9 = [cA[0] + (cB[0]-cA[0])*0.85, cA[1] + (cB[1]-cA[1])*0.85 - 40];
   ctx.fillStyle = '#e8e2d2'; ctx.beginPath(); ctx.ellipse(pl9[0], pl9[1], 8, 3.4, 0, 0, Math.PI*2); ctx.fill();
   drawTavernCounterDetail(cA, cB);
-  /* テーブルと椅子、樽 */
-  TAVERN_TABLES.forEach(function(tb){ drawTavernTable(tb.x, tb.y); });
-  TAVERN_BARRELS.forEach(function(br){ drawBarrel(br.x, br.y); });
+  /* テーブルと椅子、樽（記録386：常連客と奥行き順に描き分ける。テーブルの奥に立つ客が机の上に見えた） */
+  var tDraws = [];
+  TAVERN_TABLES.forEach(function(tb){ tDraws.push({s: tb.x + tb.y, f: function(){ drawTavernTable(tb.x, tb.y); }}); });
+  TAVERN_BARRELS.forEach(function(br){ tDraws.push({s: br.x + br.y, f: function(){ drawBarrel(br.x, br.y); }}); });
+  TAVERN_PATRONS.forEach(function(pn){ tDraws.push({s: pn.x + pn.y, f: function(){ drawTavernPatron(pn); }}); });
+  tDraws.sort(function(a, b){ return a.s - b.s; }).forEach(function(d){ d.f(); });
   drawTavernBoard();
   drawTavernCrates(tavernPt(880, 470));
   drawTavernSacks(tavernPt(752, 84));
-  TAVERN_PATRONS.forEach(function(pn){ drawTavernPatron(pn); });
   /* ラグ */
   var rc = tavernPt(TAVERN_W/2, TAVERN_H/2 + 52);
   ctx.fillStyle = 'rgba(122,44,52,0.55)'; ctx.beginPath(); ctx.ellipse(rc[0], rc[1], 92, 40, 0, 0, 7); ctx.fill();
@@ -6997,7 +7008,7 @@ function enterBoss(kind, retDest){
     atkT:2.2, stun:0, rage:0, firstBroken:null, teles:[], rings:[], walk:0, bubble:'', bubbleT:0,
     chargeCd:6, charge:null, channelCd:8, channel:null, chargePower:0, recoverT:0, channelDmg:0, addT:10 };
   if(kind === 'knight'){ G.boss.blinkT = 4; G.boss.counterCd = 0; G.boss.blink = null; }
-  if(kind === 'gatekeeper'){ G.boss.armR.broken = true; G.boss.armL.broken = true; G.boss.blinkT = 4; G.boss.counterCd = 0; G.boss.blink = null; G.boss.chatSeq = -1; } /* 記録384：腕のない一体型。瞬間移動と反撃は黒騎士系 */
+  if(kind === 'gatekeeper'){ G.boss.armR.broken = true; G.boss.armL.broken = true; G.boss.armless = true; G.boss.blinkT = 4; G.boss.counterCd = 0; G.boss.blink = null; G.boss.chatSeq = -1; } /* 記録384：腕のない一体型。瞬間移動と反撃は黒騎士系／記録386：腕が無いので腕破壊による弱体化は適用しない（開幕から弱体化表示・攻撃低下になっていた不具合の修正） */
   if(kind === 'spire'){ G.boss.armR.broken = true; G.boss.armL.broken = true; G.boss.barrierUp = true; G.boss.barrierT = 0; G.boss.atkT = 1.8; } /* 結界師に腕はない：最初から両腕破壊扱いで本体のみを狙う */
   if(kind === 'spire'){
     var spLv = spirePowerLv();
@@ -7090,7 +7101,7 @@ function bossBrokenArms(b){ return (b.armR.broken ? 1 : 0) + (b.armL.broken ? 1 
 /* 腕が本体を守る：両腕あり=本体ダメージ40%、片腕破壊=70%、両腕破壊=100%（軽減なし） */
 function bossBodyRed(b){ var n = bossBrokenArms(b); return n >= 2 ? 1 : (n === 1 ? 0.7 : 0.4); }
 /* 腕を壊すほどボスの攻撃が弱体化する：壊した腕1本ごとに2割減 */
-function bossAtkMul(b){ return (1 - 0.2 * bossBrokenArms(b)) * (b.powerMul || 1); }
+function bossAtkMul(b){ if(b.armless) return (b.powerMul || 1); return (1 - 0.2 * bossBrokenArms(b)) * (b.powerMul || 1); } /* 記録386：腕のないボスは腕破壊で弱体化しない */
 /* 結界師ヴァルガの強化段階（記録317・魔王様の指定）：倒す度に上位の証が手に入る代わりに、
    次に現れるヴァルガはどんどん強くなる（HP×1.6^n、攻撃×1.3^n、結界の張り直しも速くなる） */
 function spirePowerLv(){ var rec = loadBossBest().spire; return rec ? (rec.clears || 0) : 0; }
@@ -7098,6 +7109,7 @@ function spirePowerLv(){ var rec = loadBossBest().spire; return rec ? (rec.clear
 function bossStateLabels(b){
   if(!b || b.dead) return [];
   if(b.kind === 'spire') return b.barrierUp ? ['結界展開中（ダメージ激減）'] : ['結界が解けた！'];
+  if(b.armless) return []; /* 記録386：腕のないボスに「守備力ダウン中／弱体化中」は出さない */
   if(b.channel) return ['力を溜めている（次の攻撃' + (b.channel.stage >= 2 ? 3 : 2) + '倍）', '無防備！'];
   if(bossBrokenArms(b) === 0) return ['腕が守っている'];
   return ['守備力ダウン中', '弱体化中'];
@@ -7446,7 +7458,7 @@ var BOSS_ADD_PROFILE = {
   stone:  {total:3,  wave:1, every:16, kinds:['slime','goblin']},
   iron:   {total:5,  wave:2, every:14, kinds:['slime','goblin','skeleton']},
   guard:  {total:8,  wave:2, every:13, kinds:['goblin','skeleton','orc']},
-  gatekeeper: {total:14, wave:3, every:10, kinds:['skeleton','darkpriest','hexer','knight']}, /* 記録384→385：加勢率アップ */
+  gatekeeper: {total:14, wave:3, every:10, kinds:['skeleton','darkpriest','hexer','knight','warlock','ogre','gobmage']}, /* 記録384→385：加勢率アップ／記録386：新ザコ追加 */
   knight: {total:14, wave:3, every:10, kinds:['skeleton','orc','harpy']}, /* 記録385：黒騎士以降は加勢率アップ */
   spire:  {total:16, wave:4, every:9, kinds:['ghost','harpy','treant']}
 };
@@ -10350,7 +10362,8 @@ function drawMob(m){
   var airLiftM = (m.airT || 0) * 26; /* 飛ぶ敵（ハーピー）は体が浮き、影が小さくなる */
   groundShadow(x, y+m.r*0.8, m.r*1.05 - airLiftM*0.2, 5.5 - airLiftM*0.04);
   if(m.elite){ ctx.fillStyle = '#ffd94d'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('★', x, y - 58); ctx.textAlign = 'left'; }
-  if(G.reading > 0){
+  if(G.reading > 0 && x > -30 && x < W + 30 && y > -30 && y < H + 30){
+    /* 記録386：星読みの範囲円は、敵本体が画面内にいる時だけ描く（画面外の遠距離敵の巨大な円が「赤い枠」に見えた） */
     ctx.strokeStyle = 'rgba(255,80,60,0.55)'; ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.ellipse(x, y+2, m.range+8, (m.range+8)*QV, 0, 0, Math.PI*2); ctx.stroke();
   }
@@ -10578,17 +10591,17 @@ function drawFloatsParts(){
 }
 /* 記録385：王都の中心部・南通り（エリア11）。王都の衛兵と魔法使い系が中心。飛行が不利になる遠距離多め */
 function spawnArea11Mobs(){
-  var spots = [[500,400,'knight'],[2100,420,'darkpriest'],[900,760,'hexer'],[1750,800,'knight'],[620,1150,'skeleton'],[2000,1180,'darkpriest'],[1000,1500,'hexer'],[1650,1560,'knight'],[420,1750,'darkpriest'],[2150,1780,'skeleton']];
+  var spots = [[500,400,'knight'],[2100,420,'darkpriest'],[900,760,'hexer'],[1750,800,'knight'],[620,1150,'skeleton'],[2000,1180,'darkpriest'],[1000,1500,'hexer'],[1650,1560,'knight'],[420,1750,'darkpriest'],[2150,1780,'skeleton'],[1300,950,'warlock'],[1500,1750,'gobmage']];
   spots.forEach(function(sp){ spawnMob(sp[2], sp[0], sp[1]); });
 }
 /* 記録385：王都の中心部・市場通り（エリア12）。宿屋あり。遠距離と飛行対策多め */
 function spawnArea12Mobs(){
-  var spots = [[520,420,'darkpriest'],[2280,430,'knight'],[980,700,'hexer'],[1850,760,'golem'],[600,1250,'knight'],[2250,1280,'darkpriest'],[1150,1600,'hexer'],[1750,1650,'skeleton'],[430,1950,'darkpriest'],[2350,1960,'knight'],[1400,1050,'hexer']];
+  var spots = [[520,420,'darkpriest'],[2280,430,'knight'],[980,700,'hexer'],[1850,760,'golem'],[600,1250,'knight'],[2250,1280,'darkpriest'],[1150,1600,'hexer'],[1750,1650,'skeleton'],[430,1950,'darkpriest'],[2350,1960,'knight'],[1400,1050,'hexer'],[1500,850,'ogre'],[900,1450,'warlock'],[2000,1750,'gobmage']];
   spots.forEach(function(sp){ spawnMob(sp[2], sp[0], sp[1]); });
 }
 /* 記録385：王宮前広場（エリア13）。ガルドの手前の最後のフィールド。精鋭中心 */
 function spawnArea13Mobs(){
-  var spots = [[480,420,'knight'],[2120,430,'darkpriest'],[880,700,'knight'],[1720,720,'hexer'],[560,1150,'golem'],[2050,1180,'knight'],[1000,1480,'darkpriest'],[1620,1500,'hexer']];
+  var spots = [[480,420,'knight'],[2120,430,'darkpriest'],[880,700,'knight'],[1720,720,'hexer'],[560,1150,'golem'],[2050,1180,'knight'],[1000,1480,'darkpriest'],[1620,1500,'hexer'],[1300,600,'ogre'],[760,950,'warlock'],[1850,1000,'gobmage'],[1250,1350,'warlock']];
   spots.forEach(function(sp){ spawnMob(sp[2], sp[0], sp[1]); });
 }
 function drawTree(t){
@@ -11620,9 +11633,10 @@ function drawDialog(){
   ctx.textAlign = 'left';
   ctx.fillStyle = '#f4efff'; ctx.font = '16px sans-serif';
   var shown = line.text.slice(0, Math.floor(d.ch));
-  var ls = wrapText(shown, 344);
+  var ls = wrapText(shown, 330); /* 記録386：左右に余白を残して詰まり感を解消 */
   ctx.textAlign = 'center'; /* 記録385：セリフ本文も中央合わせ */
-  for(var i=0;i<ls.length && i<5;i++) ctx.fillText(ls[i], 270, 572 + i*25);
+  var dy0 = 636 - Math.min(ls.length, 5) * 12; /* 記録386：本文ブロックを枠の上下中央に置く */
+  for(var i=0;i<ls.length && i<5;i++) ctx.fillText(ls[i], 270, dy0 + i*25);
   ctx.textAlign = 'left';
   if(d.ch >= line.text.length && Math.floor(G.t*2) % 2 === 0){
     ctx.fillStyle = '#ffe98a'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
