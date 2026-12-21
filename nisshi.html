@@ -451,7 +451,29 @@ el('btnCloseSettings').addEventListener('click', function () { el('settings').cl
 /* ================= 音楽（魔王様提供の2曲） ================= */
 var MUS = {};
 var __MUS4_LOADING = {};
+var __MUS4_CHUNKED = {"yakanTension": 2};
+var __MUS4_SUFFIXES = ['a', 'b', 'c', 'd'];
+function musEnsureParts(key, cb) {
+  if (MUS[key]) { cb(); return; }
+  if (__MUS4_LOADING[key]) { __MUS4_LOADING[key].push(cb); return; }
+  __MUS4_LOADING[key] = [cb];
+  var n = __MUS4_CHUNKED[key], got = 0, failed = false;
+  function done() {
+    var cbs = __MUS4_LOADING[key] || []; delete __MUS4_LOADING[key];
+    var parts = window.__MUS4_PARTS && window.__MUS4_PARTS[key];
+    if (parts && parts.length === n) MUS[key] = parts.join('');
+    for (var i = 0; i < cbs.length; i++) cbs[i]();
+  }
+  for (var i = 0; i < n; i++) {
+    var sc = document.createElement('script');
+    sc.src = 'assets/mus4_' + key + '_' + __MUS4_SUFFIXES[i] + '.js';
+    sc.onload = function () { got++; if (got === n && !failed) done(); };
+    sc.onerror = function () { failed = true; delete __MUS4_LOADING[key]; };
+    (document.head || document.body).appendChild(sc);
+  }
+}
 function musEnsure(key, cb) {
+  if (__MUS4_CHUNKED[key]) { musEnsureParts(key, cb); return; }
   if (MUS[key]) { cb(); return; }
   if (__MUS4_LOADING[key]) { __MUS4_LOADING[key].push(cb); return; }
   __MUS4_LOADING[key] = [cb];
@@ -462,7 +484,7 @@ function musEnsure(key, cb) {
   (document.head || document.body).appendChild(sc);
 }
 try { musEnsure('yakan', function () {}); } catch (e) {}
-var MUSMAP = {"station-night": "yakan", "sickroom-night": "yakan", "corridor-emg": "yakan", "ward-morning": "yakanEnd"};
+var MUSMAP = {"station-night": "yakan", "sickroom-night": "yakan", "corridor-emg": "yakanTension", "ward-morning": "yakanEnd"};
 var musEls = [null, null], musCur = -1, musKey = '', musStarted = false, curBgKey = 'station-night';
 var musEarlyFaded = ''; /* 曲が変わる最後の行で先に消した曲（記録：2026-12-17 魔王様の要望） */
 function musEl(i) { if (!musEls[i]) { var a = new Audio(); a.loop = true; a.preload = 'auto'; a.volume = 0; musEls[i] = a; } return musEls[i]; }
