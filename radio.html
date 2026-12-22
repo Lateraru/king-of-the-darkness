@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>深夜ラジオの最終回</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; background:#05070f; overflow:hidden; }
+  body { font-family:"Hiragino Mincho ProN","Yu Mincho","MS Mincho",serif; color:#e8ecf4; }
+  #app { position:relative; width:100%; height:100%; max-width:540px; margin:0 auto; overflow:hidden; }
+  /* 背景（当面はシルエット調のグラデーション。後で生成画像に差し替える） */
+  #bg { position:absolute; inset:0; transition:opacity 1.2s ease; }
+  .bg-studio { background:linear-gradient(180deg,#0a0f1e 0%,#141f3a 42%,#33283f 76%,#070a14 100%); }
+  .bg-studio-end { background:linear-gradient(180deg,#0a0f1e 0%,#141f3a 42%,#33283f 76%,#070a14 100%); }
+  .bg-lounge { background:linear-gradient(180deg,#241a12 0%,#3d2c1c 45%,#5a422a 78%,#171008 100%); }
+  .bg-lounge-end { background:linear-gradient(180deg,#241a12 0%,#3d2c1c 45%,#5a422a 78%,#171008 100%); }
+  .bg-night-street { background:linear-gradient(180deg,#04060d 0%,#0c1424 48%,#1d2c42 78%,#03050a 100%); }
+  .bg-night-street-end { background:linear-gradient(180deg,#04060d 0%,#0c1424 48%,#1d2c42 78%,#03050a 100%); }
+  .bg-dawn { background:linear-gradient(180deg,#5a6f96 0%,#93a7c4 40%,#e6cf9f 74%,#6f6250 100%); }
+  .bg-dawn-end { background:linear-gradient(180deg,#5a6f96 0%,#93a7c4 40%,#e6cf9f 74%,#6f6250 100%); }
+  .bg-black { background:#000; }
+  #bgSil { position:absolute; inset:0; opacity:.5; pointer-events:none; }
+  #stage { position:absolute; left:0; right:0; bottom:0; height:60%; display:flex; align-items:flex-end; justify-content:center; gap:1%; pointer-events:none; z-index:1; }
+  .slot { position:relative; flex:1 1 0; min-width:0; }
+  .slot img { position:absolute; left:0; right:0; bottom:0; width:100%; height:100%; object-fit:contain; object-position:bottom center; transition:filter .45s ease, opacity .45s ease; }
+  .slot .floor { position:absolute; bottom:-5px; left:13%; width:74%; height:14px; background:radial-gradient(ellipse at center, rgba(0,0,0,.55), rgba(0,0,0,0) 70%); }
+  .slot.ghost img { opacity:.55; }
+  /* 本文ウィンドウ */
+  #textWin { position:absolute; left:0; right:0; bottom:0; padding:18px 20px 26px; z-index:3;
+    background:linear-gradient(180deg,rgba(4,6,16,0) 0,rgba(4,6,16,.55) 30px,rgba(4,6,16,.9) 74px,rgba(4,6,16,.95) 100%);
+    min-height:38%; cursor:pointer; }
+  #chapter { font-size:12px; letter-spacing:.35em; color:#9db4dd; margin-bottom:10px; }
+  #speaker rt { font-size: .55em; letter-spacing: .05em; }
+  #speaker { display:none; font-size:14px; letter-spacing:.3em; margin-bottom:6px; font-weight:bold; }
+  #text rt { font-size:9px; color:#9db4dd; }
+  #text { font-size:17px; line-height:2.0; letter-spacing:.04em; white-space:pre-wrap; word-break:break-all; min-height:120px; text-shadow:0 1px 3px rgba(0,0,0,.8); }
+  #nextMark { position:absolute; right:22px; bottom:12px; font-size:12px; color:#cfe0ff; opacity:0; animation:blink 1.2s infinite; }
+  #nextMark.on { opacity:1; }
+  @keyframes blink { 0%,100%{transform:translateY(0)} 50%{transform:translateY(3px)} }
+  /* 選択肢 */
+  #choices { position:absolute; inset:0; display:none; flex-direction:column; justify-content:center; justify-content:safe center; align-items:center; gap:14px; background:rgba(3,5,12,.55); padding:64px 28px 24px; z-index:4; overflow-y:auto; }
+  #choices.on { display:flex; }
+  #choices.many { gap:10px; }
+  #choices.many .choiceBtn { padding:11px 14px; font-size:15px; }
+  .choiceBtn { flex:none; width:100%; max-width:420px; padding:15px 18px; background:rgba(16,24,48,.92); border:1px solid #5a76b8; color:#eaf0ff;
+    font-family:inherit; font-size:16px; letter-spacing:.06em; cursor:pointer; border-radius:4px; }
+  .choiceBtn:active { background:rgba(46,66,120,.95); }
+  .choiceBtn .newMark { color:#ffd97a; font-size:12px; margin-right:8px; }
+  /* 上部ボタン */
+  #topBar { position:absolute; top:0; left:0; right:0; display:flex; justify-content:flex-end; gap:8px; padding:10px; z-index:5; }
+  .tbtn { background:rgba(10,16,34,.75); border:1px solid rgba(120,150,220,.5); color:#dbe7ff; font-size:12px;
+    padding:7px 12px; border-radius:20px; cursor:pointer; font-family:inherit; letter-spacing:.08em; }
+  /* タイトル */
+  #title { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; justify-content:safe center; align-items:center; gap:18px;
+    background:linear-gradient(180deg,#0a1128 0%,#1a2a55 55%,#0a0e20 100%); z-index:8; text-align:center; padding:24px; overflow-y:auto; }
+  #title > * { flex:none; }
+  #title h1 { font-size:30px; letter-spacing:.28em; font-weight:normal; text-shadow:0 2px 14px rgba(80,120,255,.45); }
+  #title .sub { font-size:13px; color:#a9bedd; letter-spacing:.18em; line-height:2; }
+  .bigBtn { width:100%; max-width:320px; padding:15px; background:rgba(20,32,66,.9); border:1px solid #6d8bd0; color:#eef3ff;
+    font-family:inherit; font-size:16px; letter-spacing:.2em; cursor:pointer; border-radius:4px; }
+  .bigBtn:active { background:rgba(52,74,132,.95); }
+  #endCount { font-size:12px; color:#8fa5cc; letter-spacing:.15em; }
+  /* 設定 */
+  #settings { position:absolute; inset:0; display:none; background:rgba(3,5,12,.9); z-index:9; padding:56px 28px; overflow-y:auto; }
+  #settings.on { display:block; }
+  #settings h2 { font-size:16px; letter-spacing:.3em; margin-bottom:26px; font-weight:normal; }
+  .setRow { margin-bottom:24px; }
+  .setRow .label { font-size:13px; color:#a9bedd; letter-spacing:.15em; margin-bottom:10px; }
+  .segRow { display:flex; gap:8px; flex-wrap:wrap; }
+  .seg { padding:9px 14px; border:1px solid #47609c; background:rgba(14,22,44,.8); color:#cfe0ff; font-family:inherit; font-size:13px; cursor:pointer; border-radius:4px; }
+  .seg.sel { background:#33509c; color:#fff; border-color:#8fb0ff; }
+  /* 章タイトルカード */
+  #card { position:absolute; inset:0; display:none; justify-content:center; align-items:center; background:#000; z-index:7; cursor:pointer; }
+  #card.on { display:flex; }
+  #card .cardIn { text-align:center; }
+  #card .cardCh { font-size:13px; letter-spacing:.4em; color:#8fa5cc; margin-bottom:14px; }
+  #card .cardT { font-size:24px; letter-spacing:.3em; }
+  /* エンディング画面 */
+  #endScreen { position:absolute; inset:0; display:none; flex-direction:column; justify-content:center; justify-content:safe center; align-items:center; gap:16px; background:rgba(2,3,8,.94); z-index:7; text-align:center; padding:24px; overflow-y:auto; }
+  #endScreen > * { flex:none; }
+  #endScreen.on { display:flex; }
+  #endKind { font-size:12px; letter-spacing:.4em; color:#c9a86a; }
+  #endName { font-size:24px; letter-spacing:.25em; }
+  #endProg { font-size:12px; color:#8fa5cc; letter-spacing:.15em; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="bg" class="bg-studio"></div>
+  <div id="stage"></div>
+  <div id="topBar">
+    <button class="tbtn" id="btnSkip">既読スキップ</button>
+    <button class="tbtn" id="btnSettings">設定</button>
+  </div>
+  <div id="textWin">
+    <div id="chapter"></div>
+    <div id="speaker"></div>
+    <div id="text"></div>
+    <div id="nextMark">▼</div>
+  </div>
+  <div id="choices"></div>
+  <div id="card"><div class="cardIn"><div class="cardCh" id="cardCh"></div><div class="cardT" id="cardT"></div></div></div>
+  <div id="endScreen">
+    <div id="endKind"></div><div id="endName"></div><div id="endProg"></div>
+    <button class="bigBtn" id="btnAgain">タイトルへ戻る</button>
+  </div>
+  <div id="settings">
+    <h2>設定</h2>
+    <div class="setRow">
+      <div class="label">文字の表示速度</div>
+      <div class="segRow" id="speedSeg">
+        <button class="seg" data-speed="veryslow">とてもゆっくり</button>
+        <button class="seg" data-speed="slow">ゆっくり</button>
+        <button class="seg" data-speed="normal">ふつう</button>
+        <button class="seg" data-speed="fast">速い</button>
+        <button class="seg" data-speed="instant">一瞬</button>
+      </div>
+    </div>
+    <div class="setRow">
+      <div class="label">セリフの名前表示</div>
+      <div class="segRow" id="nameSeg">
+        <button class="seg" data-names="on">表示する</button>
+        <button class="seg" data-names="off">表示しない</button>
+      </div>
+    </div>
+    <div class="setRow">
+      <div class="label">ふりがな</div>
+      <div class="segRow" id="rubySeg">
+        <button class="seg" data-ruby="on">表示する</button>
+        <button class="seg" data-ruby="off">表示しない</button>
+      </div>
+    </div>
+    <div class="setRow">
+      <div class="label">音声（音楽・環境音・効果音）</div>
+      <div class="segRow" id="audioSeg">
+        <button class="seg" data-audio="on">流す</button>
+        <button class="seg" data-audio="off">流さない</button>
+      </div>
+    </div>
+    <button class="bigBtn" id="btnCloseSettings">閉じる</button>
+  </div>
+  <div id="title">
+    <h1 style="font-size:22px; letter-spacing:.12em; line-height:1.7">深夜ラジオの<br>最終回</h1>
+    <div class="sub">地方の小さなFM局の深夜番組『真夜中の郵便受け』<br>15年続いた番組の、最後の一夜の物語</div>
+    <button class="bigBtn" id="btnStart">はじめから</button>
+    <button class="bigBtn" id="btnContinue" style="display:none">つづきから</button>
+    <button class="bigBtn" id="btnEndList">エンディング一覧</button>
+    <div id="endCount"></div>
+    <div class="sub" style="font-size:11px">制作：トレーラープロジェクト<br>※ この作品はAIを活用して制作されています</div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ================= 設定 ================= */
+var SPEEDS = { veryslow: 150, slow: 90, normal: 45, fast: 18, instant: 0 }; /* 1文字ごとのms */
+var SET_KEY = 'radioSettingsV1', SAVE_KEY = 'radioSaveV1', READ_KEY = 'radioReadV1', POS_KEY = 'radioPosV1';
+var settings = { speed: 'normal', names: true };
+try { var s = JSON.parse(localStorage.getItem(SET_KEY) || 'null'); if (s && SPEEDS[s.speed] !== undefined) settings = s; } catch (e) {}
+function saveSettings() { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch (e) {} }
+
+/* ================= 進行・到達記録（周回をまたいで保存） ================= */
+var prog = { seen: {}, ver: 1 };
+try { var p = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (p && p.seen) prog = p; } catch (e) {}
+function saveProg() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(prog)); } catch (e) {} }
+function seenCount() { return Object.keys(prog.seen).length; }
+
+/* ================= 脚本データ（原稿mdから生成） ================= */
+var NODES = {"start": {"card": ["序章", "最後の放送の前に"], "next": "pro"}, "pro": {"bg": "lounge", "ch": "序章　最後の放送の前に", "lines": ["控室のテーブルに、便りの束が積まれている。", "いつもの放送なら、片手で持てるくらいの一束だ。今夜は違う。ハガキの束、封筒の束、印刷されたメールの束。ADの佐伯文乃が、コーナーごとに仕分けして、輪ゴムで留めてくれている。その手つきが、少しだけ震えていた。", "「文乃ちゃん。手、震えてるよ」", "「……すみません。分かってるんですけど。最後だと思うと」", "文乃はこの春から番組に入った新人だ。最終シーズンだけの付き合いなのに、私よりもずっと、この夜を重く受け止めている気がする。", "「緊張してるのは、私も同じだよ」", "「葛城さんは、落ち着いて見えます」", "「十五年もやれば、緊張の隠し方だけは上手くなるの」", "笑ってみせると、文乃は少しだけ肩の力を抜いた。", "私、葛城灯里、38歳。地方の小さなFM局の深夜番組『真夜中の郵便受け』のパーソナリティを、十五年務めてきた。今夜、その番組が終わる。", "終わる理由は、局の編成の都合だ。誰かが失敗したわけでも、誰かに責任があるわけでもない。惜しんでくれる声はたくさん届いた。それでも、決まったことは決まったこととして、今夜が来た。", "「あの、葛城さん」", "文乃が、便りの束を抱えたまま、思い切ったように顔を上げた。", "「どうして、この仕事をしようと思ったんですか。……十五年って、すごいじゃないですか」", "どうして、か。", "「んー。今夜の放送が終わったら、答えるね」", "「えー、気になります」", "「本番前に話し始めると、長くなっちゃうから」", "本当は、短く答える言葉を持っていないだけだ。どうして始めて、どうして続けてこられたのか。その答えは、私の中でもまだ、言葉の形になっていない気がする。", "控室のドアが開いて、ディレクターの槙野修一が顔を出した。前任パーソナリティの時代からこの番組にいる、私の十五年を全部知っている人だ。", "「灯里。入れるか」", "「はい。行きます」", "「今夜は、好きにやれ」", "槙野さんは、言うときはいつも短い。その短い言葉に背中を押されて、私は便りの束を抱えた。", "一番上の束は、第一コーナーで読む便り。重さは、いつもの何倍もあった。"], "next": "pro2"}, "pro2": {"bg": "studio", "ch": "序章　最後の放送の前に", "lines": ["スタジオの椅子に座る。マイクの位置を合わせ、ヘッドホンをかける。ガラスの向こうで、槙野さんが小さく頷いた。", "十五年間、座り続けてきた椅子だ。最初の頃は、この椅子に座るだけで心臓がうるさかった。今夜は――今夜も、少しだけうるさい。", "（大丈夫。いつも通りに始めよう。いつも通りが、今夜で最後なだけだ）", "オープニングの曲が流れ、終わりかけたところで、私はいつもの声を作った。", "「こんばんは。『真夜中の郵便受け』の葛城灯里です」", "声は、震えなかった。それが少しだけ、誇らしかった。", "「今夜は、最終回です。……なんて、いきなり湿っぽく始めると怒られそうですね。まずは、いつも通りに。皆さんから届いた便りのコーナーから始めます。今夜は本当にたくさん届いていて、机の上が大変なことになっています」", "目の前には、三通の便り。文乃が「まずこの三通から」と置いていったものだ。", "「その中から、今夜は二通、じっくり読ませてください」"], "next": "seg1card"}, "seg1card": {"card": ["第1部", "転機の便り"], "next": "hub1"}, "hub1": {"hub": {"need": 2, "next": "seg1shortGate", "options": [{"label": "サクラの便りを読む", "to": "read_sakura", "fx": {"done": "s1sakura", "clue": "k1"}, "hideDone": "s1sakura"}, {"label": "ユキの便りを読む", "to": "read_yuki", "fx": {"done": "s1yuki", "clue": "k2"}, "hideDone": "s1yuki"}, {"label": "タローの便りを読む", "to": "read_taro", "fx": {"done": "s1taro", "clue": "x_taro"}, "hideDone": "s1taro"}]}, "next": "seg1shortGate"}, "read_sakura": {"bg": "studio", "ch": "第1部　転機の便り", "lines": ["「まず、この方から。ラジオネーム、サクラさん。番組の最初期からのリスナーさんです」", "封筒を開く。便箋は二枚。字は丁寧で、少し丸い。", "『葛城さん、クルーの皆さん。最終回と聞いて、いてもたってもいられず書いています。私は看護師で、ずっと夜勤のある病棟で働いてきました。", "この番組との付き合いは、始まった頃からです。夜勤の休憩室で、先輩が小さなラジオをつけていて、その声が聞こえてきたのが最初でした。当時の私は仕事に慣れるのに精一杯で、休憩室でも気が休まらなくて。でも、葛城さんの声を聞いていると、不思議と肩の力が抜けたんです。", "あの頃の葛城さん、正直に言うと、進行がたどたどしかったです。便りの読み間違いもありましたし、曲紹介で噛んだこともありました。でも、それが良かった。完璧じゃない人の声だから、完璧じゃない私が聞いていられたんだと思います。", "月日が流れて、今は私が後輩に声をかける側になりました。つらそうな後輩が休憩室にいると、「少し休みな」と言えるようになりました。あの頃、先輩とこの番組にしてもらったことです。", "最終回は残念です。でも、十五年、夜にいてくれてありがとうございました。私はこれからも夜勤です。声は聞こえなくなっても、休憩室で少し目を閉じたら、聞こえる気がします』", "読み終えて、便箋を置いた。", "「サクラさん、ありがとうございます。……十五年、聞いてくださったんですね」"], "next": "read_sakura_re"}, "read_sakura_re": {"bg": "studio", "ch": "第1部　転機の便り", "lines": ["（たどたどしかった、か。当たっている）", "初年度の私は、本当にひどかった。原稿を読む手が震えて、便りの名前を読み間違えて、曲の途中で口を挟んでしまったこともある。放送が終わるたび、控室で一人、今日の失敗を数えていた。", "（それでも、聞いていてくれた人がいたんだな）", "あの頃の私は、「誰も聞いていないのではないか」という考えに、何度も負けそうになった。でもサクラさんは、休憩室の片隅で、たどたどしい私の声を聞いていてくれた。", "上手くなった今の声より、下手だった頃の声が届いていた。それは、少し悔しくて、とても嬉しいことだった。", "「……成長したところ、見せられたかな。サクラさん、今夜の私は、あの頃より少しは上手に読めていますか」", "マイクに向かって、そう笑った。"], "next": "hub1"}, "read_yuki": {"bg": "studio", "ch": "第1部　転機の便り", "lines": ["「続いて、この方。ラジオネーム、ユキさん。高校生のリスナーさんです」", "メールを印刷した紙だ。若い人の便りは、だいたいこの形で届く。", "『葛城さん、こんばんは。初めてメールします。最終回と聞いて、書かなきゃと思いました。", "私は、学校に行くのがつらい時期がありました。朝が来るのが怖くて、夜、布団の中でこの番組を聞いていました。教室には入れなくても、葛城さんの声の向こうには、夜起きている大人がたくさんいる。それが分かると、世界は学校だけじゃないんだと思えました。", "葛城さんはよく、「今夜も起きている誰かのために」と言いますよね。あれ、私のことだと思って聞いていました。", "この春から、別の学びの場に通い始めます。朝、起きられるようになりました。夜更かしは卒業です。だから、最終回は私にとっても卒業式みたいなものです。", "十五年間、夜にいてくれてありがとうございました。葛城さんも、良い夜を』", "読み終えて、少し間が空いた。", "「ユキさん、ありがとう。そして、おめでとう。……卒業、だね」"], "next": "read_yuki_re"}, "read_yuki_re": {"bg": "studio", "ch": "第1部　転機の便り", "lines": ["（「今夜も起きている誰かのために」）", "この言葉は、私の言葉じゃない。前任の霧島要から引き継いだ、この番組の芯だ。引き継ぎの夜に教わって、十五年、言い続けてきた。", "（でも、言い続けてきた理由は、私自身が「誰か」だったからだ）", "私にも、学校に行きづらかった時期がある。夜、布団の中で、小さなラジオに耳を寄せていた。霧島さんの声が、暗い部屋の向こうに大人の世界があることを教えてくれた。教室に入れなくても、夜の世界には居場所があった。", "ユキさんの便りは、あの頃の私からの便りみたいだ。違うのは、今、声のこちら側にいるのが私だということ。", "（聞く側だった子が、聞かせる側になる。……そんなことが、本当にあるんだな）", "「ユキさん。夜更かし卒業は、正しい卒業だよ。朝の世界で、元気でね」"], "next": "hub1"}, "read_taro": {"bg": "studio", "ch": "第1部　転機の便り", "lines": ["「続いて、この方。ラジオネーム、タローさん。長く聞いてくださっている常連さんです」", "ハガキだ。字は大きくて、力強い。", "『葛城さん、長い間お世話になりました。タローです。", "私、仕事の都合で、遠くへ引っ越すことになりました。向こうは山の中だそうで、この局の電波は届きません。ネットの配信もない番組ですから、今夜が、私が聞ける最後の放送になります。", "正直、さみしいです。でも、思うんです。引っ越しの荷物の中に、この番組との十五年も入っているな、と。夜の道を運転しながら聞いたこと。眠れない夜に聞いたこと。それは持っていけます。", "最終回と引っ越しが重なるなんて、なかなかの偶然です。お互い、次の一歩ですね。", "葛城さん、新しい土地でも元気でいられそうな気がします。ありがとうございました』", "読み終えて、ハガキを裏返し、また表を見た。", "「タローさん、ありがとうございます。……電波の届かない場所へ行っても、届くものはあるんですね」"], "next": "read_taro_re"}, "read_taro_re": {"bg": "studio", "ch": "第1部　転機の便り", "lines": ["（この番組は、電波の届く範囲でしか聞けない）", "ネット配信のない、小さな局の深夜番組。聞ける場所は限られている。それを弱みだと思った時期もある。でもタローさんは、聞こえなくなることを、終わりだとは書いていなかった。", "（持っていける、か）", "声は届かなくなる。でも、聞いた夜の記憶は、その人の中で鳴り続けるのかもしれない。私の声が、山の中の新しい部屋でも、思い出してもらえるのなら。", "（十五年やってきたことは、電波より遠くへ行けるんだ）", "「タローさん。お互い、次の一歩ですね。新しいお部屋に、この番組の夜も一緒に連れて行ってください」"], "next": "hub1"}, "seg1shortGate": {"shortGate": [{"done": "s1sakura", "to": "seg1short_sakura"}, {"done": "s1yuki", "to": "seg1short_yuki"}, {"done": "s1taro", "to": "seg1short_taro"}], "next": "inter1"}, "seg1short_sakura": {"bg": "studio", "ch": "第1部　転機の便り", "lines": ["「ここで、もう一通。夜勤の看護師、サクラさんからも、最終回への便りが届いています。休憩室で聞き続けてくださった十五年への、温かい感謝の便りでした。サクラさん、ありがとうございます」", "「さて、ここで一曲。曲の時間です」"], "next": "inter1"}, "seg1short_yuki": {"bg": "studio", "ch": "第1部　転機の便り", "lines": ["「ここで、もう一通。高校生のユキさんから、初めてのメールが届いています。新しい学びの場へ進む決意と、番組への感謝が書かれていました。ユキさん、ありがとう。そして、おめでとう」", "「さて、ここで一曲。曲の時間です」"], "next": "inter1"}, "seg1short_taro": {"bg": "studio", "ch": "第1部　転機の便り", "lines": ["「ここで、もう一通。常連のタローさんから、引っ越しのご報告とお別れのハガキが届いています。今夜が聞ける最後の放送だそうです。タローさん、長い間ありがとうございました」", "「さて、ここで一曲。曲の時間です」"], "next": "inter1"}, "inter1": {"bg": "studio", "ch": "幕間　曲の時間", "lines": ["曲が流れている間、私はヘッドホンを片耳だけ外す。", "ガラスの向こう、ミキサーの前に座る槙野修一さんが、こちらの様子をちらりと見た。", "「悪くない滑り出しだ」", "「ありがとうございます」", "「十五年やっても、最終回は最終回だな」", "「……はい」", "槙野さんは前任の時代からこの番組にいる。私が引き継いだ夜も、初年度の、便りがほとんど来なかった季節も知っている。", "「あの頃は、あの頃で悪くなかった」", "それだけ言って、槙野さんはミキサーに向き直った。", "（初年度のことを、悪くなかったと言える人は、この局に何人もいない）", "何があったのかは、言わなかった。私も、聞かなかった。今夜はまだ、放送の途中だ。", "曲が終わりに近づく。私はヘッドホンをかけ直した。"], "next": "seg2card"}, "seg2card": {"card": ["第2部", "長く聞いてくれた人たち"], "next": "seg2intro"}, "seg2intro": {"bg": "studio", "ch": "第2部　長く聞いてくれた人たち", "lines": ["「さて、便りのコーナー、後半です。ここからは、長く聞いてくださった方々の便りをご紹介します。……今夜は二通、じっくりと」"], "next": "hub2"}, "hub2": {"hub": {"need": 2, "next": "seg2shortGate", "options": [{"label": "ハルの便りを読む", "to": "read_haru", "fx": {"done": "s2haru", "clue": "k3"}, "hideDone": "s2haru"}, {"label": "霧島要の便りを読む", "to": "read_kirishima", "fx": {"done": "s2kirishima", "clue": "k4"}, "hideDone": "s2kirishima"}, {"label": "フクさんの便りを読む", "to": "read_fuku", "fx": {"done": "s2fuku", "clue": "x_fuku"}, "hideDone": "s2fuku"}]}, "next": "seg2shortGate"}, "read_haru": {"bg": "studio", "ch": "第2部　長く聞いてくれた人たち", "lines": ["「まず、この方。ラジオネーム、ハルさん。……実はハルさん、十五年聞いてくださって、今夜が初めての便りだそうです」", "封筒を開く。便箋は三枚。字は端正で、一文字ずつ丁寧に書かれている。", "『葛城さん、こんばんは。初めてお便りします。ハルと申します。", "この番組を聞き始めたのは、上の子が生まれた頃です。夜中に何度も起きる子で、私は寝不足で、夜がとても長く感じられました。そんな夜に、ラジオから聞こえてきたのが葛城さんの声でした。", "それから十五年。子は大きくなり、今度は親の介護が始まって、やっぱり夜に目が覚める暮らしです。形は変わっても、夜起きている暮らしは続いていて、この番組はいつもそこにありました。", "お便りは、ずっと書けませんでした。書くほどのことは何もない、と思っていたんです。私の夜は、誰かに話すような出来事のない夜でしたから。", "でも、最終回と聞いて思いました。何もない夜を一緒にいてくれた人に、何も言わずにお別れするのは違う、と。だから書いています。たいしたことは書けませんが、これが私の十五年です。", "葛城さん、十五年、夜にいてくれてありがとうございました。私はこれからも、夜に目が覚める暮らしです。声は聞こえなくなっても、きっと耳の奥で再生されると思います』", "読み終えて、便箋をそっと重ねた。", "「ハルさん、初めての便り、ありがとうございます。……何もない夜なんて、ないんですよ」"], "next": "read_haru_re"}, "read_haru_re": {"bg": "studio", "ch": "第2部　長く聞いてくれた人たち", "lines": ["（十五年聞いて、初めて書いた人）", "初年度の私は、便りの枚数ばかりを気にしていた。来ない週が続くと、「誰も聞いていないのではないか」と、そればかり考えた。", "でも、違ったんだと思う。", "便りは、聞いている人の、ほんの一部でしかない。書かない人の夜にも、この番組は届いていた。ハルさんは、十五年、書かずに聞いていてくれた。書かなかったのではない。書く必要のないまま、聞き続けてくれていたんだ。", "（枚数じゃない。届いていたかどうかは、枚数では測れなかったんだ）", "「ハルさん。書いてくださって、本当にありがとう。……そして、書かなかった十五年も、ちゃんと届いていましたよ」"], "next": "hub2"}, "read_kirishima": {"bg": "studio", "ch": "第2部　長く聞いてくれた人たち", "lines": ["「続いて、この方です。……これは、私も開けるのに勇気が要りました。ラジオネーム、ではなくて――」", "一拍置いて、私は言った。", "「前任のパーソナリティ、霧島要さんからの便りです」", "スタジオの空気が、少しだけ変わった気がした。ガラスの向こうで、槙野さんが顔を上げている。", "『葛城さん。いや、今夜はリスナーとして書くのだから、葛城パーソナリティ、と呼ぶべきかな。", "引退してからも、欠かさず聞いていたよ。夜、起きている習慣は、声の側を降りても抜けないものでね。君の放送を聞きながら、ああ、郵便受けは元気だな、と思っていた。", "引き継ぎの夜のことを、覚えているかな。私は君に、一つだけ言った。「この番組は、夜、起きている誰かのためにある」。あの言葉は、私が先代から受け取ったものでもある。君はそれを、十五年、守ってくれた。", "正直に言えば、引き継いだ頃の君は心配だった。便りが来ない季節もあったと聞く。それでも降りなかったのは、君の根性だね。", "最終回と聞いて、最後に一つだけ。君の声は、もう君だけのものじゃない。聞いてきた人たちの中で、それぞれの夜の一部になっている。それは、電波が止まっても消えないものだと思う。", "長い間、ご苦労さま。あとは、好きに締めておくれ』", "読み終えて、私は少しの間、便箋から目を離せなかった。", "「……霧島さん。ありがとうございます。聞いてくださっていたんですね、ずっと」"], "next": "read_kirishima_re"}, "read_kirishima_re": {"bg": "studio", "ch": "第2部　長く聞いてくれた人たち", "lines": ["（「夜、起きている誰かのために」）", "引き継ぎの夜。霧島さんは、多くを語らなかった。マイクの位置、原稿の置き方、そういう実務の話のあとで、最後にこの一句だけを置いていった。", "当時の私は、その言葉の重さが分かっていなかった。「誰か」が誰なのかも、想像できていなかった。ただ、言われたから言い続けた。言い続けるうちに、便りが来て、顔の見えない「誰か」が、一人ずつ輪郭を持ち始めた。", "（守ってくれた、と言われた）", "違う。本当は逆だ。この言葉が、私を守ってきた。便りの来ない夜も、この一句があれば、「今夜も起きている誰か」のためにマイクの前に座る理由になった。", "（十五年、借りてきた言葉だった。でも、今夜返すときは、私の言葉として返したい）", "「霧島さん。……あの言葉、今夜、ちゃんと返しますね」"], "next": "hub2"}, "read_fuku": {"bg": "studio", "ch": "第2部　長く聞いてくれた人たち", "lines": ["「続いて、この方。ラジオネーム、フクさん。ご高齢のリスナーさんから、丁寧なハガキが届いています」", "ハガキの字は、少し震えている。けれど、一画ずつ、力を込めて書かれている。", "『葛城さん、こんばんは。フクと申します。", "この番組は、もともと家内が聞き始めたものです。眠れない夜に、ラジオをつけるのが家内の習慣で、私は隣で聞くともなしに聞いていました。", "家内は、もういません。先に逝きました。", "それでも私は、今も夜にラジオをつけます。家内がつけていたのと同じように。葛城さんの声が聞こえると、家内と二人で聞いていた夜が戻ってくる気がするのです。不思議なもので、さみしさは、少しだけ薄くなります。", "家内は、葛城さんの笑い声が好きでした。最終回と聞いて、家内の代わりにもお礼を言わなければと思い、筆を取りました。", "十五年、ありがとうございました。私の夜は、もうしばらく続きます。家内の分も、静かに聞かせていただきます』", "読み終えて、私はハガキを両手で持ったまま、しばらく言葉を探した。", "「フクさん、ありがとうございます。……お二人の夜に、この番組を置いてくださって、ありがとうございました」"], "next": "read_fuku_re"}, "read_fuku_re": {"bg": "studio", "ch": "第2部　長く聞いてくれた人たち", "lines": ["（二人で聞いていた夜が、一人で聞く夜になっても）", "習慣というのは、強い。誰かと分け合った習慣は、その人がいなくなったあとも残る。フクさんは、奥さんの習慣を、自分の習慣として引き継いだんだ。", "（私の声は、その習慣の真ん中に置いてもらっていた）", "声の側にいると、聞く側の夜の形は見えない。でも今夜、こうして便りが届くと、見えなかった夜が、一つずつ姿を見せる。誰かの食卓、誰かの病室、誰かの、もう一人いない部屋。", "（十五年。それだけの夜に、置いてもらっていたんだな）", "「フクさん。奥様の分も、と言ってくださいましたけど。……今夜の放送は、お二人で聞いていた夜の続きとして、届けますね」"], "next": "hub2"}, "seg2shortGate": {"shortGate": [{"done": "s2haru", "to": "seg2short_haru"}, {"done": "s2kirishima", "to": "seg2short_kirishima"}, {"done": "s2fuku", "to": "seg2short_fuku"}], "next": "inter2"}, "seg2short_haru": {"bg": "studio", "ch": "第2部　長く聞いてくれた人たち", "lines": ["「ここで、もう一通。十五年聞いてくださって、今夜が初めての便り、というハルさんから、感謝の便りが届いています。ハルさん、初めての便り、ありがとうございました」", "「さて、ここで一曲。曲の時間です」"], "next": "inter2"}, "seg2short_kirishima": {"bg": "studio", "ch": "第2部　長く聞いてくれた人たち", "lines": ["「ここで、もう一通。私の前任、霧島要さんからも便りが届いています。引き継ぎの夜のことを書いてくださった、温かい便りでした。霧島さん、ありがとうございました」", "「さて、ここで一曲。曲の時間です」"], "next": "inter2"}, "seg2short_fuku": {"bg": "studio", "ch": "第2部　長く聞いてくれた人たち", "lines": ["「ここで、もう一通。奥様と二人で聞いてくださっていたフクさんから、丁寧なハガキが届いています。フクさん、ありがとうございました」", "「さて、ここで一曲。曲の時間です」"], "next": "inter2"}, "inter2": {"bg": "studio", "ch": "幕間　便りの束", "lines": ["曲の間、私は次のコーナーの便りの束を手に取った。文乃が仕分けしてくれた束だ。輪ゴムに、小さな付箋が挟まっている。", "『さいごのコーナーの分です。葛城さん、がんばってください』", "丸い字だった。私は付箋を、束から外して手帳に挟んだ。", "ガラスの向こうで、文乃がこちらを見ていた。私が目を合わせると、あわてて姿勢を正した。", "「文乃ちゃんは、どうしてこの仕事に？」", "マイクの切れた声で聞くと、文乃は少し考えてから言った。", "「私、聞く側だったんです。この番組じゃなくて、別の深夜番組ですけど。夜、眠れない時期があって。……だから、今度は作る側に回りたくて」", "（聞く側だった子が、作る側に）", "私と同じだ、とは言わなかった。文乃には文乃の夜があったはずで、それは私の夜とは違う。", "「葛城さんは、十五年、どうして続けられたんですか」", "序章で先送りにした質問が、もう一度来た。", "「……理由は、一つだけだよ」", "気づいたら、そう漏らしていた。", "「一つ？」", "「うん。一つだけ。それがあれば、続けられた。……ごめん、本番のあとで、ちゃんと話すね」", "文乃は、それ以上聞かなかった。頷いて、最後の便りの束を、両手で差し出した。", "（一つだけ。その一つのことを、私はまだ、誰にも話したことがない）", "曲が終わる。私はヘッドホンをかけ直した。"], "next": "seg3card"}, "seg3card": {"card": ["第3部", "これからの便り"], "next": "seg3intro"}, "seg3intro": {"bg": "studio", "ch": "第3部　これからの便り", "lines": ["「便りのコーナー、最後の部です。ここからは、これからの話を書いてくださった方々の便りを。……二通、じっくり読ませてください」"], "next": "hub3"}, "hub3": {"hub": {"need": 2, "next": "seg3shortGate", "options": [{"label": "イシさんの便りを読む", "to": "read_ishi", "fx": {"done": "s3ishi", "clue": "k5"}, "hideDone": "s3ishi"}, {"label": "ミライの便りを読む", "to": "read_mirai", "fx": {"done": "s3mirai", "clue": "k6"}, "hideDone": "s3mirai"}, {"label": "パン屋さんの便りを読む", "to": "read_pan", "fx": {"done": "s3pan", "clue": "x_pan"}, "hideDone": "s3pan"}]}, "next": "seg3shortGate"}, "read_ishi": {"bg": "studio", "ch": "第3部　これからの便り", "lines": ["「まず、この方から。ラジオネーム、イシさん。……ハガキです」", "私はハガキを手に取った。字は大きく、楷書で、どこか懐かしい感じがした。理由は、すぐに分かった。", "『葛城さん、こんばんは。イシと申します。元、タクシー運転手です。", "最終回と聞いて、久しぶりに筆を取りました。私はもう定年で、夜の仕事も辞めています。現役の頃は、夜勤明けの車の中で、よく聞いていました。", "思い出したことがあります。番組が始まって間もない頃、確か一度だけ、ハガキを出したことがあります。何を書いたかも、もう覚えていません。たぶん、たいしたことは書いていないはずです。出して、それきりでした。", "そんな私が言うのもなんですが、この番組には助けられました。夜の道は、長いですから。声があるのとないのとでは、夜の長さが違いました。", "十五年、お疲れさまでした。私はもう夜更かしはしませんが、最終回くらいは起きて聞こうと思います』", "読み終えても、私はハガキから手を離せなかった。", "「イシさん。……ありがとうございます。ありがとうございます」", "声が、少しだけ震えた。"], "next": "read_ishi_re"}, "read_ishi_re": {"bg": "studio", "ch": "第3部　これからの便り", "lines": ["（この字だ）", "十五年、私の机の引き出しの奥に、一枚のハガキがある。", "初年度のことだった。便りは、ほとんど来なかった。来ても週に数通。来ない週もあった。放送のあと、控室で、槙野さんの顔を見るのがつらかった。「誰も聞いていないのではないか」。その考えが、夜ごとに大きくなっていった。", "そんな頃に届いたのが、あの一枚だった。", "書かれていたのは、一行だけ。", "『聞いてるよ』", "差出人は、夜勤明けのタクシー運転手。それだけが、住所の端の字から分かった。", "（あの夜、私は泣いた）", "上手くいかないことへの悔しさじゃなかった。「聞いている人が、いる」という事実が、たった一行で届いたからだ。顔も知らない。声も知らない。でも、電波の向こうに、一人、確かにいた。", "あれから十五年。番組が続いた理由を聞かれたら、私はいつも、言葉に詰まった。才能があったからではない。使命感があったからでもない。", "（一人の人が、聞いてると言ってくれたからだ）", "たった一行。それだけで、人は十五年、マイクの前に座り続けられる。私はそれを知っている。知っているのは、この世でたぶん、私だけだった。", "――その本人が、今夜、もう一度筆を取った。", "「何を書いたかも、もう覚えていません」と書いてあった。当然だと思う。あの人にとっては、夜勤明けのついでの一枚だったはずだ。特別なことでは、なかったはずだ。", "（でも、私にとっては全部だった）", "引き出しのハガキは、今夜もスタジオの机の中にある。持ってくるかどうか、迷って、持ってきた。十五年、私だけが知っていた話。今夜、この便りを読んだからには――。", "「イシさん。……このあとのエンディングで、少しだけ、私の話をさせてください。十五年、言えなかった話を」"], "next": "hub3"}, "read_mirai": {"bg": "studio", "ch": "第3部　これからの便り", "lines": ["「続いて、この方。ラジオネーム、ミライさん。若いリスナーさんです」", "メールを印刷した紙だ。行間が詰まっていて、熱量がある。", "『葛城さん、こんばんは。ミライです。初めてメールします。", "私がこの番組を聞き始めたのは、進路で迷っていた頃です。やりたいことが分からなくて、夜、布団の中でラジオをつけたら、葛城さんの声が聞こえてきました。", "葛城さんの声は、不思議なんです。元気づけようとしてこない。頑張れって言わない。ただ、夜にいてくれる。それが、追い詰められていた私には一番効きました。", "聞き続けるうちに、思いました。私も、こういう声の側に行きたい、と。放送の学校に進みました。この春から、地元の局でADとして働き始めます。葛城さんの後輩、ということになるのかな。", "最終回はさみしいです。でも、私の夢の始まりは、この番組です。いつか私も、夜起きている誰かのために、マイクの前に座りたいです。", "十五年間、ありがとうございました』", "読み終えて、私は思わず笑ってしまった。嬉しくて、少し照れくさくて。", "「ミライさん、ありがとう。……そして、おめでとう。後輩だね」"], "next": "read_mirai_re"}, "read_mirai_re": {"bg": "studio", "ch": "第3部　これからの便り", "lines": ["（私も、こういう声の側に行きたい）", "その言葉は、昔、私が霧島さんに抱いた気持ちそのものだ。聞く側だった私が、声の側に回った。今度は、私の声を聞いた人が、声の側に回ろうとしている。", "（声は、受け渡されていくんだ）", "霧島さんから私へ。私から、ミライさんへ。その先にも、きっと誰かいる。私の知らない夜の中で、私の知らない誰かが、「私も」と思う夜が来るのかもしれない。", "十五年、私は「続ける」ことばかり考えてきた。でも今夜は、「渡す」ことの方が、ずっと自然に思える。"], "next": "miraiGate"}, "miraiGate": {"clueGate": {"need": ["k4"], "to": "read_mirai_re_diff", "else": "read_mirai_re2"}}, "read_mirai_re_diff": {"bg": "studio", "ch": "第3部　これからの便り", "lines": ["（霧島さんの便りにも、同じことが書いてあった。「君の声は、もう君だけのものじゃない」。……本当だったんだ）"], "next": "read_mirai_re2"}, "read_mirai_re2": {"bg": "studio", "ch": "第3部　これからの便り", "lines": ["「ミライさん。ADの仕事は、地味で、大変だよ。でもね、夜の現場は、いい現場だよ。……いつか、あなたの声を聞かせてね」"], "next": "hub3"}, "read_pan": {"bg": "studio", "ch": "第3部　これからの便り", "lines": ["「続いて、この方。ラジオネーム、そのまま『パン屋さん』。明け方の仕込みの伴に聞いてくださっている方です」", "封筒を開く。便箋から、ほんのりと小麦のような匂いがした気がした。", "『葛城さん、こんばんは。パン屋です。", "私の店は、朝いちばんに開く小さな店です。仕込みは、皆が寝ている時間に始まります。その間、ラジオはいつもこの番組でした。生地をこねながら、発酵を待ちながら、葛城さんの声を聞いてきました。", "正直に書きます。私、この春で店を畳みます。年には勝てません。後継ぎもいません。", "最終回と、私の店の最後が、同じ頃になりました。不思議な縁だと思います。", "最後の放送の朝、私はいつも通りに仕込みをします。番組を聞きながら焼く、最後のパンです。焼きたてを、局の受付に届けようと思っています。受け取ってください。", "十五年、仕込みの伴でいてくれて、ありがとうございました。葛城さんも、長い夜勤、お疲れさまでした』", "読み終えて、私は便箋を置いて、少し目を閉じた。", "「パン屋さん、ありがとうございます。……最後のパン、楽しみにしています」"], "next": "read_pan_re"}, "read_pan_re": {"bg": "studio", "ch": "第3部　これからの便り", "lines": ["（終わるのは、私だけじゃない）", "今夜、終わるものがたくさんある。私の番組。パン屋さんの店。タローさんの聞ける夜。フクさんの、二人で聞いていた習慣。", "でも、誰の便りも、終わりを嘆いてばかりではなかった。次の一歩、最後のパン、持っていける記憶。終わることを、受け止める書き方をしていた。", "（終わることは、悪いことばかりじゃないのかもしれない）", "十五年、私は終わらせる側の人間として、今夜のことを重く考えすぎていたのかもしれない。聞いてきた人たちは、もっと静かに、もっと前を向いて、この夜を受け止めている。", "「パン屋さん。……私も、最後まで、いつも通りにやりますね。お互い、最後の一仕事です」"], "next": "panGate"}, "panGate": {"clueGate": {"need": ["x_taro"], "to": "read_pan_re_diff", "else": "hub3"}}, "read_pan_re_diff": {"bg": "studio", "ch": "第3部　これからの便り", "lines": ["（タローさんの引っ越しも、パン屋さんの店じまいも。……今夜は、区切りの夜なんだな）"], "next": "hub3"}, "seg3shortGate": {"shortGate": [{"done": "s3ishi", "to": "seg3short_ishi"}, {"done": "s3mirai", "to": "seg3short_mirai"}, {"done": "s3pan", "to": "seg3short_pan"}], "next": "fincard"}, "seg3short_ishi": {"bg": "studio", "ch": "第3部　これからの便り", "lines": ["「ここで、もう一通。元タクシー運転手のイシさんから、久しぶりのハガキが届いています。夜の道で聞いてくださっていた頃のことが書かれていました。イシさん、ありがとうございました」", "「さて。便りのコーナーは、ここまでです。……このあと、エンディングです」"], "next": "fincard"}, "seg3short_mirai": {"bg": "studio", "ch": "第3部　これからの便り", "lines": ["「ここで、もう一通。若いリスナーのミライさんから、放送の道に進む決意を書いたメールが届いています。ミライさん、ありがとう。そして、おめでとう」", "「さて。便りのコーナーは、ここまでです。……このあと、エンディングです」"], "next": "fincard"}, "seg3short_pan": {"bg": "studio", "ch": "第3部　これからの便り", "lines": ["「ここで、もう一通。明け方の仕込みの伴に聞いてくださっていたパン屋さんから、店を畳むご報告と感謝の便りが届いています。パン屋さん、長い間ありがとうございました」", "「さて。便りのコーナーは、ここまでです。……このあと、エンディングです」"], "next": "fincard"}, "fincard": {"card": ["終章", "締め方"], "next": "finIntro"}, "finIntro": {"bg": "studio", "ch": "終章　締め方", "lines": ["便りのコーナーが終わった。", "残っているのは、エンディング。最後の数分。十五年の、最後の数分だ。", "机の上には、読み終えた便りの束。読めなかった分も含めて、今夜届いた全部が、ここにある。", "ガラスの向こうでは、槙野さんが腕を組んで立っていた。文乃は、原稿を持つ手に、少し力が入っている。", "（どう締めるか）", "プロとしてなら、いつも通りに。明るく、「また来週」とは言えないけれど、いつもの調子で「おやすみなさい」を言って終わる。それが一番、この番組らしいのかもしれない。", "でも、今夜の私は――。"], "next": "finDiffGate"}, "finDiffGate": {"finDiff": true, "next": "finChoice"}, "findiff_core": {"bg": "studio", "ch": "終章　締め方", "lines": ["（イシさんのハガキを読んだ。今夜、私は知っている。十五年続けてこられた理由を。……この話を、ずっと誰にもしなかった。今夜、するかどうかは、私が決める）"], "next": "finChoice"}, "findiff_high": {"bg": "studio", "ch": "終章　締め方", "lines": ["（今夜読んだ便りが、私の十五年をたくさん照らしてくれた。駆け出しの頃、聞く側だった頃、来なかった便りの季節。……私の物語は、もう半分以上、言葉になっている気がする）"], "next": "finChoice"}, "findiff_low": {"bg": "studio", "ch": "終章　締め方", "lines": ["（私の十五年は、まだ言葉になっていない部分が多い。本当のことを言おうとしても、きっと届くのは半分だ。それでも言うか、いつも通りにするか。……あと少しで、決めなきゃいけない）"], "next": "finChoice"}, "finChoice": {"choice": [{"label": "自分の言葉で正直に締める", "to": "finGateA"}, {"label": "いつも通りの明るさで締める", "to": "finGateB"}, {"label": "最後のリクエスト曲に託して、言葉少なに締める", "to": "finGateC"}, {"label": "スタジオの引き出しを開ける", "to": "end_A01_text", "unlock": {"seenHas": "G01"}, "mark": true}]}, "finGateA": {"radioGate": {"choice": "A"}, "next": "end_G01_text"}, "finGateB": {"radioGate": {"choice": "B"}, "next": "end_G01_text"}, "finGateC": {"radioGate": {"choice": "C"}, "next": "end_G01_text"}, "end_G01_text": {"bg": "studio-end", "ch": "終章", "lines": ["「エンディングです。……最後に、少しだけ、私の話をさせてください」", "いつもの声より、少しだけ素の声だったと思う。", "「この番組が始まった頃、便りがほとんど来ない季節がありました。私はその頃、『誰も聞いていないのではないか』と、毎晩のように思っていました」", "「そんな頃、一枚だけ、忘れられないハガキが届いたんです。書かれていたのは、一行だけでした。『聞いてるよ』」", "「送ってくださったのは、夜勤明けのタクシー運転手の方でした。私はその一行に、どれだけ支えられたか。今夜まで、誰にも話したことがありません」", "「私が十五年、このマイクの前に座り続けられた理由は、その一行です。才能でも、使命感でもありません。聞いている人が、一人、確かにいたからです」", "「そして今夜、その方から、もう一度便りが届きました。覚えていないそうです、あの一枚のこと。……それでいいんです。あの人にとっては、通りすがりの一枚。私にとっては、十五年。その差が、私はなんだか、とても好きです」", "少し、間を取った。", "「聞いてくださった皆さん。便りをくださった方も、くださらなかった方も。今夜も起きている誰かへ。十五年、ありがとうございました。……『真夜中の郵便受け』、葛城灯里でした。おやすみなさい」", "マイクの灯りが消えた。", "スタジオに、静けさが満ちた。ガラスの向こうで、槙野さんが深く一度、頷いた。文乃は泣いていた。私も、少しだけ泣いた。"], "next": "end_G01_text2"}, "end_G01_text2": {"bg": "dawn-end", "ch": "終章", "lines": ["控室に戻ると、受付から内線があった。", "「葛城さん、局に一通、連絡が届いています。……放送を聞いていた方からです」", "文面は、短かった。", "『聞いてたよ。十五年、お疲れさま。あのハガキのこと、思い出した。照れくさいな』", "私は受話器を持ったまま、しばらく動けなかった。", "（「聞いてるよ」が、「聞いてたよ」になって、返ってきた）", "十五年。電波に乗せた言葉と、ハガキに書かれた一行が、長い時間をかけて、往復した。", "窓の外は、明け方だった。街が、静かに明るくなっていく。", "受付には、パン屋さんから届いたという焼きたてのパンが置かれていた。まだ温かかった。", "私はパンを一つ手に取って、文乃と半分こにした。", "「文乃ちゃん。……序章で聞かれたこと、答えるね。どうしてこの仕事を続けてこられたか。答えは、もう放送で言っちゃったけど」", "「聞いてました」", "文乃は、泣き笑いの顔で言った。", "「じゃあ、文乃ちゃんの十五年は、これからだね」", "窓の向こうで、新しい一日が始まっていた。"], "next": "end_G01"}, "end_G01": {"ending": "G01"}, "g02close_A": {"bg": "studio-end", "ch": "終章", "lines": ["「エンディングです。……最後に、私のことを少しだけ」", "「十五年、私は聞く側の気持ちを忘れたことがありません。学校に行きづらかった頃、深夜のラジオに支えられた一人でした。声の側に回ってからも、便りの来ない季節がありました。それでも続けてこられたのは、今夜読ませていただいたような、皆さんの夜があったからです」", "「全部は言えません。言えないままのこともあります。でも、この感謝だけは、本当です。十五年、ありがとうございました。『真夜中の郵便受け』、葛城灯里でした。おやすみなさい」"], "next": "g02common"}, "g02close_B": {"bg": "studio-end", "ch": "終章", "lines": ["「さて、エンディングです。最終回だからって、しんみりしすぎるのは、この番組らしくないですよね」", "「十五年、夜にいてくれた皆さん、本当にありがとうございました。便りをくださった方も、聞くだけだった方も。今夜も起きている誰かの夜が、少しでも温かいものでありますように」", "「『真夜中の郵便受け』、葛城灯里でした。またどこかの夜で会えたら、そのときはよろしくお願いします。おやすみなさい」"], "next": "g02common"}, "g02close_C": {"bg": "studio-end", "ch": "終章", "lines": ["「エンディングです。……最後は、リクエスト曲をおかけして、お別れに代えさせてください」", "「この曲は、私が聞く側だった頃に、前の番組でかかっていた曲です。言葉で全部を言うのは難しいので、曲に託します」", "「十五年、ありがとうございました。『真夜中の郵便受け』、葛城灯里でした。おやすみなさい」", "（曲が流れる。灯里はヘッドホンを外し、しばらく目を閉じている）"], "next": "g02common"}, "g02common": {"bg": "studio-end", "ch": "終章", "lines": ["マイクの灯りが消えた。", "スタジオの静けさの中で、私は椅子に座ったまま、少しだけ動けなかった。終わった、という実感は、あとからゆっくり来るものらしい。", "ガラスの向こうで、槙野さんが小さく拍手をした。文乃は原稿を抱えたまま、泣くのをこらえていた。", "「お疲れさま、灯里」", "槙野さんの声は、いつも通り短かった。", "「……ありがとうございました」"], "next": "g02routeGate"}, "g02routeGate": {"clueGate": {"need": ["k5"], "to": "g02diff_core", "else": "g02diff_nocore"}}, "g02diff_core": {"bg": "lounge-end", "ch": "終章", "lines": ["控室に戻ると、受付から封筒が届いていた。放送を聞いて、局に届けてくれた人がいるという。", "差出人は、イシさんだった。中には短い便り。", "『聞いてたよ。あのハガキのこと、番組で聞いて、思い出した。あんな一行で、十五年も支えられたなんて、書いた本人は知らなかった。こちらこそ、ありがとう』", "私は封筒を胸に当てた。", "（言えた。十五年越しに、届いた）", "全部を言葉にできたわけじゃない。それでも、今夜の私は、言うべき人に言うべきことを届けられた気がする。"], "next": "g02tail"}, "g02diff_nocore": {"bg": "lounge-end", "ch": "終章", "lines": ["控室に戻ると、文乃が私の机の上に、付箋のついた便りの束を置いていた。今夜、深く読めなかった分も含めて、全部の束だ。", "付箋には、こう書かれていた。", "『葛城さん。私、聞く側だった頃、声に支えられました。今夜の放送も、きっと誰かの、そういう夜になっています』", "私は付箋を手帳に挟んだ。序章の付箋の、隣に。", "（言い切れなかったことは、まだ私の中にある）", "でも、この子は知っている。声が届くということの意味を、私が教えなくても、自分の夜の中で知っている。", "（私の十五年は、もう私だけのものじゃないんだな）"], "next": "g02tail"}, "g02tail": {"bg": "dawn-end", "ch": "終章", "lines": ["窓の外は、明け方だった。", "受付には、パン屋さんの焼きたてのパンが届いていた。文乃と半分こして、局の窓辺で食べた。温かくて、素朴な味がした。", "「葛城さん。……お疲れさまでした」", "「文乃ちゃんもね。あなたの十五年は、これからだよ」", "新しい一日が、静かに始まっていた。"], "next": "end_G02"}, "end_G02": {"ending": "G02"}, "b01close_A": {"bg": "studio-end", "ch": "終章", "lines": ["「エンディングです。……最後に、私の話を、少しだけ」", "言い始めて、私は気づいた。肝心のことが、言葉にならない。", "十五年続けてこられた理由。私の中には、確かにある。でも、それは形のない思いのままで、言葉にしようとすると、指の間から零れていく。", "「……私が続けてこられたのは、聞いてくださる皆さんがいたからです。本当に、それだけなんです」", "嘘ではない。でも、本当の全部でもない。私の声は、マイクを通って、少しだけ上滑りした気がした。", "「十五年、ありがとうございました。『真夜中の郵便受け』、葛城灯里でした。おやすみなさい」"], "next": "b01common"}, "b01close_C": {"bg": "studio-end", "ch": "終章", "lines": ["「エンディングです。……最後は、リクエスト曲で、お別れに代えさせてください」", "曲が流れる。私はヘッドホンを外しかけて、やめた。", "（託した、というより、逃げたのかもしれない）", "言葉にできるはずのことが、私の中にはあった気がする。それを言わないまま、曲の向こうに置いてきた。", "「十五年、ありがとうございました。『真夜中の郵便受け』、葛城灯里でした。おやすみなさい」"], "next": "b01common"}, "b01common": {"bg": "studio-end", "ch": "終章", "lines": ["放送は、滞りなく終わった。", "槙野さんは「お疲れさま」と短く言い、文乃は「素敵な最終回でした」と笑ってくれた。受付には、パン屋さんのパンが届いていた。文乃と分けて、私は局を出た。"], "next": "end_B01_text"}, "end_B01_text": {"bg": "night-street-end", "ch": "終章", "lines": ["帰り道。夜の街は静かで、街灯が等間隔に並んでいた。", "歩きながら、私は考えていた。", "（本当は、言いたかったことがあった）", "何かは、自分でも正確には分からない。でも、今夜の放送で、私はそれを言わなかった。言えなかったのか、言う準備ができていなかったのか。", "十五年分の思いは、言葉にならないまま、私の中で静かに沈んでいく。", "（言えなかったことは、言えなかったこととして、持っていくしかないんだろうな）", "街灯の明かりが、一つ、また一つ、後ろに流れていった。", "明け方まで、あと少し。私の足音だけが、静かな通りに響いていた。"], "next": "end_B01"}, "end_B01": {"ending": "B01"}, "b02close_B": {"bg": "studio-end", "ch": "終章", "lines": ["「さて、エンディングです。最終回も、いつも通りに終わりましょう」", "「十五年、聞いてくださってありがとうございました。皆さん、良い夜を。『真夜中の郵便受け』、葛城灯里でした。おやすみなさい」", "滞りなく、時間通りに、マイクの灯りが消えた。"], "next": "b02common"}, "b02close_C": {"bg": "studio-end", "ch": "終章", "lines": ["「エンディングです。……最後は、リクエスト曲で」", "短く言って、私は曲に任せた。曲の間、私は便りの束に手を置いたまま、特に何も考えなかった。考えようとすれば考えられたはずのことを、今夜は考えないことにした。", "「十五年、ありがとうございました。『真夜中の郵便受け』、葛城灯里でした。おやすみなさい」", "マイクの灯りが消えた。"], "next": "b02common"}, "b02common": {"bg": "studio-end", "ch": "終章", "lines": ["「お疲れさま。きれいに終わったな」", "槙野さんの言葉に、私は頷いた。きれいに、終わった。事故もなく、時間内に、最終回らしい最終回として。", "文乃が「お疲れさまでした」と頭を下げ、受付のパンを受け取って、私は局を出た。"], "next": "end_B02_text"}, "end_B02_text": {"bg": "night-street-end", "ch": "終章", "lines": ["帰り道の夜の街は、いつもと変わらなかった。", "（終わった、はずなのに）", "最終回は、「いつもの夜」と同じ顔で終わってしまった。今夜読んだ便りのことも、読まなかった便りのことも、歩いているうちに、少しずつ輪郭が薄れていく。", "私の十五年は、ちゃんと区切りをつけられたのだろうか。それとも、区切りをつけないまま、流してしまったのだろうか。", "答えは、出なかった。", "明け方の光が、街の端から滲み始めていた。いつもの夜が終わって、いつもの朝が来る。", "私はパンの袋を抱えて、静かな通りを歩き続けた。"], "next": "end_B02"}, "end_B02": {"ending": "B02"}, "end_A01_text": {"bg": "studio-end", "ch": "終章", "lines": ["エンディングの前に、私は椅子を少し引いて、机の引き出しに手を伸ばした。", "十五年、ここに入れっぱなしのものがある。今夜、開けるかどうかは、私が決めていい。", "引き出しを開けた。", "一番奥に、一枚のハガキがあった。色あせて、角が少し丸くなっている。", "私はそれを、両手で取り出した。", "ハガキの文面は、全文でこれだけだ。", "『聞いてるよ』", "宛名面の端に、夜勤明けのタクシー運転手、と分かるだけの字。住所はもう、読み取れない部分がある。", "（十五年ぶりに、ちゃんと見た）", "放送のたびに、存在だけは感じていた。開けるのは、今夜が初めてかもしれない。"], "next": "end_A01_text2"}, "end_A01_text2": {"bg": "studio-end", "ch": "終章", "lines": ["回想――初年度、最初の放送の夜。", "あの頃の私は、この椅子に座るだけで心臓がうるさかった。原稿を読む手が震えて、曲紹介で噛んで、放送のあと、控室で一人、失敗を数えた。", "便りは、来なかった。来ないのが普通だった。「誰も聞いていないのではないか」。その考えは、放送のたびに大きくなった。", "それでもマイクの前に座り続けたのは、理由があったわけじゃない。降りる勇気も、なかっただけかもしれない。", "そんな季節に、このハガキが届いた。", "『聞いてるよ』", "たった一行。私は控室で、このハガキを持ったまま泣いた。誰かいる。電波の向こうに、確かに、誰かいる。", "あの夜からだ。私の十五年は、あの夜から始まったと言っていい。"], "next": "end_A01_text3"}, "end_A01_text3": {"bg": "studio-end", "ch": "終章", "lines": ["「……ありがとう」", "ハガキに向かって、私は小さい声で言った。", "エンディングの時間だ。私はハガキを、引き出しに戻さなかった。原稿の一番上に、そっと置いた。", "「エンディングです。最後に、少しだけ、私の話をさせてください」", "十五年の全部を、私は自分の言葉で語った。ハガキのこと。初年度のこと。聞く側だった頃のこと。引き継ぎの夜の言葉のこと。", "最後に、私はハガキの文面を、そのまま読んだ。", "「『聞いてるよ』。……この一行に支えられて、私は十五年、ここにいました。今夜、聞いてくださっている誰かに、この言葉を返します」", "「聞いてるよ。私も、あなたの夜を、聞いていました」", "「十五年、ありがとうございました。『真夜中の郵便受け』、葛城灯里でした。おやすみなさい」", "マイクの灯りが消えた。"], "next": "end_A01_text4"}, "end_A01_text4": {"bg": "dawn-end", "ch": "終章", "lines": ["明け方。局の窓辺で、私はハガキを手帳に挟んだ。引き出しの中ではなく、これからは持ち歩く方に。", "文乃が、受付のパンを持ってきた。", "「葛城さん。それ、なんですか」", "「私の、十五年の理由」", "「……そっか。じゃあ、答え、聞かなくても分かりました」", "文乃は笑って、パンを半分こにした。", "窓の外では、新しい一日が始まっていた。私の十五年は終わって、私のこれからが始まる。その境目に、一枚のハガキがある。", "（ありがとう。聞いててくれて）", "心の中で、もう一度だけ、夜の向こうの誰かに言った。"], "next": "end_A01"}, "end_A01": {"ending": "A01"}};
+var ENDINGS = {"G01": ["GOOD", "聞いてるよ"], "G02": ["GOOD", "夜明けの挨拶"], "B01": ["BAD", "言えなかったこと"], "B02": ["BAD", "いつもの夜が終わる"], "A01": ["ANOTHER", "最初のハガキ"]};
+
+/* ================= 画像アセット ================= */
+var ASSETS = {"sil_tori": "data:image/webp;base64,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", "sil_makino": "data:image/webp;base64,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", "sil_fumino": "data:image/webp;base64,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"};
+
+/* ================= エンジン ================= */
+var el = function (id) { return document.getElementById(id); };
+var nodeId = 'start', lineIdx = 0, typing = null, fullText = '';
+var state = { notice: 0, trust: 0, prep: true, approach: '', clues: {}, done: {}, posture: { follow: 0, ignore: 0, rewrite: 0 }, pseq: [] };
+var readSet = {};
+try { readSet = JSON.parse(localStorage.getItem(READ_KEY) || '{}'); } catch (e) {}
+function saveRead() { try { localStorage.setItem(READ_KEY, JSON.stringify(readSet)); } catch (e) {} }
+function savePos() {
+  try { localStorage.setItem(POS_KEY, JSON.stringify({ nodeId: nodeId, lineIdx: lineIdx, state: state })); } catch (e) {}
+}
+function clearPos() { try { localStorage.removeItem(POS_KEY); } catch (e) {} }
+function loadPos() {
+  try { var q = JSON.parse(localStorage.getItem(POS_KEY) || 'null');
+        if (q && NODES[q.nodeId] && !NODES[q.nodeId].ending) return q; } catch (e) {}
+  return null;
+}
+
+var PLATE_RUBY = {"灯里": "あかり", "槙野": "まきの", "文乃": "あやの"};
+var SP_COLORS = {"灯里": "#ffd97a", "槙野": "#9be3ff", "文乃": "#ffb3c8"};
+function lineSp(item) { return (item && typeof item === 'object') ? item.sp : null; }
+function lineText(item) {
+  if (item && typeof item === 'object') {
+    if (settings.names === false && item.sp) return '「' + item.t + '」';
+    return item.t;
+  }
+  return item;
+}
+var RUBY = {"葛城灯里": "かつらぎあかり", "槙野修一": "まきのしゅういち", "佐伯文乃": "さえきあやの", "霧島要": "きりしまかなめ", "葛城": "かつらぎ", "槙野": "まきの", "佐伯": "さえき", "霧島": "きりしま", "灯里": "あかり", "修一": "しゅういち", "文乃": "あやの", "郵便受け": "ゆうびんうけ", "便り": "たより"};
+var RUBY_KEYS = Object.keys(RUBY).sort(function (a, b) { return b.length - a.length; });
+var fullHtml = '';
+function escHtml(t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function buildUnits(text) {
+  var units = [], i = 0;
+  while (i < text.length) {
+    var hit = null;
+    if (settings.ruby !== false) {
+      for (var k = 0; k < RUBY_KEYS.length; k++) {
+        var w = RUBY_KEYS[k];
+        if (text.substr(i, w.length) === w) { hit = w; break; }
+      }
+    }
+    if (hit) { units.push('<ruby>' + escHtml(hit) + '<rt>' + RUBY[hit] + '</rt></ruby>'); i += hit.length; }
+    else { units.push(escHtml(text[i])); i++; }
+  }
+  return units;
+}
+function stopType() { if (typing) { clearInterval(typing); typing = null; } }
+function typeLine(item) {
+  stopType();
+  applyBgAt(currentNode());
+  var sp = lineSp(item);
+  stageFocus(sp ? (SP_KEY[sp] || null) : null);
+  var plate = el('speaker');
+  if (sp && settings.names !== false) {
+    if (settings.ruby !== false && PLATE_RUBY[sp]) plate.innerHTML = '<ruby>' + sp + '<rt>' + PLATE_RUBY[sp] + '</rt></ruby>';
+    else plate.textContent = sp;
+    plate.style.color = SP_COLORS[sp] || '#cfe0ff';
+    plate.style.display = 'block';
+  } else { plate.style.display = 'none'; }
+  var text = lineText(item);
+  fullText = text;
+  var units = buildUnits(text);
+  fullHtml = units.join('');
+  el('text').innerHTML = '';
+  el('nextMark').classList.remove('on');
+  var ms = SPEEDS[settings.speed];
+  if (ms === 0) { el('text').innerHTML = fullHtml; el('nextMark').classList.add('on'); musLookahead(); return; }
+  var i = 0;
+  typing = setInterval(function () {
+    i++;
+    el('text').innerHTML = units.slice(0, i).join('');
+    if (i >= units.length) { stopType(); el('nextMark').classList.add('on'); }
+  }, ms);
+  musLookahead();
+}
+function setBg(key) {
+  var b = el('bg');
+  if (ASSETS[key]) {
+    b.style.backgroundImage = 'url(' + ASSETS[key] + ')';
+    b.style.backgroundSize = 'cover';
+    b.style.backgroundPosition = 'center';
+    b.className = '';
+  } else { b.style.backgroundImage = 'none'; b.className = 'bg-' + key; }
+  ambSet(key); musSet(key);
+}
+var STAGE = {"pro": ["tori", "fumino", "makino"], "pro2": ["tori", "makino"], "inter1": ["tori", "makino"], "inter2": ["tori", "fumino"], "finIntro": ["tori", "makino", "fumino"], "end_G01_text": ["tori", "makino", "fumino"], "end_G01_text2": ["tori", "fumino"], "g02common": ["tori", "makino", "fumino"], "g02diff_core": ["tori"], "g02diff_nocore": ["tori"], "g02tail": ["tori", "fumino"], "b01common": ["tori", "makino", "fumino"], "end_B01_text": ["tori"], "b02common": ["tori", "makino", "fumino"], "end_B02_text": ["tori"], "end_A01_text4": ["tori", "fumino"], "read_sakura": ["tori"], "read_sakura_re": ["tori"], "read_yuki": ["tori"], "read_yuki_re": ["tori"], "read_taro": ["tori"], "read_taro_re": ["tori"], "seg1short_sakura": ["tori"], "seg1short_yuki": ["tori"], "seg1short_taro": ["tori"], "seg2intro": ["tori"], "read_haru": ["tori"], "read_haru_re": ["tori"], "read_kirishima": ["tori"], "read_kirishima_re": ["tori"], "read_fuku": ["tori"], "read_fuku_re": ["tori"], "seg2short_haru": ["tori"], "seg2short_kirishima": ["tori"], "seg2short_fuku": ["tori"], "seg3intro": ["tori"], "read_ishi": ["tori"], "read_ishi_re": ["tori"], "read_mirai": ["tori"], "read_mirai_re": ["tori"], "read_mirai_re_diff": ["tori"], "read_mirai_re2": ["tori"], "read_pan": ["tori"], "read_pan_re": ["tori"], "read_pan_re_diff": ["tori"], "seg3short_ishi": ["tori"], "seg3short_mirai": ["tori"], "seg3short_pan": ["tori"], "findiff_core": ["tori"], "findiff_high": ["tori"], "findiff_low": ["tori"], "g02close_A": ["tori"], "g02close_B": ["tori"], "g02close_C": ["tori"], "b01close_A": ["tori"], "b01close_C": ["tori"], "b02close_B": ["tori"], "b02close_C": ["tori"], "end_A01_text": ["tori"], "end_A01_text2": ["tori"], "end_A01_text3": ["tori"]};
+var CHAR_H = {"tori": 0.93, "makino": 0.96, "fumino": 0.93};
+var FLEX_W = {"tori": 1.0, "makino": 1.0, "fumino": 1.0};
+var SP_KEY = {"灯里": "tori", "槙野": "makino", "文乃": "fumino"};
+var stageEls = {};
+function renderStage(cast) {
+  var st = el('stage'); st.innerHTML = ''; stageEls = {};
+  cast.forEach(function (key) {
+    var slot = document.createElement('div');
+    slot.className = 'slot' + (key === 'mio' ? ' ghost' : '');
+    slot.style.flexGrow = String(FLEX_W[key] || 1);
+    slot.style.height = Math.round(CHAR_H[key] * 100) + '%';
+    var img = document.createElement('img');
+    img.src = ASSETS['sil_' + key];
+    img.style.filter = 'brightness(0.8)'; img.style.transition = 'filter .35s ease';
+    slot.appendChild(img);
+
+    st.appendChild(slot);
+    stageEls[key] = img;
+  });
+}
+var FOCUS_COLORS = {"tori": "#ffd97a", "makino": "#9be3ff", "fumino": "#ffb3c8"};
+function stageFocus(spKey) {
+  Object.keys(stageEls).forEach(function (k) {
+    stageEls[k].style.filter = !spKey ? 'brightness(0.8)'
+      : (k === spKey ? 'brightness(1.5) drop-shadow(0 0 12px ' + (FOCUS_COLORS[k] || '#ffd97a') + ')'
+                     : 'brightness(0.38) saturate(0.55)');
+  });
+}
+function applyBgAt(n) {
+  if (!n) return;
+  if (n.seAt && n.seAt[lineIdx]) sePlay(n.seAt[lineIdx]);
+  if (!n.bgAt) return;
+  var f = n.bgAt[lineIdx];
+  if (!f) return;
+  if (f.bg) setBg(f.bg);
+  if (f.cast) renderStage(f.cast);
+}
+function currentNode() { return NODES[nodeId]; }
+function unlocked(opt) {
+  if (opt.hideDone && state.done && state.done[opt.hideDone]) return false;
+  var u = opt.unlock; if (!u) return true;
+  if (u.seenMin !== undefined && seenCount() < u.seenMin) return false;
+  if (u.seenHas && !prog.seen[u.seenHas]) return false;
+  return true;
+}
+function applyFx(fx) {
+  if (!fx) return;
+  if (fx.clue) state.clues[fx.clue] = true;
+  if (fx.done) state.done[fx.done] = true;
+  if (fx.notice) state.notice += fx.notice;
+  if (fx.trust) state.trust += fx.trust;
+  if (fx.prep !== undefined) state.prep = fx.prep;
+  if (fx.approach) state.approach = fx.approach;
+  if (fx.posture) { if (!state.posture) state.posture = { follow: 0, ignore: 0, rewrite: 0 }; state.posture[fx.posture] = (state.posture[fx.posture] || 0) + 1; if (!state.pseq) state.pseq = []; state.pseq.push(fx.posture); }
+}
+function go(id) { nodeId = id; lineIdx = 0; showNode(); }
+function showChoices(opts) {
+  var box = el('choices'); box.innerHTML = '';
+  box.classList.toggle('many', opts.length >= 5);
+  opts.forEach(function (o) {
+    var b = document.createElement('button');
+    b.className = 'choiceBtn';
+    b.innerHTML = (o.mark ? '<span class="newMark">NEW</span>' : '') + o.label;
+    b.addEventListener('click', function () {
+      box.classList.remove('on'); applyFx(o.fx); go(o.to);
+    });
+    box.appendChild(b);
+  });
+  box.classList.add('on');
+}
+function dominantPosture() {
+  var p = state.posture || { follow: 0, ignore: 0, rewrite: 0 };
+  var mx = Math.max(p.follow || 0, p.ignore || 0, p.rewrite || 0);
+  var seq = state.pseq || [];
+  for (var i = seq.length - 1; i >= 0; i--) { if ((p[seq[i]] || 0) === mx) return seq[i]; }
+  return 'follow';
+}
+function showNode() {
+  var n = currentNode();
+  if (!n) { showTitle(); return; }
+  el('choices').classList.remove('on');
+  if (n.card) {
+    savePos();
+    el('cardCh').textContent = n.card[0]; el('cardT').textContent = n.card[1];
+    el('card').classList.add('on');
+    return;
+  }
+  if (n.judge) {
+    if (seenCount() >= 3 && state.notice >= 6 && state.trust >= 3 && state.prep) go('end_G03_text');
+    else if (seenCount() >= 1 && state.notice >= 4 && state.trust >= 2) go('end_G02_text');
+    else go('end_G01_text');
+    return;
+  }
+  if (n.a02gate) {
+    if ((prog.seen.G01 || prog.seen.G02) && !prog.seen.A02) {
+      savePos();
+      showChoices([
+        { label: '来年の準備を手伝う', to: 'end_A02_text', mark: true },
+        { label: '朝を迎える', to: 'end_' + n.a02gate }
+      ]);
+    } else go('end_' + n.a02gate);
+    return;
+  }
+  if (n.hub) {
+    var hc = 0;
+    n.hub.options.forEach(function (o) { if (o.fx && o.fx.done && state.done && state.done[o.fx.done]) hc++; });
+    if (hc >= n.hub.need) { go(n.hub.next); return; }
+    savePos();
+    showChoices(n.hub.options.filter(unlocked));
+    return;
+  }
+  if (n.clueCountGate) {
+    var cc = Object.keys(state.clues || {}).length;
+    go(cc >= 6 ? n.clueCountGate.full : (cc >= 4 ? n.clueCountGate.mid : n.clueCountGate.low));
+    return;
+  }
+  if (n.postureGate) { go(n.postureGate[dominantPosture()] || n.postureGate.follow); return; }
+  if (n.clueGate) {
+    var gok = true;
+    for (var ci = 0; ci < n.clueGate.need.length; ci++) if (!state.clues[n.clueGate.need[ci]]) gok = false;
+    go(gok ? n.clueGate.to : n.clueGate.else);
+    return;
+  }
+  if (n.shortGate) {
+    var sgt = n.next;
+    n.shortGate.forEach(function (o) { if (!(state.done && state.done[o.done])) sgt = o.to; });
+    go(sgt); return;
+  }
+  if (n.finDiff) {
+    var fpc = 0;
+    ['k1', 'k2', 'k3', 'k4', 'k5', 'k6'].forEach(function (k) { if (state.clues[k]) fpc++; });
+    go(state.clues.k5 ? 'findiff_core' : (fpc >= 5 ? 'findiff_high' : 'findiff_low'));
+    return;
+  }
+  if (n.radioGate) {
+    var rpc = 0;
+    ['k1', 'k2', 'k3', 'k4', 'k5', 'k6'].forEach(function (k) { if (state.clues[k]) rpc++; });
+    var rcore = !!state.clues.k5;
+    var rband = rpc >= 5 ? 'hi' : (rpc === 4 ? 'mid' : 'lo');
+    var rtbl = {
+      A: { core: { hi: 'G01', mid: 'G02', lo: 'G02' }, nocore: { hi: 'G02', mid: 'B01', lo: 'B01' } },
+      B: { core: { hi: 'G02', mid: 'G02', lo: 'B02' }, nocore: { hi: 'G02', mid: 'B02', lo: 'B02' } },
+      C: { core: { hi: 'G02', mid: 'G02', lo: 'B02' }, nocore: { hi: 'B01', mid: 'B01', lo: 'B02' } }
+    };
+    var re = rtbl[n.radioGate.choice][rcore ? 'core' : 'nocore'][rband];
+    if (re === 'G02') go('g02close_' + n.radioGate.choice);
+    else if (re === 'B01') go('b01close_' + n.radioGate.choice);
+    else if (re === 'B02') go('b02close_' + n.radioGate.choice);
+    else go('end_' + re + '_text');
+    return;
+  }
+  if (n.ending) {
+    prog.seen[n.ending] = true; saveProg(); clearPos();
+    var info = ENDINGS[n.ending] || ['', n.ending];
+    el('endKind').textContent = info[0]; el('endName').textContent = info[1];
+    el('endProg').textContent = 'エンディング到達 ' + seenCount() + ' / ' + Object.keys(ENDINGS).length;
+    el('endScreen').classList.add('on');
+    return;
+  }
+  if (n.choice) {
+    var opts = n.choice.filter(unlocked);
+    if (n.ifEmpty && opts.length === 0) { go(n.ifEmpty); return; }
+    if (n.autoSkip && opts.length === 1) { applyFx(opts[0].fx); go(opts[0].to); return; }
+    savePos();
+    showChoices(opts);
+    return;
+  }
+  if (n.bg) setBg(n.bg);
+  if (n.lines && STAGE[nodeId]) renderStage(STAGE[nodeId]);
+  if (n.se) sePlay(n.se);
+  if (n.ch !== undefined) el('chapter').textContent = n.ch || '';
+  savePos();
+  typeLine(n.lines[lineIdx]);
+}
+function advance() {
+  var n = currentNode();
+  if (!n || !n.lines) return;
+  if (typing) {
+    stopType(); el('text').innerHTML = fullHtml; el('nextMark').classList.add('on'); return;
+  }
+  readSet[nodeId + ':' + lineIdx] = true; saveRead();
+  lineIdx++;
+  if (lineIdx < n.lines.length) { savePos(); typeLine(n.lines[lineIdx]); return; }
+  go(n.next);
+}
+el('textWin').addEventListener('click', function () { advance(); });
+el('card').addEventListener('click', function () {
+  el('card').classList.remove('on'); go(currentNode().next);
+});
+
+/* 既読スキップ：既読の行だけを早送りし、未読・選択肢の手前で止まる */
+el('btnSkip').addEventListener('click', function () {
+  var n = currentNode(); if (!n || !n.lines) return;
+  stopType();
+  while (lineIdx < n.lines.length && readSet[nodeId + ':' + lineIdx]) lineIdx++;
+  if (lineIdx >= n.lines.length) { go(n.next); return; }
+  savePos(); typeLine(n.lines[lineIdx]);
+});
+
+/* 設定 */
+function refreshSeg() {
+  var segs = el('speedSeg').querySelectorAll('.seg');
+  for (var i = 0; i < segs.length; i++) segs[i].classList.toggle('sel', segs[i].getAttribute('data-speed') === settings.speed);
+  var ns = el('nameSeg').querySelectorAll('.seg');
+  for (var j = 0; j < ns.length; j++) ns[j].classList.toggle('sel', (ns[j].getAttribute('data-names') === 'on') === (settings.names !== false));
+  var rs = el('rubySeg').querySelectorAll('.seg');
+  for (var k = 0; k < rs.length; k++) rs[k].classList.toggle('sel', (rs[k].getAttribute('data-ruby') === 'on') === (settings.ruby !== false));
+  var as = el('audioSeg').querySelectorAll('.seg');
+  for (var m = 0; m < as.length; m++) as[m].classList.toggle('sel', (as[m].getAttribute('data-audio') === 'on') === (settings.audio !== false));
+}
+el('speedSeg').addEventListener('click', function (e) {
+  var b = e.target.closest('.seg'); if (!b) return;
+  settings.speed = b.getAttribute('data-speed'); saveSettings(); refreshSeg();
+  var n = currentNode(); if (n && n.lines) typeLine(n.lines[lineIdx]);
+});
+el('nameSeg').addEventListener('click', function (e) {
+  var b = e.target.closest('.seg'); if (!b) return;
+  settings.names = b.getAttribute('data-names') === 'on'; saveSettings(); refreshSeg();
+  var n = currentNode(); if (n && n.lines) typeLine(n.lines[lineIdx]);
+});
+el('rubySeg').addEventListener('click', function (e) {
+  var b = e.target.closest('.seg'); if (!b) return;
+  settings.ruby = b.getAttribute('data-ruby') === 'on'; saveSettings(); refreshSeg();
+  var n = currentNode(); if (n && n.lines) typeLine(n.lines[lineIdx]);
+});
+el('audioSeg').addEventListener('click', function (e) {
+  var b = e.target.closest('.seg'); if (!b) return;
+  settings.audio = b.getAttribute('data-audio') === 'on'; saveSettings(); refreshSeg();
+  if (settings.audio) { ambStart(); musStart(); } else ambStop();
+});
+el('btnSettings').addEventListener('click', function () { refreshSeg(); el('settings').classList.add('on'); });
+el('btnCloseSettings').addEventListener('click', function () { el('settings').classList.remove('on'); });
+
+
+/* ================= 音楽（テーマ曲のみ収録。radioEndはエンディング曲の枠のみ・未着） ================= */
+var MUS = {};
+var __MUS8_LOADING = {};
+var __MUS8_CHUNKED = {"radio": 2};
+var __MUS8_SUFFIXES = ['a', 'b', 'c', 'd'];
+function musEnsureParts(key, cb) {
+  if (MUS[key]) { cb(); return; }
+  if (__MUS8_LOADING[key]) { __MUS8_LOADING[key].push(cb); return; }
+  __MUS8_LOADING[key] = [cb];
+  var n = __MUS8_CHUNKED[key], got = 0, failed = false;
+  function done() {
+    var cbs = __MUS8_LOADING[key] || []; delete __MUS8_LOADING[key];
+    var parts = window.__MUS8_PARTS && window.__MUS8_PARTS[key];
+    if (parts && parts.length === n) MUS[key] = parts.join('');
+    for (var i = 0; i < cbs.length; i++) cbs[i]();
+  }
+  for (var i = 0; i < n; i++) {
+    var sc = document.createElement('script');
+    sc.src = 'assets/mus8_' + key + '_' + __MUS8_SUFFIXES[i] + '.js';
+    sc.onload = function () { got++; if (got === n && !failed) done(); };
+    sc.onerror = function () { failed = true; delete __MUS8_LOADING[key]; };
+    (document.head || document.body).appendChild(sc);
+  }
+}
+function musEnsure(key, cb) {
+  if (__MUS8_CHUNKED[key]) { musEnsureParts(key, cb); return; }
+  if (MUS[key]) { cb(); return; }
+  if (__MUS8_LOADING[key]) { __MUS8_LOADING[key].push(cb); return; }
+  __MUS8_LOADING[key] = [cb];
+  var sc = document.createElement('script');
+  sc.src = 'assets/mus8_' + key + '.js';
+  sc.onload = function () { var cbs = __MUS8_LOADING[key] || []; delete __MUS8_LOADING[key]; if (window.__MUS8_DATA && window.__MUS8_DATA[key]) MUS[key] = window.__MUS8_DATA[key]; for (var i = 0; i < cbs.length; i++) cbs[i](); };
+  sc.onerror = function () { delete __MUS8_LOADING[key]; };
+  (document.head || document.body).appendChild(sc);
+}
+try { musEnsure('radio', function () {}); } catch (e) {}
+var MUSMAP = {"studio": "radio", "lounge": "radio", "night-street": "radio", "dawn": "radio", "studio-end": "radioEnd", "lounge-end": "radioEnd", "night-street-end": "radioEnd", "dawn-end": "radioEnd"};
+var musEls = [null, null], musCur = -1, musKey = '', musStarted = false, curBgKey = 'studio';
+var musEarlyFaded = ''; /* 曲が変わる最後の行で先に消した曲（記録：2026-12-17 魔王様の要望） */
+function musEl(i) { if (!musEls[i]) { var a = new Audio(); a.loop = true; a.preload = 'auto'; a.volume = 0; musEls[i] = a; } return musEls[i]; }
+function musFade(a, to, sec, done) {
+  if (a._ft) clearInterval(a._ft);
+  var from = a.volume, steps = Math.max(1, Math.round(sec * 10)), i = 0;
+  a._ft = setInterval(function () {
+    i++; a.volume = Math.max(0, Math.min(1, from + (to - from) * (i / steps)));
+    if (i >= steps) { clearInterval(a._ft); a._ft = null; if (done) done(); }
+  }, 100);
+}
+function musSync() {
+  var want = settings.audio === false ? '' : (MUSMAP[curBgKey] || '');
+  if (want === musKey) {
+    if (musEarlyFaded && musEarlyFaded === musKey) return; /* 先消しした曲をここで戻さない */
+    if (want && musStarted && musCur >= 0 && musEls[musCur]) musFade(musEls[musCur], .42, .8);
+    return;
+  }
+  if (want && !MUS[want]) { musEnsure(want, musSync); return; }
+  musKey = want; musEarlyFaded = '';
+  if (!musStarted) return;
+  if (musCur >= 0 && musEls[musCur]) { var old = musEls[musCur]; musFade(old, 0, 1.6, function () { old.pause(); }); }
+  if (!want) { musCur = -1; return; }
+  var nxt = musCur === 0 ? 1 : 0, a = musEl(nxt);
+  if (a._track !== want) { a.src = MUS[want]; a._track = want; }
+  a.volume = 0;
+  var p = a.play(); if (p && p.catch) p.catch(function () {});
+  musFade(a, .42, 2.0);
+  musCur = nxt;
+}
+function musSet(key) { curBgKey = key; musSync(); }
+function musStart() { musStarted = true; musSync(); }
+function musApply() { musSync(); }
+/* ---------- 曲の先消し（2026-12-17 魔王様の要望） ----------
+   曲が変わる場面の「最後の行」が表示された時点で、今の曲を3秒かけて消し始める。
+   場面が切り替わる頃には音が消えているので、いきなり変わった感じがしない。
+   新しい曲は今まで通り musSync が 0 からフェードインさせる。 */
+function musKeyFor(bgKey) { return MUSMAP[bgKey] || ''; }
+function resolveNodeKey(id, bgKey, depth) {
+  if (!id || depth > 8) return null;
+  var n = NODES[id]; if (!n) return null;
+  if (n.lines) {
+    var k = musKeyFor(n.bg || bgKey);
+    if (n.bgAt && n.bgAt[0] && n.bgAt[0].bg) k = musKeyFor(n.bgAt[0].bg);
+    return k;
+  }
+  if (n.card) return resolveNodeKey(n.next, bgKey, depth + 1);
+  if (n.judge) {
+    var t = (seenCount() >= 3 && state.notice >= 6 && state.trust >= 3 && state.prep) ? 'end_G03_text'
+          : (seenCount() >= 1 && state.notice >= 4 && state.trust >= 2) ? 'end_G02_text' : 'end_G01_text';
+    return resolveNodeKey(t, bgKey, depth + 1);
+  }
+  if (n.ending) return musKeyFor(bgKey); /* エンディング画面では今の曲が続く */
+  if (n.choice) {
+    var opts = n.choice.filter(unlocked);
+    if (n.autoSkip && opts.length === 1) return resolveNodeKey(opts[0].to, bgKey, depth + 1);
+    if (!opts.length) return null;
+    var k0 = resolveNodeKey(opts[0].to, bgKey, depth + 1);
+    for (var i = 1; i < opts.length; i++) { if (resolveNodeKey(opts[i].to, bgKey, depth + 1) !== k0) return null; }
+    return k0;
+  }
+  if (n.a02gate) {
+    var ka = resolveNodeKey('end_A02_text', bgKey, depth + 1), kb = resolveNodeKey('end_' + n.a02gate, bgKey, depth + 1);
+    return (ka !== null && ka === kb) ? ka : null;
+  }
+  if (n.postureGate) {
+    var pk0 = resolveNodeKey(n.postureGate.follow, bgKey, depth + 1);
+    var pk1 = resolveNodeKey(n.postureGate.ignore, bgKey, depth + 1);
+    var pk2 = resolveNodeKey(n.postureGate.rewrite, bgKey, depth + 1);
+    return (pk0 !== null && pk0 === pk1 && pk1 === pk2) ? pk0 : null;
+  }
+  if (n.next) return resolveNodeKey(n.next, bgKey, depth + 1);
+  return null;
+}
+function nextMusKey() {
+  var n = currentNode(); if (!n || !n.lines) return null;
+  if (lineIdx + 1 < n.lines.length) {
+    var f = n.bgAt && n.bgAt[lineIdx + 1];
+    return musKeyFor((f && f.bg) || curBgKey);
+  }
+  return resolveNodeKey(n.next, curBgKey, 0);
+}
+function musEarlyOut() {
+  if (!musStarted || !musKey || musCur < 0 || !musEls[musCur]) return;
+  if (musEarlyFaded === musKey) return;
+  var a = musEls[musCur];
+  musEarlyFaded = musKey;
+  musFade(a, 0, 3.0, function () { a.pause(); });
+}
+function musLookahead() {
+  if (!musStarted) return;
+  var nk = null;
+  try { nk = nextMusKey(); } catch (e) {}
+  if (nk === null) return;
+  if (nk !== musKey) { musEarlyOut(); return; }
+  if (musEarlyFaded && musEarlyFaded === musKey && musCur >= 0 && musEls[musCur]) {
+    /* 変わるはずだった曲が続く場合は戻す（既読スキップで飛んだ時など） */
+    musEarlyFaded = '';
+    var a = musEls[musCur];
+    if (a.paused) { var p = a.play(); if (p && p.catch) p.catch(function () {}); }
+    musFade(a, .42, 1.2);
+  }
+}
+
+/* ================= 効果音（場面に合わせた合成音） ================= */
+function seNoiseBurst(when, dur, type, f0, f1, gain) {
+  var t = AC.currentTime + when;
+  var src = AC.createBufferSource(); src.buffer = ambNoiseBuffer();
+  var fl = AC.createBiquadFilter(); fl.type = type;
+  fl.frequency.setValueAtTime(f0, t);
+  fl.frequency.exponentialRampToValueAtTime(Math.max(f1, 10), t + dur);
+  var g = AC.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(gain, t + .012);
+  g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  src.connect(fl); fl.connect(g); g.connect(ambMaster);
+  src.start(t); src.stop(t + dur + .05);
+}
+function sePlay(name) {
+  if (!AC || settings.audio === false) return;
+  if (name === 'steps') { for (var i = 0; i < 6; i++) seNoiseBurst(i * .42, .10, 'lowpass', 340 + (i % 2) * 60, 140, .13); }
+  else if (name === 'door') { ambBlip('sine', 150, 85, .6, .012); seNoiseBurst(.45, .18, 'lowpass', 240, 120, .09); }
+  else if (name === 'paper') { for (var j = 0; j < 3; j++) seNoiseBurst(j * .22, .08, 'highpass', 1800, 2600, .05); }
+  else if (name === 'click') { ambBlip('square', 2000, 800, .03, .02); setTimeout(function () { if (AC && settings.audio !== false) ambBlip('square', 1800, 700, .03, .016); }, 130); }
+  else if (name === 'chair') { seNoiseBurst(0, .3, 'lowpass', 700, 180, .11); ambBlip('sine', 300, 140, .25, .008); }
+  else if (name === 'glass') { seNoiseBurst(0, .12, 'lowpass', 500, 200, .12); ambBlip('sine', 620, 240, .18, .018); }
+  else if (name === 'chime') { ambBlip('sine', 1568, 1567, 1.6, .02); setTimeout(function () { if (AC && settings.audio !== false) ambBlip('sine', 2093, 2092, 1.4, .012); }, 350); }
+}
+
+/* ================= 環境音（WebAudio合成・音声ファイルなし） =================
+   場面ごとに風の音・時計・鳥・軋み・心音・朝の和音を切り替える。
+   ブラウザの自動再生制限のため、開始は「はじめから／つづきから」のタップ時。 */
+var AMB = {
+  'studio':           { wind: .006, freq: 300, tick: 0, bird: 0, pad: 0,   heart: 0, creak: 0, echo: .10 },
+  'studio-end':       { wind: .006, freq: 300, tick: 0, bird: 0, pad: 0,   heart: 0, creak: 0, echo: .10 },
+  'lounge':           { wind: .008, freq: 420, tick: 0, bird: 0, pad: 0,   heart: 0, creak: 0, echo: .05 },
+  'lounge-end':       { wind: .008, freq: 420, tick: 0, bird: 0, pad: 0,   heart: 0, creak: 0, echo: .05 },
+  'night-street':     { wind: .014, freq: 460, tick: 0, bird: 0, pad: 0,   heart: 0, creak: 0, echo: .05 },
+  'night-street-end': { wind: .014, freq: 460, tick: 0, bird: 0, pad: 0,   heart: 0, creak: 0, echo: .05 },
+  'dawn':             { wind: .016, freq: 640, tick: 0, bird: 1, pad: .45, heart: 0, creak: 0, echo: .06 },
+  'dawn-end':         { wind: .016, freq: 640, tick: 0, bird: 1, pad: .45, heart: 0, creak: 0, echo: .06 }
+};
+var ambScene = 'studio';
+var AC = null, ambMaster = null, ambWindGain = null, ambWindFilter = null,
+    ambPadGain = null, ambEchoGain = null, ambTimer = null, ambTickAlt = false;
+function ambParams() { return AMB[ambScene] || AMB['studio']; }
+function ambRamp(param, value, sec) {
+  var t = AC.currentTime;
+  param.cancelScheduledValues(t);
+  param.setValueAtTime(param.value, t);
+  param.linearRampToValueAtTime(value, t + sec);
+}
+function ambApply(sec) {
+  if (!AC) return;
+  var p = ambParams(), on = settings.audio !== false;
+  ambRamp(ambMaster.gain, on ? .9 : 0, sec);
+  ambRamp(ambWindGain.gain, p.wind, sec);
+  ambRamp(ambWindFilter.frequency, p.freq, sec);
+  ambRamp(ambPadGain.gain, p.pad * .010, sec);
+  ambRamp(ambEchoGain.gain, p.echo, sec);
+  musApply();
+}
+function ambSet(key) { if (AMB[key]) { ambScene = key; ambApply(2.0); } }
+function ambStop() { if (AC) ambApply(.4); }
+function ambNoiseBuffer() {
+  var len = AC.sampleRate * 2, buf = AC.createBuffer(1, len, AC.sampleRate);
+  var d = buf.getChannelData(0), last = 0;
+  for (var i = 0; i < len; i++) {
+    var white = Math.random() * 2 - 1;
+    last = (last + .02 * white) / 1.02;   /* 桃色寄りに均す */
+    d[i] = last * 3.2;
+  }
+  return buf;
+}
+function ambBlip(type, f0, f1, dur, gain) {
+  var t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(f0, t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(f1, 1), t + dur);
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(gain, t + Math.min(.03, dur / 3));
+  g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g); g.connect(ambMaster);
+  o.start(t); o.stop(t + dur + .05);
+}
+function ambSchedule() {
+  if (!AC || settings.audio === false) return;
+  var p = ambParams();
+  if (p.tick) { ambTickAlt = !ambTickAlt; ambBlip('square', ambTickAlt ? 1900 : 1500, 900, .03, .0035); }
+  if (p.heart) { ambBlip('sine', 68, 45, .16, .05); setTimeout(function () { if (AC && ambParams().heart && settings.audio !== false) ambBlip('sine', 62, 42, .13, .032); }, 190); }
+  if (p.bird && Math.random() < .16) {
+    var base = 2300 + Math.random() * 700;
+    ambBlip('sine', base, base * 1.3, .16, .005);
+    setTimeout(function () { if (AC && ambParams().bird && settings.audio !== false) ambBlip('sine', base * 1.25, base * .95, .14, .004); }, 210);
+  }
+  if (p.creak && Math.random() < .07) ambBlip('sine', 170 + Math.random() * 60, 105, .55, .007);
+}
+function ambStart() {
+  if (settings.audio === false) return;
+  if (AC) { if (AC.state === 'suspended') AC.resume(); ambApply(1.2); return; }
+  var Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return;
+  AC = new Ctx();
+  var comp = AC.createDynamicsCompressor();
+  comp.connect(AC.destination);
+  ambMaster = AC.createGain(); ambMaster.gain.value = 0; ambMaster.connect(comp);
+  /* 風：ノイズ→ローパス→ゲイン（ゆっくり揺らす） */
+  var src = AC.createBufferSource(); src.buffer = ambNoiseBuffer(); src.loop = true;
+  ambWindFilter = AC.createBiquadFilter(); ambWindFilter.type = 'lowpass'; ambWindFilter.Q.value = .6;
+  ambWindGain = AC.createGain(); ambWindGain.gain.value = 0;
+  src.connect(ambWindFilter); ambWindFilter.connect(ambWindGain); ambWindGain.connect(ambMaster);
+  var lfo = AC.createOscillator(); lfo.frequency.value = .07;
+  var lfoGain = AC.createGain(); lfoGain.gain.value = .006;
+  lfo.connect(lfoGain); lfoGain.connect(ambWindGain.gain); lfo.start();
+  src.start();
+  /* 体育館・廊下の反響：短いディレイの帰還 */
+  var delay = AC.createDelay(1); delay.delayTime.value = .27;
+  var fb = AC.createGain(); fb.gain.value = .34;
+  ambEchoGain = AC.createGain(); ambEchoGain.gain.value = 0;
+  ambWindFilter.connect(ambEchoGain); ambEchoGain.connect(delay);
+  delay.connect(fb); fb.connect(delay); delay.connect(ambMaster);
+  /* 朝の和音（最上位グッド付近だけ薄く） */
+  ambPadGain = AC.createGain(); ambPadGain.gain.value = 0;
+  var padFilter = AC.createBiquadFilter(); padFilter.type = 'lowpass'; padFilter.frequency.value = 900;
+  ambPadGain.connect(padFilter); padFilter.connect(ambMaster);
+  [261.63, 329.63, 392.00].forEach(function (f) {
+    var o = AC.createOscillator(); o.type = 'sine'; o.frequency.value = f;
+    o.connect(ambPadGain); o.start();
+  });
+  ambApply(2.5);
+  ambTimer = setInterval(ambSchedule, 1000);
+}
+
+/* タイトル */
+function showTitle() {
+  el('title').style.display = 'flex';
+  el('endCount').textContent = 'エンディング到達 ' + seenCount() + ' / ' + Object.keys(ENDINGS).length;
+  el('btnContinue').style.display = loadPos() ? '' : 'none';
+}
+el('btnStart').addEventListener('click', function () {
+  ambStart(); musStart();
+  el('title').style.display = 'none';
+  state = { notice: 0, trust: 0, prep: true, approach: '', clues: {}, done: {}, posture: { follow: 0, ignore: 0, rewrite: 0 }, pseq: [] };
+  go('start');
+});
+el('btnContinue').addEventListener('click', function () {
+  ambStart(); musStart();
+  var q = loadPos(); if (!q) return;
+  el('title').style.display = 'none';
+  state = q.state || { notice: 0, trust: 0, prep: true, approach: '', clues: {}, done: {}, posture: { follow: 0, ignore: 0, rewrite: 0 }, pseq: [] };
+  nodeId = q.nodeId; lineIdx = q.lineIdx || 0;
+  var n = currentNode();
+  if (n && n.lines && lineIdx >= n.lines.length) lineIdx = n.lines.length - 1;
+  showNode();
+});
+el('btnAgain').addEventListener('click', function () {
+  el('endScreen').classList.remove('on'); musSet(''); showTitle();
+});
+el('btnEndList').addEventListener('click', function () {
+  var out = [];
+  Object.keys(ENDINGS).forEach(function (id) {
+    out.push((prog.seen[id] ? '到達済み' : '？？？') + '　' + ENDINGS[id][0] + (prog.seen[id] ? '「' + ENDINGS[id][1] + '」' : ''));
+  });
+  alert('エンディング一覧（到達 ' + seenCount() + ' / ' + Object.keys(ENDINGS).length + '）\n\n' + out.join('\n'));
+});
+showTitle();
+</script>
+<p style="text-align:center;margin:14px 0 20px"><a href="index.html" style="color:#c39bf0">← ファンサイトのトップへもどる</a></p>
+</body>
+</html>
