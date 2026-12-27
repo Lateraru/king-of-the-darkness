@@ -951,6 +951,7 @@ ensureImgBundle('img5', ['ground_area4', 'ground_area5', 'ground_raid']);
 ensureImgBundle('img6', GATE_IMG_KEYS);
 ensureImgBundle('img7', ['castle_ext']);
 ensureImgBundle('img19', PET451_IMG_KEYS); /* 記録451：ペットの絵はどのエリア・小屋でも使うため開始時に先読み */
+ensureImgBundle('img18', RUPII_IMG_KEYS); /* 記録460：るぴぃの絵（img18）もどのエリア・城・小屋でも使うため開始時に先読み（記録450で img2 から分離された際、エリア19の ensure しか無く、エリア19以外では絵が届かずプログラム描画に落ちていた） */
 function groundPaintingReady(area){
   var gp = groundPaintingFor(area);
   var key = (area === 'plaza') ? 'ground_plaza' : (isRaid(area) ? 'ground_raid' : (area === 17 || area === 19 || area === 21 ? 'ground_forest5' : (area === 18 || area === 20 ? 'ground_forest3' : ('ground_area' + area)))); /* 記録414：17・18の地面絵キーは ground_forest5／3 */
@@ -1771,10 +1772,10 @@ function restoreProgress(){
   if(best.iron){ G.ironDown = true; G.stage = Math.max(G.stage, 4); } /* 2026-12-15 進行再編：ぎゅーたんは鉄の巨人の先（新フィールドB）で加入するので、討伐記録からは推定しない。加入の保存（braveProgressV1）が正 */
   if(best.guard){ G.guardDown = true; G.stage = Math.max(G.stage, 5); }
   var sv = loadProgressRaw();
-  if(sv && sv.joined){ if(sv.joined.sero) jSero = true; if(sv.joined.gyutan) jGyutan = true; if(sv.joined.coha) G.joined.coha = true; if(sv.joined.rupii) G.joined.rupii = true; if(sv.joined.noka) G.joined.noka = true; } /* 記録432：るぴぃの加入／記録443：のかの加入 */
+  if(sv && sv.joined){ if(sv.joined.sero) jSero = true; if(sv.joined.gyutan) jGyutan = true; if(sv.joined.coha) G.joined.coha = true; if(sv.joined.rupii) G.joined.rupii = true; } /* 記録432：るぴぃの加入／記録443：のかの加入（記録462：のかは未加入仕様のため、加入済みセーブでも加入状態を復元しない＝読み込み時にパーティから外れる。レベル等の育成記録 braveLevelV1 には触らない） */
   if(sv && sv.story){ G.spireReported = !!sv.story.spireReported; if(sv.story.castleMet) G.castleMet = true; if(sv.story.meteor === 'accepted' || sv.story.meteor === 'done') G.meteorQuest = sv.story.meteor; G.meteorReported = !!sv.story.meteorReported; G.rupiiEvent = !!sv.story.rupiiEvent; G.nokaEvent = !!sv.story.nokaEvent; /* 記録443 */ G.stampedeDone = !!sv.story.stampede; G.stampedeReported = !!sv.story.stampedeReported; /* 記録444：旧セーブに無ければイベント未発生 */
     var sb443 = sv.story.standby;
-    if(Array.isArray(sb443)){ G.cohaStandby = sb443.indexOf('coha') >= 0; G.rupiiStandby = sb443.indexOf('rupii') >= 0; G.nokaStandby = sb443.indexOf('noka') >= 0; }
+    if(Array.isArray(sb443)){ G.cohaStandby = sb443.indexOf('coha') >= 0; G.rupiiStandby = sb443.indexOf('rupii') >= 0; G.nokaStandby = false; /* 記録462：のかは待機リストからも外す（加入状態だけを外し、育成記録は温存） */ }
     else if(sb443 === 'coha') G.cohaStandby = true; else if(sb443 === 'rupii') G.rupiiStandby = true; } /* 記録443：待機の復元（配列＝記録443形式／文字列＝記録432形式の後方互換） */ /* 記録432：旧セーブに無ければイベント未発生・待機なし */ /* 記録423：隕石クエストの状態（無い旧セーブは未発生）／記録424：初回撃破後の台詞の表示済み（無い旧セーブは未表示として1回は出す） */
   if(sv && sv.kahai){ G.kahaiRetreat = !!sv.kahai.retreat; G.kahaiInfo = !!sv.kahai.info; } /* 記録384 */
   if(jSero){ G.joined.sero = true; G.stage = Math.max(G.stage, 2); }
@@ -6047,8 +6048,8 @@ function stepField(dt){
     } else if(G.area === 18 && gateHit('gate_forest', GATE18_W, G.ctrl, 64)){
       goArea(17, 'from18');
     } else if(G.area === 18 && gateHit('gate_forest', GATE18_E, G.ctrl, 64)){
-      if(road20GateSealed()){ /* 記録448：レイスキング初回撃破まで東門は封印されている */
-        if(G.t - (G.gateHintT || -9) > 6){ G.gateHintT = G.t; setNotice('東の門には強い封印が張られている\n聖泉の守護霊を倒せば　封印が解けるかもしれない', 4.5); addFloat(GATE18_E.x, GATE18_E.y + 70, '封印されている', '#c9a0ff'); }
+      if(road20GateSealed()){ /* 記録462：東門は当面つねに封印されている（レイスキング撃破でも開かない） */
+        if(G.t - (G.gateHintT || -9) > 6){ G.gateHintT = G.t; setNotice('東の門には強い封印が張られている\n今はまだ　この封印を解くことはできない', 4.5); addFloat(GATE18_E.x, GATE18_E.y + 70, '封印されている', '#c9a0ff'); }
       }
       else goArea(20); /* 記録433：戦場の東門の先は灯火の街道 */
     } else if(G.area === 20 && gateHit('gate_forest', GATE20_W, G.ctrl, 64)){
@@ -6459,6 +6460,12 @@ function startCastleDialog(){
       startDialog([
         {kind:'rateraru', name:'魔王らてらる', text:'素晴らしいぞ、' + nm + '\nよくぞ、異世界魔王軍の進行を食い止めた\nだが、倒しても復活するという情報がある\n引き続きの活躍を頼む'}
       ], function(){ G.meteorReported = true; saveProgress(); });
+      return;
+    }
+    if(mq423 === 'done' && !G.joined.rupii){ /* 記録461：隕石ボス初撃破後、るぴぃが仲間に加わるまでの間、魔法の森の奥への調査依頼が城会話の案内役になる（記録423の受注中ヒントと同じ位置づけ。記録424の初回台詞より後・通常ローテーションより前に置く。文面は魔王様の指定どおり） */
+      startDialog([
+        {kind:'rateraru', name:'魔王らてらる', text:'魔法の森の奥が\n魔物の動きが活発のようだ\n何か異常があるとみた\n調べて来てくれ'}
+      ]);
       return;
     }
     if(meteorQuestEligible()){ startMeteorQuestDialog(); return; }
@@ -11832,7 +11839,7 @@ function drawPetDecoy(d){ /* 記録452：スライムの囮（小さなスライ
 
 /* 加入イベント（エリア20・灯火の街道、1回限り）。その時点でパーティにいる4枠目
    （るぴぃ→こは の優先で判定）が城の待機へ戻り、のかが入る。台詞は全てドラフト */
-function nokaJoinOpen(){ return false; } /* 記録448：のかの合流は当面全面的に停止（合流シーンは魔王様が後日指定する）。加入済みセーブでは joined.noka が立っているため、パーティの通常動作には影響しない */
+function nokaJoinOpen(){ return false; } /* 記録448：のかの合流は当面全面的に停止（合流シーンは魔王様が後日指定する）／記録462：加入済みセーブでも読み込み時に joined.noka を外すため、通常プレイで、のかがパーティにいる状態にはならない */
 function startNokaDialog(){
   if(!G || G.joined.noka || !nokaJoinOpen()) return; /* 記録448：合流停止中はイベント自体が起きない（記録444の報告イベント条件を置き換え） */
   var leaveKind = '';
@@ -11971,7 +11978,7 @@ function standbySwapApply(joinKind){ /* 記録443：抜ける側はパーティ�
 
 /* ---------- 記録444：スタンピードイベントと魔王城の報告イベント ---------- */
 function wraithkingEverDown(){ var r = loadMidboss().wraithking; return !!(r && r.downAt); } /* 記録444：レイスキングを一度でも倒したか（再出現していても討伐記録は残る） */
-function road20GateSealed(){ return !wraithkingEverDown(); } /* 記録448：エリア18→20の東門の封印（レイスキング初回撃破で解ける。逆方向20→18は常時通行可） */
+function road20GateSealed(){ return true; } /* 記録462：魔王様の決定A（2026-12-27）により封印は継続する。レイスキングを倒しても開かない（解除は、のか加入シーンが決まるまで無い）。逆方向20→18は常時通行可 */
 /* 記録445：レイスキングが戦闘中か（記録430の取り巻き召喚と同じ判定：傷ついているか、仲間が300px以内にいる） */
 function wraithkingEngaged(){
   if(!G || !G.mobs) return false;
@@ -13926,7 +13933,7 @@ function drawField(){
   if(G.area === 17) draws.push({y:skey(GATE17_W.x, GATE17_W.y), f:function(){ drawGateAt(GATE17_W, '王宮前広場', 'gate_forest'); }}); /* 記録409 */
   if(G.area === 17 && meteorQuestUnlocked()) draws.push({y:skey(SOLDIER_SPOT.x, SOLDIER_SPOT.y), f:function(){ drawHurtSoldier(); }}); /* 記録409／記録423：クエスト受注前は描かない */
   if(G.area === 18) draws.push({y:skey(GATE18_W.x, GATE18_W.y), f:function(){ drawGateAt(GATE18_W, '戦場への森', 'gate_forest'); }}); /* 記録409 */
-  if(G.area === 18) draws.push({y:skey(GATE18_E.x, GATE18_E.y), f:function(){ drawGateAt(GATE18_E, road20GateSealed() ? '灯火の街道（封印）' : '灯火の街道', road20GateSealed() ? 'gate_iron_closed' : 'gate_iron_open', road20GateSealed()); }}); /* 記録433／記録448：封印中は紫の封印表示とラベル／記録449：鉄の門の実物イラスト（封印中＝錠つき閉門／開放後＝開門） */
+  if(G.area === 18) draws.push({y:skey(GATE18_E.x, GATE18_E.y), f:function(){ drawGateAt(GATE18_E, road20GateSealed() ? '灯火の街道（封印）' : '灯火の街道', road20GateSealed() ? 'gate_iron_closed' : 'gate_iron_open', road20GateSealed()); }}); /* 記録433／記録448：封印中は紫の封印表示とラベル／記録449：鉄の門の実物イラスト（封印中＝錠つき閉門／開放後＝開門）／記録462：封印継続のため当面は常に閉門・封印ラベルになる */
   if(G.area === 20) draws.push({y:skey(GATE20_W.x, GATE20_W.y), f:function(){ drawGateAt(GATE20_W, '戦場', 'gate_forest'); }}); /* 記録433 */
   if(G.area === 21) draws.push({y:skey(GATE21_S.x, GATE21_S.y), f:function(){ drawGateAt(GATE21_S, '結界の塔・最上階', 'gate_forest'); }}); /* 記録444 */
   if(G.area === 20) draws.push({y:skey(MONUMENT20_SPOT.x, MONUMENT20_SPOT.y + 10), f:function(){ drawRoadMonument(); }}); /* 記録433：東端の石の門 */
