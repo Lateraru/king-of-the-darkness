@@ -154,6 +154,21 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
 #potionOv .poTabs button{flex:1;padding:8px 6px;font-size:13px;background:rgba(58,44,88,.82);color:#e6d4ff;box-shadow:none}
 #potionOv .poTabs button.on{background:#ffd94d;color:#3a2a00}
 #potionOv .poTabs button:disabled{opacity:.45}
+#gachaOv{position:absolute;inset:8px;background:rgba(20,14,34,.93);border:1px solid rgba(255,217,77,.35);border-radius:10px;display:none;z-index:8;padding:12px;color:#f3e9ff;text-align:left;flex-direction:column;text-shadow:0 1px 3px rgba(0,0,0,.85)}
+#gachaOv .stHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+#gachaOv .stTitle{font-size:17px;font-weight:800;color:#ffd94d}
+#btnGachaClose{flex:0 0 auto;padding:7px 12px;font-size:12px}
+#gachaLate{font-size:13px;color:#ffd94d;margin-bottom:6px}
+#gachaBody{overflow-y:auto}
+#gachaBody .gaRow{display:flex;justify-content:space-between;gap:8px;padding:5px 2px;border-bottom:1px solid rgba(255,217,77,.14);font-size:13.5px}
+#gachaBody .gaPct{color:#cbb8ec;white-space:nowrap}
+#gachaBody .gaOwn{color:#a5e893;white-space:nowrap}
+#gachaSpin{width:100%;padding:12px 6px;font-weight:800;font-size:15px;margin-top:10px}
+#gachaSpin:disabled{opacity:.45}
+#gachaBody .gaNote{font-size:12px;line-height:1.6;color:#cbb8ec;margin-top:8px}
+#gachaBody .gaResult{font-size:16px;font-weight:800;color:#ffd94d;text-align:center;margin:10px 0 2px;min-height:1.4em}
+#gachaBody .gaStatus{font-size:13px;margin:4px 0 8px;color:#f3e9ff}
+#gachaBody .gaDis{font-size:12px;color:#ff9a8a;margin-top:5px}
 #presetOv{position:absolute;inset:8px;background:rgba(20,14,34,.93);border:1px solid rgba(255,217,77,.35);border-radius:10px;display:none;z-index:9;padding:12px;color:#f3e9ff;text-align:left;flex-direction:column;text-shadow:0 1px 3px rgba(0,0,0,.85)}
 #presetOv .stHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;flex:0 0 auto}
 #presetOv .stTitle{font-size:17px;font-weight:800;color:#ffd94d}
@@ -379,6 +394,8 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
   <div class="poTabs">
     <button type="button" id="potTabHeal">やくそう</button>
     <button type="button" id="potTabCure">毒消し草</button>
+    <button type="button" id="potTabParal">麻痺消し草</button>
+    <button type="button" id="potTabWake">目覚め草</button>
   </div>
   <p class="poAsk" id="potionAsk">誰に使いますか？</p>
   <div id="potionList"></div>
@@ -438,6 +455,14 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
   <div id="shopScroll">
     <div id="shopBody"></div>
   </div>
+</div>
+<div id="gachaOv">
+  <div class="stHead">
+    <div class="stTitle" id="gachaTitle">ガチャ</div>
+    <button id="btnGachaClose" type="button">閉じる</button>
+  </div>
+  <div id="gachaLate">所持ラテ 0</div>
+  <div id="gachaBody"></div>
 </div>
 <div id="innOv">
   <div class="stHead">
@@ -2663,8 +2688,8 @@ function grantCampaignReward(def){
   if(def.late){ addLate(def.late); got.push(def.late + 'ラテ'); }
   var dirty = false;
   if(def.stones){ var nSt = Math.min(def.stones, Math.max(0, STONE_MAX - (G.stones || 0))); if(nSt > 0){ G.stones = (G.stones || 0) + nSt; got.push('魔石×' + nSt); dirty = true; } }
-  if(def.potions){ var nPo = Math.min(def.potions, Math.max(0, POTION_MAX - (G.potions || 0))); if(nPo > 0){ G.potions = (G.potions || 0) + nPo; got.push('やくそう×' + nPo); dirty = true; } }
-  if(def.antidotes){ var nAn = Math.min(def.antidotes, Math.max(0, ANTIDOTE_MAX - (G.antidotes || 0))); if(nAn > 0){ G.antidotes = (G.antidotes || 0) + nAn; got.push('毒消し草×' + nAn); dirty = true; } }
+  if(def.potions){ var nPo = Math.min(def.potions, Math.max(0, potionCap490() - (G.potions || 0))); if(nPo > 0){ G.potions = (G.potions || 0) + nPo; got.push('やくそう×' + nPo); dirty = true; } } /* 記録490：上限はガチャ拡張込み */
+  if(def.antidotes){ var nAn = Math.min(def.antidotes, Math.max(0, antidoteCap490() - (G.antidotes || 0))); if(nAn > 0){ G.antidotes = (G.antidotes || 0) + nAn; got.push('毒消し草×' + nAn); dirty = true; } } /* 記録490：上限はガチャ拡張込み */
   if(def.seals){ var nSe = Math.min(def.seals, Math.max(0, SEAL_MAX - (G.seals || 0))); if(nSe > 0){ G.seals = (G.seals || 0) + nSe; got.push('破界の札×' + nSe); dirty = true; } }
   if(def.certs){ var nCe = Math.min(def.certs, Math.max(0, CERT_MAX - (G.certs || 0))); if(nCe > 0){ G.certs = (G.certs || 0) + nCe; got.push('上位の証×' + nCe); dirty = true; } }
   if(dirty) saveItems();
@@ -2746,16 +2771,16 @@ function xpNext(lv){ if(lv < 50) return 36 + (lv - 1) * 24 + (lv - 1) * (lv - 1)
 function memberKeyOf(m){ if(!m) return null; if(m.kind === 'player') return 'hero'; if(m.kind === 'sero') return 'sero'; if(m.kind === 'gyutan') return 'gyutan'; if(m.kind === 'monster') return 'mon'; if(m.kind === 'coha') return 'coha'; if(m.kind === 'rupii') return 'rupii'; if(m.kind === 'noka') return 'noka'; return null; } /* 記録432：るぴぃ／記録443：のか */
 function levelOf(m){ var k = memberKeyOf(m); return k ? LEVELS[k] : null; }
 function allocVal(m, id){ var L = levelOf(m); return L ? (L.alloc[id] || 0) : 0; }
-function allocAtkOf(m){ return allocVal(m, 'atk'); }
-function allocDefOf(m){ return allocVal(m, 'def'); }
+function allocAtkOf(m){ return allocVal(m, 'atk') + gachaAlloc490(m, 'atk'); } /* 記録490：ガチャ永続ボーナス上乗せ */
+function allocDefOf(m){ return allocVal(m, 'def') + gachaAlloc490(m, 'def'); } /* 記録490：ガチャ永続ボーナス上乗せ */
 function allocMdefOf(m){ return allocVal(m, 'mdef'); }
-function allocCritRate(m){ return Math.min(300, allocVal(m, 'crit')) * 0.001; }
-function allocCdrRate(m){ return Math.min(200, allocVal(m, 'cdr')) * 0.001; }
+function allocCritRate(m){ return Math.min(300, allocVal(m, 'crit') + gachaAlloc490(m, 'crit')) * 0.001; } /* 記録490 */
+function allocCdrRate(m){ return Math.min(200, allocVal(m, 'cdr') + gachaAlloc490(m, 'cdr')) * 0.001; } /* 記録490 */
 function cdMul(m){ var j = advJobOf(m); return (1 - allocCdrRate(m)) * (j ? (1 - (j.cdr || 0)) : 1); }
 function applyLevelStats(m){
   var L = levelOf(m); if(!L || m.baseMaxhp == null) return;
   var jobS = advJobOf(m);
-  var nb = m.baseMaxhp + L.alloc.hp * 8 + (jobS ? (jobS.hp || 0) : 0) + (m.kind === 'player' ? titleHpBonus() : 0); /* 紹介称号のHPボーナス（記録365） */
+  var nb = m.baseMaxhp + L.alloc.hp * 8 + (jobS ? (jobS.hp || 0) : 0) + (m.kind === 'player' ? titleHpBonus() : 0) + gachaAlloc490(m, 'hp') * 8; /* 記録490：ガチャの体力＋8 */ /* 紹介称号のHPボーナス（記録365） */
   if(m.maxhp !== nb){ var r = m.maxhp ? (m.hp / m.maxhp) : 1; m.maxhp = nb; m.hp = m.down ? 0 : Math.min(nb, Math.max(1, Math.round(nb * r))); }
   if(m.kind === 'player' && m.cls && typeof CLASSES !== 'undefined' && CLASSES[m.cls]) m.mpow = CLASSES[m.cls].mpow + L.alloc.mpow * 2;
   else m.mpow = (m.baseMpow || 0) + L.alloc.mpow * 2;
@@ -2763,6 +2788,7 @@ function applyLevelStats(m){
   if(m.kind === 'player' && m.cls && typeof CLASSES !== 'undefined' && CLASSES[m.cls]) m.mdef = (CLASSES[m.cls].mdef || 0) + (L.alloc.mdef || 0);
   else m.mdef = (m.baseMdef || 0) + (L.alloc.mdef || 0);
   if(jobS && jobS.mdef) m.mdef += jobS.mdef;
+  m.mpow += gachaAlloc490(m, 'mpow') * 2; m.mdef += gachaAlloc490(m, 'mdef'); /* 記録490：ガチャの魔力＋2／魔力防御＋1（主人公のみ） */
   if(m.kind === 'monster') m.atk = (m.baseAtk || 0) + L.alloc.atk;
 }
 var MOB_XP = {slime:6, ghost:10, goblin:8, slinger:10, skeleton:14, cerberus:26, orc:22, treant:28, knight:36, golem:50, harpy:24, darkpriest:30, hexer:34, mid_golem:150, mid_griffin:160, mid_centipede:220, mid_warden:300, wraithking:300, /* 記録429：報酬は番騎士と同格 */ specter:26, wraith:48, lizard:62, fungus:70, runewolf:58, grasshopper:44, raven:50, moth:56, mantis:54, wolfpriest:66, undeadpriest:58, slimebishop:72, eaglepriest:64, slimefist:78, eaglefist:58, tigerfist:68, bugfist:60, zombiefist:70, beetleknight:84, wolfknight:66, hawkknight:70, slimeknight:80, zombieknight:74, zombimage:62, slimemage:76, owlmage:68, wolfmage:72, mantimage:58, goatbishop:120, mid_goatbishop:320, crystal483:0}; /* 記録483：クリスタル自体は経験値を持たない（破壊報酬はイベント側で渡す） */ /* 記録471：黒山羊の司教（応援個体／中ボス） */ /* 記録455：僧侶型ザコの経験値／記録456：武闘家系ザコの経験値／記録457：戦士系ザコの経験値／記録459：魔法使い系ザコの経験値 */
@@ -2801,7 +2827,7 @@ function respecAlloc(kind){
 function newMember(kind, name, x, y, hp, atk, range, interval, speed){
   var nm = {kind:kind, name:name, x:x, y:y, hp:hp, maxhp:hp, gauge:0,
     atk:atk, range:range, interval:interval, speed:speed, cd:0, down:false,
-    tx:x, ty:y, face:1, walk:0, invuln:0, focus:null, stance:1, animT:9, animX:0, animY:0, bubble:'', bubbleT:0, equip:null, ranged:false, poisonT:0, poisonTick:0, armorRed:0, baseMaxhp:hp, baseAtk:atk, baseMpow:0, baseMdef:0, mdef:0, air:false, airT:0};
+    tx:x, ty:y, face:1, walk:0, invuln:0, focus:null, stance:1, animT:9, animX:0, animY:0, bubble:'', bubbleT:0, equip:null, ranged:false, poisonT:0, poisonTick:0, paralyzeT:0, sleepT:0, armorRed:0 /* 記録490：麻痺・眠りの受け口（cleanseMember478 と同じフィールド名。本実装は後日） */, baseMaxhp:hp, baseAtk:atk, baseMpow:0, baseMdef:0, mdef:0, air:false, airT:0};
   applyLevelStats(nm);
   return nm;
 }
@@ -2814,12 +2840,14 @@ function loadItems(){
     if(v && typeof v === 'object'){
       if(typeof v.potions === 'number') G.potions = Math.max(0, Math.min(POTION_MAX, Math.floor(v.potions)));
       if(typeof v.antidotes === 'number') G.antidotes = Math.max(0, Math.min(ANTIDOTE_MAX, Math.floor(v.antidotes)));
+      if(typeof v.parals === 'number') G.parals = Math.max(0, Math.min(paralCap490(), Math.floor(v.parals))); /* 記録490：麻痺消し草 */
+      if(typeof v.wakes === 'number') G.wakes = Math.max(0, Math.min(wakeCap490(), Math.floor(v.wakes))); /* 記録490：目覚め草 */
       if(typeof v.seals === 'number') G.seals = Math.max(0, Math.min(SEAL_MAX, Math.floor(v.seals)));
       if(typeof v.certs === 'number') G.certs = Math.max(0, Math.min(CERT_MAX, Math.floor(v.certs)));
       if(typeof v.stones === 'number') G.stones = Math.max(0, Math.min(STONE_MAX, Math.floor(v.stones)));
     } }catch(e){}
 }
-function saveItems(){ try{ localStorage.setItem(ITEMS_KEY, JSON.stringify({potions: G.potions, antidotes: G.antidotes || 0, seals: G.seals || 0, certs: G.certs || 0, stones: G.stones || 0})); }catch(e){} }
+function saveItems(){ try{ localStorage.setItem(ITEMS_KEY, JSON.stringify({potions: G.potions, antidotes: G.antidotes || 0, seals: G.seals || 0, certs: G.certs || 0, stones: G.stones || 0, parals: G.parals || 0, wakes: G.wakes || 0})); }catch(e){} } /* 記録490：parals/wakes を追加 */
 var CERT_MAX = 9; /* 上位の証の所持上限 */
 function freshGame(){
   G = {
@@ -2832,7 +2860,7 @@ function freshGame(){
     rupii:  newMember('rupii','るぴぃ', RUPII_SPOT.x, RUPII_SPOT.y, 110, 10, 250, 0.95, 160), /* 記録432：ヒーラー。速度は仲間最速（「100メートル5秒で走る」人） */
     noka:   newMember('noka','のか', NOKA_SPOT.x, NOKA_SPOT.y, 95, 14, 52, 0.8, 155), /* 記録443：回避型アタッカー。低HP・低防御、高攻撃・高速。近距離のみ・地上（飛ばない） */
     mobs:[], parts:[], floats:[], fx:[], projs:[], eprojs:[], hitstop:0, slashSeq:null, rainSeq:null, finSeq:null,
-    potions:3, antidotes:0, seals:0, certs:0, shopCd:0,
+    potions:3, antidotes:0, seals:0, certs:0, parals:0, wakes:0, shopCd:0, /* 記録490：麻痺消し草・目覚め草 */
     slashCd:0, reading:0, readingCd:0, circle:null, circleCd:0, sweepCd:0, spinCd477:0, coverCd477:0, /* 記録477：旋鎌の舞の再使用／戦乙女の慈しみの連鎖防止間隔 */ cloneCd478:0, torchCd478:0, cohaClone478:null, cohaRainSeq478:null, /* 記録478：影の分身の再使用／松明投げの再使用／影分身の実体／千影の結界の連撃状態 */ nokaFinSeq:null, /* 記録443：紅蓮の戴冠の連撃状態 */
     rewind:null,
     boss:null, bossRush:[], bossAdds:[], petDecoys:[], petCheerHasteT:0, /* 記録452：スライムの囮／ゲストっちの声援で敵が加速する残り時間 */ focusTarget:null, steer:null, camLock:false, bossReturn:0, chatT:10, chatCd:0, wasCombat:false, sushiSeq467:null, sushiLast467:0, /* 記録467：連携ネタ「はっ はっ はま寿司‼️」の進行状態と前回発動時刻 */ joined:{sero:false, gyutan:false, coha:false, rupii:false, noka:false}, away:{sero:false, gyutan:false, coha:false, rupii:false, noka:false}, /* 記録443：のか */ stage:1, gateHintT:-9, ironDown:false, guardDown:false, castleRoom:'hall', castleMet:false, castleHintT:-9, spireReported:false, meteorQuest:'', meteorGag:0, timeFx:null, /* 記録423 */ meteorReported:false, /* 記録424：隕石ボス初回撃破後の台詞を表示済みか */ rupiiEvent:false, cohaStandby:false, rupiiStandby:false, /* 記録432：るぴぃ加入イベント済み／魔王城の待機（こは・るぴぃの入れ替え） */ nokaEvent:false, nokaStandby:false, /* 記録443：のか加入イベント済み／待機（3人 rotation） */ stampedeDone:false, stampedeReported:false, circleSpawnT:0, galdQuest485:'', /* 記録485：のか加入クエストの状態（''→retreated→briefed→joined） */ galdReportSeen486:false, /* 記録486：城への報告シーンの既読 */ nokaJoinTalkSeen486:false, galdPlus1Seen486:false, /* 記録486：合流直後のやり取り／ガルド+1撃破後の城シーンの既読 */ /* 記録444：スタンピードイベント済み／城の報告イベント済み／魔法陣の湧きタイマー */
@@ -4721,6 +4749,8 @@ function tapAt(wx, wy){
     /* 記録386：話しかけは「画面上で本人をタップ」で判定する（距離不問。従来は近づく必要があり、歩き回る常連に話しかけにくかった） */
     if(Math.hypot(wx - TAVERN_BOARD.x, wy - TAVERN_BOARD.y) < 76 && Math.hypot(G.ctrl.x - TAVERN_BOARD.x, G.ctrl.y - TAVERN_BOARD.y) < 200){ openTavernInfo(); return; }
     var spT = tavernPt(wx, wy);
+    for(var gmi = 0; gmi < GACHA_MACHINES490.length; gmi++){ var gm490 = GACHA_MACHINES490[gmi]; var mp490 = tavernPt(gm490.x, gm490.y);
+      if(Math.abs(spT[0] - mp490[0]) < 54 && spT[1] > mp490[1] - 150 && spT[1] < mp490[1] + 16){ tryOpenGacha490(gm490.id); return; } } /* 記録490：ガチャはマシンタップ＋近接必須 */
     for(var tpi = 0; tpi < TAVERN_PATRONS.length; tpi++){ var tp2 = TAVERN_PATRONS[tpi]; var ppT = tavernPt(tp2.x, tp2.y);
       if(Math.abs(spT[0] - ppT[0]) < 36 && spT[1] > ppT[1] - (tp2.h || 56) - 18 && spT[1] < ppT[1] + 16){ startPatronDialog(tp2); return; } }
     var kpT = tavernPt(TAVERN_NPC.x, TAVERN_NPC.y);
@@ -7975,7 +8005,7 @@ var TAVERN_BARRELS = [{x:92, y:238, r:23}, {x:848, y:258, r:23}, {x:812, y:212, 
 function tavernResolve(p){
   if(p.x > 284 && p.x < 636 && p.y < 178) p.y = 178;
   if(p.x > 742 && p.y < 118) p.y = 118;
-  var obs = TAVERN_TABLES.concat(TAVERN_BARRELS);
+  var obs = TAVERN_TABLES.concat(TAVERN_BARRELS).concat(TAVERN_GACHA_OBS490) /* 記録490：ガチャと看板にも当たり判定 */;
   for(var i=0;i<obs.length;i++){ var o = obs[i];
     var d = Math.hypot(p.x - o.x, p.y - o.y);
     if(d < o.r && d > 0.01){ var nx = (p.x - o.x)/d, ny = (p.y - o.y)/d;
@@ -7989,6 +8019,7 @@ function tavernResolve(p){
 function tavernPt(x, y){ return [T_OX + (x - y)*0.5, T_OY + (x + y)*0.25]; }
 function enterTavern(){
   ensureHutFurniture(); /* 暖炉の画像（記録362） */
+  ensureImgBundle('img28', GACHA490_IMG_KEYS); /* 記録490：ガチャ2台の絵 */
   leavePartyForPlaza();
   G.mode = 'tavern';
   var p = G.ctrl; p.x = TAVERN_W/2; p.y = TAVERN_H - 84; p.tx = p.x; p.ty = p.y; p.focus = null; p.walk = 0;
@@ -8011,7 +8042,7 @@ function patronPickTarget(pn){
     if(Math.hypot(cx - TAVERN_BOARD.x, cy - TAVERN_BOARD.y) < 70) continue;
     if(Math.hypot(cx - TAVERN_NPC.x, cy - TAVERN_NPC.y) < 95) continue;
     var bad = false;
-    var obs = TAVERN_TABLES.concat(TAVERN_BARRELS);
+    var obs = TAVERN_TABLES.concat(TAVERN_BARRELS).concat(TAVERN_GACHA_OBS490) /* 記録490：ガチャと看板にも当たり判定 */;
     for(var i = 0; i < obs.length; i++){ if(Math.hypot(cx - obs[i].x, cy - obs[i].y) < obs[i].r + 30){ bad = true; break; } }
     if(bad) continue;
     pn.tx2 = cx; pn.ty2 = cy; return;
@@ -8019,7 +8050,7 @@ function patronPickTarget(pn){
   pn.tx2 = null; pn.waitT = 2;
 }
 function stepTavernPatrons(dt){
-  if(G.dialog || tavernInfoState.open) return;
+  if(G.dialog || tavernInfoState.open || gachaState490.open) return; /* 記録490：ガチャ画面中は常連も止まる */
   for(var i = 0; i < TAVERN_PATRONS.length; i++){
     var pn = TAVERN_PATRONS[i];
     if(pn.waitT == null) pn.waitT = 0.8 + i * 1.9;
@@ -8041,7 +8072,8 @@ function stepTavernPatrons(dt){
 }
 function stepTavern(dt){
   var p = G.ctrl; if(!p || p.down) return;
-  if(tavernInfoState.open){ p.walk = 0; return; }
+  gachaTick490(dt); /* 記録490：ガチャの時計・順番待ち・使用中同期 */
+  if(tavernInfoState.open || gachaState490.open){ p.walk = 0; return; }
   p.tx = Math.max(30, Math.min(TAVERN_W - 30, p.tx));
   p.ty = Math.max(112, Math.min(TAVERN_H - 18, p.ty));
   if(G.steer){ moveToward(p, p.x + G.steer.x*120, p.y + G.steer.y*120, dt, Math.max(0.35, G.steer.mag)); p.tx = p.x; p.ty = p.y; }
@@ -9066,9 +9098,11 @@ function drawTavernRoom(){
   ctx.fillStyle = '#e8e2d2'; ctx.beginPath(); ctx.ellipse(pl9[0], pl9[1], 8, 3.4, 0, 0, Math.PI*2); ctx.fill();
   drawTavernCounterDetail(cA, cB);
   /* テーブルと椅子、樽（記録386：常連客と奥行き順に描き分ける。テーブルの奥に立つ客が机の上に見えた） */
+  drawGachaLanes490(); /* 記録490：並ぶレーンの床表示 */
   var tDraws = [];
   TAVERN_TABLES.forEach(function(tb){ tDraws.push({s: tb.x + tb.y, f: function(){ drawTavernTable(tb.x, tb.y); }}); });
   TAVERN_BARRELS.forEach(function(br){ tDraws.push({s: br.x + br.y, f: function(){ drawBarrel(br.x, br.y); }}); });
+  GACHA_MACHINES490.forEach(function(mc490){ tDraws.push({s: mc490.x + mc490.y, f: function(){ drawGachaMachine490(mc490); }}); tDraws.push({s: mc490.sign.x + mc490.sign.y, f: function(){ drawGachaSign490(mc490); }}); }); /* 記録490 */
   TAVERN_PATRONS.forEach(function(pn){ tDraws.push({s: pn.x + pn.y, f: function(){ drawTavernPatron(pn); }}); });
   tDraws.sort(function(a, b){ return a.s - b.s; }).forEach(function(d){ d.f(); });
   drawTavernBoard();
@@ -11943,18 +11977,22 @@ function useHealOn(kind){
   closeHealPicker();
   healCastOn(c, m);
 }
-function potionSig(){ if(!G) return ''; return potionState.mode + '|' + party().map(function(m){ return m.kind + ':' + Math.ceil(m.hp) + ':' + (m.down ? 1 : 0) + ':' + Math.ceil(m.poisonT || 0); }).join('|') + '|' + G.potions + '|' + (G.antidotes || 0) + '|sp' + G.mobs.filter(function(m){ return m.kind === 'specter' || m.kind === 'wraith' || m.kind === 'wraithking'; }).map(function(m){ return m.uid + ':' + Math.ceil(m.hp); }).join(','); }
+function potionSig(){ if(!G) return ''; return potionState.mode + '|' + party().map(function(m){ return m.kind + ':' + Math.ceil(m.hp) + ':' + (m.down ? 1 : 0) + ':' + Math.ceil(m.poisonT || 0) + ':' + Math.ceil(m.paralyzeT || 0) + ':' + Math.ceil(m.sleepT || 0); }).join('|') /* 記録490 */ + '|' + G.potions + '|' + (G.antidotes || 0) + '|' + (G.parals || 0) + '|' + (G.wakes || 0) + '|sp' + /* 記録490 */ G.mobs.filter(function(m){ return m.kind === 'specter' || m.kind === 'wraith' || m.kind === 'wraithking'; }).map(function(m){ return m.uid + ':' + Math.ceil(m.hp); }).join(','); }
 function anyPoisoned(){ return party().some(function(m){ return m.poisonT > 0 && !m.down; }); }
 function renderPotionPicker(){
   if(!potionState.open || !G) return;
   var list = document.getElementById('potionList'); if(!list) return;
   var cure = potionState.mode === 'cure';
+  var paral = potionState.mode === 'paral', wake = potionState.mode === 'wake'; /* 記録490 */
   var spell = potionState.mode === 'spell';
   var th = document.getElementById('potTabHeal'), tc = document.getElementById('potTabCure');
-  if(th){ th.style.display = spell ? 'none' : ''; th.className = cure ? '' : 'on'; th.textContent = 'やくそう ×' + G.potions; th.disabled = G.potions <= 0; }
+  if(th){ th.style.display = spell ? 'none' : ''; th.className = (cure || paral || wake) ? '' : 'on'; th.textContent = 'やくそう ×' + G.potions; th.disabled = G.potions <= 0; }
   if(tc){ tc.style.display = spell ? 'none' : ''; tc.className = cure ? 'on' : ''; tc.textContent = '毒消し草 ×' + (G.antidotes || 0); tc.disabled = (G.antidotes || 0) <= 0 || !anyPoisoned(); }
-  var tt = document.getElementById('potionTitle'); if(tt) tt.textContent = spell ? '回復魔法' : (cure ? '毒消し草' : 'やくそう');
-  var pa = document.getElementById('potionAsk'); if(pa) pa.textContent = spell ? '誰を回復しますか？' : (cure ? '誰の毒を治しますか？' : '誰に使いますか？');
+  var tp = document.getElementById('potTabParal'), tw = document.getElementById('potTabWake'); /* 記録490 */
+  if(tp){ tp.style.display = spell ? 'none' : ''; tp.className = paral ? 'on' : ''; tp.textContent = '麻痺消し草 ×' + (G.parals || 0); tp.disabled = (G.parals || 0) <= 0 || !anyParalyzed490(); }
+  if(tw){ tw.style.display = spell ? 'none' : ''; tw.className = wake ? 'on' : ''; tw.textContent = '目覚め草 ×' + (G.wakes || 0); tw.disabled = (G.wakes || 0) <= 0 || !anyAsleep490(); }
+  var tt = document.getElementById('potionTitle'); if(tt) tt.textContent = spell ? '回復魔法' : (cure ? '毒消し草' : (paral ? '麻痺消し草' : (wake ? '目覚め草' : 'やくそう'))); /* 記録490 */
+  var pa = document.getElementById('potionAsk'); if(pa) pa.textContent = spell ? '誰を回復しますか？' : (cure ? '誰の毒を治しますか？' : (paral ? '誰の麻痺を治しますか？' : (wake ? '誰を起こしますか？' : '誰に使いますか？'))); /* 記録490 */
   list.innerHTML = party().map(function(m){
     var ico = statusIcon(m);
     var dis, note;
@@ -11976,6 +12014,12 @@ function renderPotionPicker(){
     } else if(cure){
       dis = m.down || !(m.poisonT > 0);
       note = m.down ? '倒れている' : (m.poisonT > 0 ? '毒 あと' + Math.ceil(m.poisonT) + '秒' : '毒にかかっていない');
+    } else if(paral){ /* 記録490：麻痺消し草（受け口のみ） */
+      dis = m.down || !((m.paralyzeT || 0) > 0);
+      note = m.down ? '倒れている' : ((m.paralyzeT || 0) > 0 ? '麻痺 あと' + Math.ceil(m.paralyzeT) + '秒' : '麻痺していない');
+    } else if(wake){ /* 記録490：目覚め草（受け口のみ） */
+      dis = m.down || !((m.sleepT || 0) > 0);
+      note = m.down ? '倒れている' : ((m.sleepT || 0) > 0 ? '眠り あと' + Math.ceil(m.sleepT) + '秒' : '眠っていない');
     } else {
       dis = m.down || m.hp >= m.maxhp;
       note = m.down ? '倒れている' : (m.hp >= m.maxhp ? 'HP満タン' : 'HP ' + Math.max(0, Math.ceil(m.hp)) + '／' + m.maxhp);
@@ -11986,8 +12030,11 @@ function renderPotionPicker(){
 }
 function openPotionPicker(){
   if(!G || !G.started || G.over || G.clear) return;
-  if(G.potions <= 0 && !((G.antidotes || 0) > 0 && anyPoisoned())) return;
-  potionState.mode = (G.potions > 0) ? 'heal' : 'cure';
+  var canCure490 = (G.antidotes || 0) > 0 && anyPoisoned();
+  var canParal490 = (G.parals || 0) > 0 && anyParalyzed490(); /* 記録490 */
+  var canWake490 = (G.wakes || 0) > 0 && anyAsleep490(); /* 記録490 */
+  if(G.potions <= 0 && !canCure490 && !canParal490 && !canWake490) return;
+  potionState.mode = (G.potions > 0) ? 'heal' : (canCure490 ? 'cure' : (canParal490 ? 'paral' : 'wake'));
   potionState.open = true;
   var ov = document.getElementById('potionOv'); if(ov) ov.style.display = 'flex';
   renderPotionPicker();
@@ -12009,6 +12056,8 @@ function useAntidoteOn(kind){
 function usePotionOn(kind){
   if(potionState.mode === 'spell'){ useHealOn(kind); return; }
   if(potionState.mode === 'cure'){ useAntidoteOn(kind); return; }
+  if(potionState.mode === 'paral'){ useCleanseHerbOn490(kind, 'paralyzeT'); return; } /* 記録490 */
+  if(potionState.mode === 'wake'){ useCleanseHerbOn490(kind, 'sleepT'); return; } /* 記録490 */
   var m = memberByKind(kind);
   if(!m || !G || G.potions <= 0 || m.down || m.hp >= m.maxhp) return;
   G.potions--; saveItems();
@@ -12038,6 +12087,8 @@ document.getElementById('healList').addEventListener('click', function(e){
 });
 document.getElementById('potTabHeal').addEventListener('click', function(){ if(G && G.potions > 0){ potionState.mode = 'heal'; renderPotionPicker(); } });
 document.getElementById('potTabCure').addEventListener('click', function(){ if(G && (G.antidotes || 0) > 0 && anyPoisoned()){ potionState.mode = 'cure'; renderPotionPicker(); } });
+document.getElementById('potTabParal').addEventListener('click', function(){ if(G && (G.parals || 0) > 0 && anyParalyzed490()){ potionState.mode = 'paral'; renderPotionPicker(); } }); /* 記録490 */
+document.getElementById('potTabWake').addEventListener('click', function(){ if(G && (G.wakes || 0) > 0 && anyAsleep490()){ potionState.mode = 'wake'; renderPotionPicker(); } }); /* 記録490 */
 document.getElementById('btnStatusClose').addEventListener('click', closeStatus);
 document.getElementById('btnStatusClose').addEventListener('pointerdown', function(e){ e.preventDefault(); closeStatus(); });
 document.getElementById('statusTabs').addEventListener('click', function(e){
@@ -16944,7 +16995,7 @@ function equipArmor(kind, id){
   renderStatus();
 }
 var shopState = {open:false, type:null, sig:''};
-function shopSig(){ return shopState.type + '|' + getLate() + '|' + (G ? G.potions : 0) + '|' + (G ? (G.antidotes || 0) : 0) + '|' + (G ? (G.stones || 0) : 0) + '|' + JSON.stringify(SMITH.levels) + '|' + SHOP_SAVE.weapons.join(',') + '|' + JSON.stringify(SHOP_SAVE.armorOwned) + '|' + JSON.stringify(SHOP_SAVE.armorEquip); }
+function shopSig(){ return shopState.type + '|' + getLate() + '|' + (G ? G.potions : 0) + '|' + (G ? (G.antidotes || 0) : 0) + '|' + (G ? (G.parals || 0) : 0) + '|' + (G ? (G.wakes || 0) : 0) + '|' + (G ? (G.stones || 0) : 0) /* 記録490 */ + '|' + JSON.stringify(SMITH.levels) + '|' + SHOP_SAVE.weapons.join(',') + '|' + JSON.stringify(SHOP_SAVE.armorOwned) + '|' + JSON.stringify(SHOP_SAVE.armorEquip); }
 function openShop(type){
   if(!G || !G.started || G.over || G.clear) return;
   shopState.open = true; shopState.type = type; G.shopCd = 1.2;
@@ -16966,8 +17017,10 @@ function renderShop(){
   var lt = document.getElementById('shopLate'); if(lt) lt.textContent = '所持ラテ ' + late;
   var h = '';
   if(shopState.type === 'items'){
-    h += shopItemRow('potion', 'やくそう', 30, '使うとHPを55回復する', '所持 ' + G.potions + '／' + POTION_MAX, G.potions >= POTION_MAX ? '所持上限です' : (late < 30 ? 'ラテが足りません' : ''));
-    h += shopItemRow('antidote', '毒消し草', 20, '仲間の毒を治す', '所持 ' + (G.antidotes || 0) + '／' + ANTIDOTE_MAX, (G.antidotes || 0) >= ANTIDOTE_MAX ? '所持上限です' : (late < 20 ? 'ラテが足りません' : ''));
+    h += shopItemRow('potion', 'やくそう', 30, '使うとHPを55回復する', '所持 ' + G.potions + '／' + potionCap490(), G.potions >= potionCap490() ? /* 記録490 */ '所持上限です' : (late < 30 ? 'ラテが足りません' : ''));
+    h += shopItemRow('antidote', '毒消し草', 20, '仲間の毒を治す', '所持 ' + (G.antidotes || 0) + '／' + antidoteCap490(), (G.antidotes || 0) >= antidoteCap490() ? '所持上限です' : (late < 20 ? 'ラテが足りません' : '')); /* 記録490：上限はガチャ拡張込み */
+    h += shopItemRow('paral', '麻痺消し草', 20, '仲間の麻痺を治す', '所持 ' + (G.parals || 0) + '／' + paralCap490(), (G.parals || 0) >= paralCap490() ? '所持上限です' : (late < 20 ? 'ラテが足りません' : '')); /* 記録490：価格は毒消し草（状態異常回復草）と同額20ラテ */
+    h += shopItemRow('wake', '目覚め草', 20, '仲間を眠りから起こす', '所持 ' + (G.wakes || 0) + '／' + wakeCap490(), (G.wakes || 0) >= wakeCap490() ? '所持上限です' : (late < 20 ? 'ラテが足りません' : '')); /* 記録490 */
     h += shopItemRow('seal', '破界の札', 300, '結界師ヴァルガの結界を破る札（結界ボス戦で使える）', '所持 ' + (G.seals || 0) + '／' + SEAL_MAX, (G.seals || 0) >= SEAL_MAX ? '所持上限です' : (late < 300 ? 'ラテが足りません' : ''));
   } else if(shopState.type === 'weapons'){
     var heroWc = weaponClassOf(G.player);
@@ -17014,16 +17067,26 @@ function shopTick(){ if(shopState.open && shopSig() !== shopState.sig) renderSho
 function buyItem(id){
   if(!shopState.open || shopState.type !== 'items' || !G) return;
   if(id === 'potion'){
-    if(G.potions >= POTION_MAX){ setMsg('やくそうは ' + POTION_MAX + '個までしか持てません'); return; }
+    if(G.potions >= potionCap490()){ setMsg('やくそうは ' + potionCap490() + '個までしか持てません'); return; } /* 記録490 */
     if(!spendLate(30)){ setMsg('ラテが足りません'); renderShop(); return; }
     G.potions++; saveItems();
     var pb = document.getElementById('btnPotion'); if(pb) pb.textContent = 'やくそう ×' + G.potions;
     sfx('coin'); setMsg('やくそうを買った（残り' + G.potions + '個）');
   } else if(id === 'antidote'){
-    if((G.antidotes || 0) >= ANTIDOTE_MAX){ setMsg('毒消し草は ' + ANTIDOTE_MAX + '個までしか持てません'); return; }
+    if((G.antidotes || 0) >= antidoteCap490()){ setMsg('毒消し草は ' + antidoteCap490() + '個までしか持てません'); return; } /* 記録490 */
     if(!spendLate(20)){ setMsg('ラテが足りません'); renderShop(); return; }
     G.antidotes = (G.antidotes || 0) + 1; saveItems();
     sfx('coin'); setMsg('毒消し草を買った（残り' + G.antidotes + '個）');
+  } else if(id === 'paral'){ /* 記録490：麻痺消し草 20ラテ */
+    if((G.parals || 0) >= paralCap490()){ setMsg('麻痺消し草は ' + paralCap490() + '個までしか持てません'); return; }
+    if(!spendLate(20)){ setMsg('ラテが足りません'); renderShop(); return; }
+    G.parals = (G.parals || 0) + 1; saveItems();
+    sfx('coin'); setMsg('麻痺消し草を買った（残り' + G.parals + '個）');
+  } else if(id === 'wake'){ /* 記録490：目覚め草 20ラテ */
+    if((G.wakes || 0) >= wakeCap490()){ setMsg('目覚め草は ' + wakeCap490() + '個までしか持てません'); return; }
+    if(!spendLate(20)){ setMsg('ラテが足りません'); renderShop(); return; }
+    G.wakes = (G.wakes || 0) + 1; saveItems();
+    sfx('coin'); setMsg('目覚め草を買った（残り' + G.wakes + '個）');
   } else if(id === 'seal'){
     if((G.seals || 0) >= SEAL_MAX){ setMsg('破界の札は ' + SEAL_MAX + '枚までしか持てません'); return; }
     if(!spendLate(300)){ setMsg('ラテが足りません'); renderShop(); return; }
@@ -17075,7 +17138,7 @@ document.getElementById('shopBody').addEventListener('click', function(e){
 });
 /* 宿屋：ブラウザ間の引き継ぎコード */
 var innState = {open:false};
-var TRANSFER_KEYS = ['maouSharedSaveV1','bravePresetV1','braveEquipV1','braveShopV1','braveCustomChibiV1','braveSoundV1','braveMpNameV1','braveOpSeenV1','maouTchiV1','braveBossBestV1','braveLevelV1','braveLevelBakV1','braveItemsV1','braveSmithV1','braveProgressV1','braveMidbossV1','braveQuestV1','bravePetNameV1','braveNameV1','braveBankV1','bravePetChoiceV1','braveRoomV1','braveReferralV1','braveRewindV1'];
+var TRANSFER_KEYS = ['maouSharedSaveV1','bravePresetV1','braveEquipV1','braveShopV1','braveCustomChibiV1','braveSoundV1','braveMpNameV1','braveOpSeenV1','maouTchiV1','braveBossBestV1','braveLevelV1','braveLevelBakV1','braveItemsV1','braveSmithV1','braveProgressV1','braveMidbossV1','braveQuestV1','bravePetNameV1','braveNameV1','braveBankV1','bravePetChoiceV1','braveRoomV1','braveReferralV1','braveRewindV1','braveGachaV1']; /* 記録490：ガチャの永続ボーナスも引き継ぐ */
 function transferChecksum(str){ var h = 0; for(var i=0;i<str.length;i++){ h = ((h*31) + str.charCodeAt(i)) >>> 0; } return ('0000000' + h.toString(16)).slice(-8); }
 function makeTransferCode(){
   var data = {};
@@ -17595,7 +17658,7 @@ function mpHandleMsg(j){
   } else if(j.type === 'leave'){
     if(MP.peers[j.id]) delete MP.peers[j.id];
   } else if(j.type === 'chat'){
-    mpOnChat(j);
+    if(!gachaOnMpChat490(j)) mpOnChat(j); /* 記録490：ガチャ制御文は通常チャットに出さない */
   } else if(j.type === 'raid_state'){
     raidOnState(j);
   } else if(j.type === 'mob_down'){
@@ -18079,14 +18142,14 @@ function mpSendChat(){
   if(!text) return;
   if(text.length > 120){ mpLogPush('', '長すぎて送れませんでした（120文字まで）', true); return; }
   if(MP.phase !== 'joined') return;
-  if(mpSendRaw({type:'chat', text:text})) inp.value = '';
+  if(mpSendRaw({type:'chat', text:text})){ inp.value = ''; MP.lastChat490 = Date.now(); } /* 記録490：ガチャ制御文の送信間隔調整用 */
 }
 /* 戦闘中でも素早く送れるプリセット文：タップでそのまま送信する */
 var MP_PRESETS = ['回復やります','挑発お願い','蘇生いきます','そろそろ落ちます','回復お願い','必殺技いきます','集まって','離れて','助けて','ありがとう','ごめん','よろしく','おつかれさま','ナイス'];
 function mpSendPreset(text){
   if(MP.phase !== 'joined') return;
   if(MP_PRESETS.indexOf(text) < 0 && MP_CUSTOM.indexOf(text) < 0) return;
-  if(mpSendRaw({type:'chat', text:text})) mpBumpPreset(text);
+  if(mpSendRaw({type:'chat', text:text})){ MP.lastChat490 = Date.now(); mpBumpPreset(text); } /* 記録490 */
 }
 /* オリジナル文：自分の定型文を5つまで端末に保存し、プリセットとして並べる */
 var MP_CUSTOM_KEY = 'braveMpCustomPresetsV1';
@@ -18907,11 +18970,422 @@ function drawDash(){
   ctx.textAlign = 'left';
 }
 
+
+/* ================= 記録490：酒場ガチャ（2台）＋状態異常回復草 =================
+   魔王様の指示（2026-12-29）：
+   ・酒場で1回10,000ラテ。オンライン状態の時のみ（未接続なら店主が受け付けで伝える）
+   ・マシンは2台。使用中のマシンは空くまで他のプレイヤーは回せない
+   ・当たった物（アイテム枠）の名前がMPチャット／ログとして流れ、他のプレイヤーから見える。ラテ枠は流さない
+   ・近接必須：マシンの近く（160px）でないと開けない／回せない
+   ・マシンの近くに「順番に並ぼう」の張り紙看板。マシン前に並ぶレーン（床表示）
+   ・順番待ち（下書き）：レーンに入った順で前の人から。前に数えるのはマシン260px以内で待つ人だけ。
+     1回回すと本人のロックがかかり、レーンから出て入り直すまで回せない。誰も並んでいなければ連続で回せる
+   ・中身の個性分け（下書き）：A「星詠みのガチャ」＝魔法・星寄り／B「召喚・魔道具ガチャ」＝道具・生存寄り
+   ・永続ボーナスは braveGachaV1 に保存し、主人公のレベル振り分け分に上乗せ（紹介称号と同じ主人公専用の前例）
+   ・各種ボーナス・所持制限の累積上限は20回（下書き）。上限到達分は1000ラテに置き換える
+   ・引換券の枚数も braveGachaV1 に保持する（入手手段の魔王すごろくは未実装のため、券で回す導線は作らない）
+   オンライン連動はサーバー無改造：既存チャットに制御文「#G490# USE/SPIN/FREE/WIN …」を載せ、
+   受信側で通常チャットから横取りする。使用中は15秒で自動失効（解放が届かない場合の保険）。
+   送信はサーバーのチャット間隔（1秒）に当たらないよう1.15秒間隔に間引く。
+   麻痺消し草・目覚め草：道具屋で各20ラテ（毒消し草＝状態異常回復草と同額）。
+   効果は cleanseMember478 と同じフィールド名（paralyzeT／sleepT）の受け口のみ（状態異常そのものは後日実装） */
+var GACHA490_KEY = 'braveGachaV1';
+var GACHA490_PRICE = 10000;
+var GACHA490_BONUS_CAP = 20;      /* 下書き：各種ボーナス・所持制限の累積上限（回） */
+var GACHA490_NEAR_PX = 160;       /* マシンに近づく距離（店主ヒント130px・掲示板200pxと同程度） */
+var GACHA490_FRONT_PX = 260;      /* 列の「前」に数える距離（魔王様の目安） */
+var GACHA490_CLAIM_SEC = 15;      /* 使用中表示の自動失効（秒） */
+var GACHA490_SPIN_SEC = 2.2;      /* 回転演出の長さ（秒） */
+var GACHA490_PREFIX = '#G490#';
+var GACHA490_IMG_KEYS = ['gacha_a', 'gacha_b']; /* img28（ガチャ2台の絵） */
+var GACHA_MACHINES490 = [
+  {id:'A', name:'星詠みのガチャ', img:'gacha_a', trait:'魔法・星寄り', x:105, y:430, sign:{x:196, y:376}, lane:{x1:130, y1:394, x2:310, y2:466}},
+  {id:'B', name:'召喚・魔道具ガチャ', img:'gacha_b', trait:'道具・生存寄り', x:815, y:430, sign:{x:724, y:376}, lane:{x1:610, y1:394, x2:790, y2:466}}
+];
+var TAVERN_GACHA_OBS490 = [
+  {x:105, y:430, r:36}, {x:815, y:430, r:36},
+  {x:196, y:376, r:13}, {x:724, y:376, r:13}
+];
+function gachaMachine490(mid){ for(var i = 0; i < GACHA_MACHINES490.length; i++) if(GACHA_MACHINES490[i].id === mid) return GACHA_MACHINES490[i]; return null; }
+/* 中身（下書き）：共通ラテ枠 1000ラテ36%／3000ラテ20%（実質ハズレ）。その他枠は合計44% */
+var GACHA_TABLE490 = {
+  A:[
+    {late:1000, w:36, name:'1000ラテ'}, {late:3000, w:20, name:'3000ラテ'},
+    {bonus:'mpow', w:8, name:'魔力＋2'}, {bonus:'mdef', w:8, name:'魔力防御＋1'},
+    {bonus:'crit', w:8, name:'会心率＋0.1%'}, {bonus:'cdr', w:8, name:'リキャスト短縮＋0.1%'},
+    {bonus:'atk', w:6, name:'攻撃力＋1'}, {bonus:'def', w:6, name:'防御力＋1'}
+  ],
+  B:[
+    {late:1000, w:36, name:'1000ラテ'}, {late:3000, w:20, name:'3000ラテ'},
+    {cap:'potions', w:8, name:'薬草の所持制限＋1'}, {cap:'antidotes', w:8, name:'毒消し草の所持制限＋1'},
+    {cap:'parals', w:8, name:'麻痺消し草の所持制限＋1'}, {cap:'wakes', w:8, name:'目覚め草の所持制限＋1'},
+    {bonus:'hp', w:6, name:'体力＋8'}, {bonus:'def', w:6, name:'防御力＋1'}
+  ]
+};
+var GACHA490_REASONS = {
+  offline:'オンラインでつながっている時だけ回せます', busy:'使用中です　空くまでお待ちください',
+  far:'マシンの近くで回してください', lane:'マシンの前のレーンに並んでください',
+  queue:'順番待ちです　前の人が終わるまでお待ちください', relane:'回した後は一度レーンから出て、並び直してください',
+  late:'ラテが足りません', closed:'今は回せません'
+};
+function gachaDefaultSave490(){ return {tickets:0, spins:0, bonus:{atk:0, def:0, mdef:0, mpow:0, hp:0, crit:0, cdr:0}, caps:{potions:0, antidotes:0, parals:0, wakes:0}}; }
+function gachaLoadSave490(){
+  var d = gachaDefaultSave490();
+  try{
+    var v = JSON.parse(localStorage.getItem(GACHA490_KEY) || 'null');
+    if(v && typeof v === 'object'){
+      if(typeof v.tickets === 'number') d.tickets = Math.max(0, Math.floor(v.tickets));
+      if(typeof v.spins === 'number') d.spins = Math.max(0, Math.floor(v.spins));
+      ['atk','def','mdef','mpow','hp','crit','cdr'].forEach(function(k){ if(v.bonus && typeof v.bonus[k] === 'number') d.bonus[k] = Math.max(0, Math.min(GACHA490_BONUS_CAP, Math.floor(v.bonus[k]))); });
+      ['potions','antidotes','parals','wakes'].forEach(function(k){ if(v.caps && typeof v.caps[k] === 'number') d.caps[k] = Math.max(0, Math.min(GACHA490_BONUS_CAP, Math.floor(v.caps[k]))); });
+    }
+  }catch(e){}
+  return d;
+}
+var GACHA_SAVE490 = gachaLoadSave490();
+function gachaSave490(){ try{ localStorage.setItem(GACHA490_KEY, JSON.stringify(GACHA_SAVE490)); }catch(e){} }
+/* 起動直後はモジュール末尾の初期化より先に freshGame が走るため、未初期化でも落ちないよう参照をガードする */
+function gachaSaveRef490(){ return (typeof GACHA_SAVE490 !== 'undefined' && GACHA_SAVE490) ? GACHA_SAVE490 : null; }
+function gachaCount490(id){ var s = gachaSaveRef490(); return (s && s.bonus && s.bonus[id]) || 0; }
+function gachaCapCount490(id){ var s = gachaSaveRef490(); return (s && s.caps && s.caps[id]) || 0; }
+/* 永続ボーナスは主人公だけに効く（レベルの振り分け分への上乗せとして各消費箇所で参照される） */
+function gachaAlloc490(m, id){ if(!m || m.kind !== 'player') return 0; return gachaCount490(id); }
+function potionCap490(){ return POTION_MAX + gachaCapCount490('potions'); }
+function antidoteCap490(){ return ANTIDOTE_MAX + gachaCapCount490('antidotes'); }
+var PARAL_MAX490 = 9, WAKE_MAX490 = 9;
+function paralCap490(){ return PARAL_MAX490 + gachaCapCount490('parals'); }
+function wakeCap490(){ return WAKE_MAX490 + gachaCapCount490('wakes'); }
+var gachaState490 = {open:false, mid:null, spinning:false, spinT:0, result:null, msg:''};
+var GACHA490 = {
+  clock:0, busy:{}, myClaim:null, lastClaimT:-99, lastNetT:-99, netQ:[],
+  myLane:{mid:null, since:0}, myLock:{A:false, B:false},
+  peerLane:{}, peerLock:{}, sig:'',
+  rng:function(){ return Math.random(); }
+};
+/* ---------- 制御文の送受信（既存チャット経由・サーバー無改造） ---------- */
+function gachaNetSend490(text){ GACHA490.netQ.push(text); gachaNetFlush490(); }
+function gachaNetFlush490(){
+  if(!GACHA490.netQ.length) return;
+  if(typeof MP === 'undefined' || MP.phase !== 'joined'){ GACHA490.netQ.length = 0; return; }
+  if(GACHA490.clock - GACHA490.lastNetT < 1.15) return; /* サーバーのチャット間隔（1秒）に当たらないよう間引く */
+  if(Date.now() - (MP.lastChat490 || 0) < 1150) return; /* 手動チャットの直後も空ける */
+  var text = GACHA490.netQ[0];
+  if(mpSendRaw({type:'chat', text:text})){ GACHA490.netQ.shift(); GACHA490.lastNetT = GACHA490.clock; }
+}
+/* 戻り値 true＝ガチャ制御文だった（通常チャットには出さない） */
+function gachaOnMpChat490(j){
+  var text = (j && typeof j.text === 'string') ? j.text : '';
+  if(text.indexOf(GACHA490_PREFIX + ' ') !== 0) return false;
+  var parts = text.split(' ');
+  var cmd = parts[1], mid = parts[2];
+  var mc = gachaMachine490(mid);
+  if(cmd === 'WIN'){
+    if(mc && j.id !== MP.myId){
+      var prize = parts.slice(3).join(' ');
+      if(prize) mpLogPush('', (j.name || '誰か') + 'さんが' + mc.name + 'で『' + prize + '』を当てた！', true);
+    }
+    return true;
+  }
+  if(!mc) return true;
+  if(j.id === MP.myId) return true; /* 自分の制御文は自分の状態管理で追う */
+  if(cmd === 'USE' || cmd === 'SPIN'){
+    GACHA490.busy[mid] = {by:j.id, name:j.name || 'ゲスト', until:GACHA490.clock + GACHA490_CLAIM_SEC};
+    if(cmd === 'SPIN') GACHA490.peerLock[j.id] = mid; /* 回した人はレーンに入り直すまで列の前に数えない */
+  } else if(cmd === 'FREE'){
+    var b = GACHA490.busy[mid];
+    if(b && b.by === j.id) delete GACHA490.busy[mid];
+  }
+  return true;
+}
+function gachaBusy490(mid){
+  var b = GACHA490.busy[mid];
+  if(!b) return null;
+  if(b.by !== 'me' && GACHA490.clock >= b.until){ delete GACHA490.busy[mid]; return null; }
+  return b;
+}
+
+/* ---------- 順番待ち（レーン） ---------- */
+function gachaInLane490(x, y, mc){ var L = mc.lane; return x >= L.x1 && x <= L.x2 && y >= L.y1 && y <= L.y2; }
+function gachaQueueState490(mid){
+  var mc = gachaMachine490(mid); var parts = [];
+  var meT = null;
+  if(mc && G && G.ctrl && gachaInLane490(G.ctrl.x, G.ctrl.y, mc)){
+    meT = (GACHA490.myLane.mid === mid) ? GACHA490.myLane.since : GACHA490.clock;
+    parts.push({id:'me', name:'あなた', t:meT, locked:!!GACHA490.myLock[mid], dist:Math.hypot(G.ctrl.x - mc.x, G.ctrl.y - mc.y)});
+  }
+  if(mc){
+    for(var id in GACHA490.peerLane){
+      var e = GACHA490.peerLane[id];
+      if(e.mid !== mid) continue;
+      var pr = (typeof MP !== 'undefined' && MP.peers) ? MP.peers[id] : null;
+      if(!pr) continue;
+      parts.push({id:id, name:pr.name || 'ゲスト', t:e.since, locked:!!e.locked, dist:Math.hypot(pr.x - mc.x, pr.y - mc.y)});
+    }
+  }
+  parts.sort(function(a, b){ return a.t - b.t; });
+  var active = parts.filter(function(p){ return !p.locked && p.dist <= GACHA490_FRONT_PX; });
+  return {parts:parts, active:active, meT:meT};
+}
+/* 回せる条件。'' が回せる。それ以外は理由キー（GACHA490_REASONS） */
+function gachaCanSpin490(mid){
+  if(!G || G.mode !== 'tavern' || !G.ctrl) return 'closed';
+  if(typeof MP === 'undefined' || MP.phase !== 'joined' || MP.area !== 'tavern') return 'offline';
+  var mc = gachaMachine490(mid); if(!mc) return 'closed';
+  if(Math.hypot(G.ctrl.x - mc.x, G.ctrl.y - mc.y) > GACHA490_NEAR_PX) return 'far';
+  var b = gachaBusy490(mid);
+  if(b && b.by !== 'me') return 'busy';
+  if(!gachaInLane490(G.ctrl.x, G.ctrl.y, mc)) return 'lane';
+  var st = gachaQueueState490(mid);
+  if(st.active.length && st.active[0].id !== 'me') return 'queue';
+  if(GACHA490.myLock[mid] && st.parts.some(function(p){ return p.id !== 'me' && p.t < st.meT; })) return 'relane';
+  if(getLate() < GACHA490_PRICE) return 'late';
+  return '';
+}
+/* ---------- 抽選と付与 ---------- */
+function gachaRoll490(mid){
+  var table = GACHA_TABLE490[mid]; if(!table) return null;
+  var total = 0; table.forEach(function(e){ total += e.w; });
+  var r = GACHA490.rng() * total;
+  for(var i = 0; i < table.length; i++){ r -= table[i].w; if(r < 0) return table[i]; }
+  return table[table.length - 1];
+}
+function gachaApplyPrize490(prize){
+  if(!prize) return null;
+  if(prize.late){ addLate(prize.late); return {name:prize.name, item:false, msg:prize.late + 'ラテが戻ってきた'}; }
+  var bag = prize.bonus ? GACHA_SAVE490.bonus : GACHA_SAVE490.caps;
+  var key = prize.bonus || prize.cap;
+  if((bag[key] || 0) >= GACHA490_BONUS_CAP){
+    addLate(1000);
+    return {name:'1000ラテ', item:false, capped:true, msg:'『' + prize.name + '』は上限（' + GACHA490_BONUS_CAP + '回）に達していたので、1000ラテに置き換わりました'};
+  }
+  bag[key] = (bag[key] || 0) + 1;
+  gachaSave490();
+  if(prize.bonus && G && G.player){ applyLevelStats(G.player); applyWeapon(G.player); }
+  return {name:prize.name, item:true, msg:'『' + prize.name + '』を当てた！'};
+}
+/* ---------- 画面（オーバーレイ） ---------- */
+function gachaClaim490(mid){
+  GACHA490.busy[mid] = {by:'me', name:'', until:GACHA490.clock + GACHA490_CLAIM_SEC};
+  GACHA490.myClaim = mid; GACHA490.lastClaimT = GACHA490.clock;
+  gachaNetSend490(GACHA490_PREFIX + ' USE ' + mid);
+}
+function tryOpenGacha490(mid){
+  if(!G || G.mode !== 'tavern' || !G.ctrl || G.dialog) return;
+  var mc = gachaMachine490(mid); if(!mc) return;
+  if(Math.hypot(G.ctrl.x - mc.x, G.ctrl.y - mc.y) > GACHA490_NEAR_PX){ setMsg('ガチャはマシンの近くまで行って回そう\nレーンに並んでね'); return; }
+  if(typeof MP === 'undefined' || MP.phase !== 'joined' || MP.area !== 'tavern'){
+    startDialog([
+      {kind:'keeper', name:'酒場の店主', text:'おっと、ガチャはオンラインで\n冒険者同士がつながっている時だけ'},
+      {kind:'keeper', name:'酒場の店主', text:'回せる仕組みなんだ'},
+      {kind:'keeper', name:'酒場の店主', text:'今はつながっていないみたいだね\nつながったら、また回しにおいで'}
+    ]); /* 記録487の改行ルールに合わせ、各エントリの最終セグメントが変な改行にならない文面にした */
+    return;
+  }
+  openGacha490(mid);
+}
+function openGacha490(mid){
+  gachaState490.open = true; gachaState490.mid = mid; gachaState490.result = null; gachaState490.msg = '';
+  var ov = document.getElementById('gachaOv'); if(ov) ov.style.display = 'flex';
+  if(!gachaBusy490(mid)) gachaClaim490(mid);
+  renderGacha490();
+}
+function closeGacha490(){
+  if(gachaState490.spinning) return;
+  if(GACHA490.myClaim){
+    gachaNetSend490(GACHA490_PREFIX + ' FREE ' + GACHA490.myClaim);
+    if(GACHA490.busy[GACHA490.myClaim] && GACHA490.busy[GACHA490.myClaim].by === 'me') delete GACHA490.busy[GACHA490.myClaim];
+    GACHA490.myClaim = null;
+  }
+  gachaState490.open = false;
+  var ov = document.getElementById('gachaOv'); if(ov) ov.style.display = 'none';
+}
+function gachaSpin490(){
+  var st = gachaState490;
+  if(!st.open || st.spinning || !st.mid) return;
+  var reason = gachaCanSpin490(st.mid);
+  if(reason){ st.msg = GACHA490_REASONS[reason] || reason; renderGacha490(); return; }
+  if(!spendLate(GACHA490_PRICE)){ st.msg = 'ラテが足りません'; renderGacha490(); return; }
+  st.spinning = true; st.spinT = GACHA490_SPIN_SEC; st.result = null; st.msg = '';
+  GACHA490.myLock[st.mid] = true; /* 回したらレーンに入り直すまで本人のロック */
+  GACHA_SAVE490.spins = (GACHA_SAVE490.spins || 0) + 1; gachaSave490();
+  GACHA490.busy[st.mid] = {by:'me', name:'', until:GACHA490.clock + GACHA490_CLAIM_SEC};
+  GACHA490.myClaim = st.mid; GACHA490.lastClaimT = GACHA490.clock;
+  gachaNetSend490(GACHA490_PREFIX + ' SPIN ' + st.mid);
+  sfx('coin');
+  renderGacha490();
+}
+function gachaFinishSpin490(){
+  var st = gachaState490;
+  st.spinning = false;
+  var res = gachaApplyPrize490(gachaRoll490(st.mid));
+  st.result = res;
+  if(res && res.item){ gachaNetSend490(GACHA490_PREFIX + ' WIN ' + st.mid + ' ' + res.name); sfx('clear'); }
+  else sfx('coin');
+  renderGacha490();
+}
+function gachaSig490(){
+  var st = gachaState490;
+  var b = st.mid ? gachaBusy490(st.mid) : null;
+  var q = st.mid ? gachaQueueState490(st.mid) : null;
+  return [st.mid, st.spinning ? Math.ceil(st.spinT * 5) : 0, st.result ? st.result.name : '', st.msg,
+    getLate(), b ? (b.by + ':' + Math.ceil(b.until - GACHA490.clock)) : '',
+    q ? q.active.map(function(p){ return p.id; }).join(',') : '',
+    JSON.stringify(GACHA_SAVE490.bonus), JSON.stringify(GACHA_SAVE490.caps),
+    (typeof MP !== 'undefined' ? MP.phase : ''), st.mid && GACHA490.myLock[st.mid] ? 1 : 0].join('|');
+}
+function renderGacha490(){
+  var st = gachaState490; if(!st.open) return;
+  var mc = gachaMachine490(st.mid); if(!mc) return;
+  var tt = document.getElementById('gachaTitle'); if(tt) tt.textContent = mc.name;
+  var lt = document.getElementById('gachaLate'); if(lt) lt.textContent = '所持ラテ ' + getLate() + '（1回 ' + GACHA490_PRICE + 'ラテ）';
+  var body = document.getElementById('gachaBody'); if(!body) return;
+  var reason = gachaCanSpin490(st.mid);
+  var b = gachaBusy490(st.mid);
+  var q = gachaQueueState490(st.mid);
+  var h = '';
+  h += '<div class="gaStatus">' + mc.trait + 'のガチャです</div>';
+  if(b && b.by !== 'me') h += '<div class="gaStatus">いま ' + (b.name || '誰か') + ' さんが使っています</div>';
+  else if(q.active.length && q.active[0].id === 'me') h += '<div class="gaStatus">あなたの番です</div>';
+  else if(q.parts.length > 1) h += '<div class="gaStatus">レーンで順番待ち中です（並んでいる人 ' + q.parts.length + '人）</div>';
+  if(st.spinning) h += '<div class="gaResult">ガラガラガラ…</div>';
+  else if(st.result) h += '<div class="gaResult">' + st.result.msg + '</div>';
+  else h += '<div class="gaResult"></div>';
+  h += '<button type="button" id="gachaSpin" data-gspin="' + st.mid + '"' + ((reason || st.spinning) ? ' disabled' : '') + '>10,000ラテで回す</button>';
+  if(st.msg) h += '<div class="gaDis">' + st.msg + '</div>';
+  else if(reason) h += '<div class="gaDis">' + (GACHA490_REASONS[reason] || '') + '</div>';
+  h += '<div class="gaNote">景品（確率は下書きです）</div>';
+  GACHA_TABLE490[st.mid].forEach(function(e){
+    var own = '';
+    if(e.bonus) own = '累積 ×' + gachaCount490(e.bonus);
+    else if(e.cap) own = '累積 ×' + (GACHA_SAVE490.caps[e.cap] || 0);
+    h += '<div class="gaRow"><span>' + e.name + '</span><span class="gaOwn">' + own + '</span><span class="gaPct">' + e.w + '%</span></div>';
+  });
+  h += '<div class="gaNote">オンライン専用です　1回回すと、そのマシンはレーンに入り直すまで回せません（誰も並んでいなければ連続で回せます）　アイテム枠が当たると、オンラインの皆に流れます　各種ボーナスの累積上限は' + GACHA490_BONUS_CAP + '回まで（下書き）</div>';
+  body.innerHTML = h;
+  GACHA490.sig = gachaSig490();
+}
+/* ---------- 毎フレーム（stepTavern から） ---------- */
+function gachaTick490(dt){
+  GACHA490.clock += dt;
+  gachaNetFlush490();
+  if(typeof MP === 'undefined' || MP.phase !== 'joined'){
+    GACHA490.busy = {}; GACHA490.peerLane = {}; GACHA490.peerLock = {}; GACHA490.myClaim = null;
+  }
+  if(G && G.ctrl && G.mode === 'tavern'){
+    var inMid = null;
+    GACHA_MACHINES490.forEach(function(mc){ if(gachaInLane490(G.ctrl.x, G.ctrl.y, mc)) inMid = mc.id; });
+    if(inMid !== GACHA490.myLane.mid){ GACHA490.myLane.mid = inMid; GACHA490.myLane.since = GACHA490.clock; }
+    GACHA_MACHINES490.forEach(function(mc){ if(GACHA490.myLock[mc.id] && !gachaInLane490(G.ctrl.x, G.ctrl.y, mc)) GACHA490.myLock[mc.id] = false; });
+    var seen = {};
+    if(typeof MP !== 'undefined' && MP.peers){
+      for(var id in MP.peers){
+        var pr = MP.peers[id]; if(!pr) continue;
+        var pmid = null;
+        GACHA_MACHINES490.forEach(function(mc){ if(gachaInLane490(pr.x, pr.y, mc)) pmid = mc.id; });
+        if(pmid){
+          seen[id] = true;
+          var e = GACHA490.peerLane[id];
+          if(!e || e.mid !== pmid) GACHA490.peerLane[id] = {mid:pmid, since:GACHA490.clock, locked:(GACHA490.peerLock[id] === pmid)};
+          else if(GACHA490.peerLock[id] === pmid) e.locked = true;
+        }
+      }
+    }
+    for(var pid in GACHA490.peerLane){ if(!seen[pid]){ delete GACHA490.peerLane[pid]; delete GACHA490.peerLock[pid]; } }
+  }
+  var st = gachaState490;
+  if(st.spinning){ st.spinT -= dt; if(st.spinT <= 0) gachaFinishSpin490(); }
+  if(st.open){
+    if(!G || G.mode !== 'tavern'){
+      st.open = false; GACHA490.myClaim = null;
+      var ovx = document.getElementById('gachaOv'); if(ovx) ovx.style.display = 'none';
+    } else {
+      if(GACHA490.myClaim === st.mid && !st.spinning && GACHA490.clock - GACHA490.lastClaimT >= 5){
+        GACHA490.busy[st.mid] = {by:'me', name:'', until:GACHA490.clock + GACHA490_CLAIM_SEC};
+        GACHA490.lastClaimT = GACHA490.clock;
+        gachaNetSend490(GACHA490_PREFIX + ' USE ' + st.mid);
+      }
+      if(!GACHA490.myClaim && !gachaBusy490(st.mid) && typeof MP !== 'undefined' && MP.phase === 'joined') gachaClaim490(st.mid);
+      if(gachaSig490() !== GACHA490.sig) renderGacha490();
+    }
+  }
+}
+/* ---------- 描画（酒場） ---------- */
+function drawGachaMachine490(mc){
+  var pt = tavernPt(mc.x, mc.y);
+  groundShadow(pt[0], pt[1] + 4, 42, 8);
+  var im = IMG[mc.img], SH = 132;
+  if(imgOk(im)){ var SW = SH * (im.naturalWidth || im.width) / (im.naturalHeight || im.height); ctx.drawImage(im, pt[0] - SW/2, pt[1] + 6 - SH, SW, SH); }
+  else {
+    ctx.fillStyle = '#5d4230'; ctx.fillRect(pt[0] - 30, pt[1] - 62, 60, 62);
+    ctx.fillStyle = 'rgba(160,200,255,0.75)'; ctx.beginPath(); ctx.arc(pt[0], pt[1] - 84, 26, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#c9a227'; ctx.lineWidth = 2; ctx.stroke();
+  }
+  ctx.fillStyle = '#ffe98a'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(mc.name, pt[0], pt[1] - SH - 6);
+  var b = (typeof MP !== 'undefined' && MP.phase === 'joined') ? gachaBusy490(mc.id) : null;
+  if(b){
+    ctx.fillStyle = '#a33a3d'; ctx.fillRect(pt[0] - 26, pt[1] - SH - 32, 52, 16);
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 11px sans-serif';
+    ctx.fillText('使用中', pt[0], pt[1] - SH - 20);
+  }
+  ctx.textAlign = 'left';
+}
+function drawGachaSign490(mc){
+  var pt = tavernPt(mc.sign.x, mc.sign.y);
+  groundShadow(pt[0], pt[1] + 3, 20, 5);
+  ctx.fillStyle = '#4a3826';
+  ctx.fillRect(pt[0] - 17, pt[1] - 14, 5, 16); ctx.fillRect(pt[0] + 12, pt[1] - 14, 5, 16);
+  ctx.fillStyle = '#7d5f3e'; ctx.fillRect(pt[0] - 31, pt[1] - 60, 62, 46);
+  ctx.strokeStyle = '#4a3826'; ctx.lineWidth = 2; ctx.strokeRect(pt[0] - 31, pt[1] - 60, 62, 46);
+  ctx.fillStyle = '#f2ead2'; ctx.fillRect(pt[0] - 26, pt[1] - 55, 52, 36);
+  ctx.fillStyle = '#3a2a18'; ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('順番に', pt[0], pt[1] - 40);
+  ctx.fillText('並ぼう', pt[0], pt[1] - 25);
+  ctx.textAlign = 'left';
+}
+function drawGachaLanes490(){
+  GACHA_MACHINES490.forEach(function(mc){
+    var L = mc.lane;
+    var p1 = tavernPt(L.x1, L.y1), p2 = tavernPt(L.x2, L.y1), p3 = tavernPt(L.x2, L.y2), p4 = tavernPt(L.x1, L.y2);
+    ctx.fillStyle = 'rgba(255,217,77,0.07)';
+    ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.lineTo(p3[0], p3[1]); ctx.lineTo(p4[0], p4[1]); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,217,77,0.38)'; ctx.lineWidth = 1.5;
+    if(ctx.setLineDash) ctx.setLineDash([6, 5]);
+    ctx.stroke();
+    if(ctx.setLineDash) ctx.setLineDash([]);
+  });
+}
+loadImg('gacha_a', 'assets/img/gacha_a.webp'); /* 記録490：星詠みのガチャ。絵は bundles/img28.js に収録 */
+loadImg('gacha_b', 'assets/img/gacha_b.webp'); /* 記録490：召喚・魔道具ガチャ。絵は bundles/img28.js に収録 */
+document.getElementById('btnGachaClose').addEventListener('click', closeGacha490);
+document.getElementById('btnGachaClose').addEventListener('pointerdown', function(e){ e.preventDefault(); closeGacha490(); });
+document.getElementById('gachaBody').addEventListener('click', function(e){
+  var t = e.target;
+  while(t && !(t.dataset && t.dataset.gspin)) t = t.parentNode;
+  if(t) gachaSpin490();
+});
+/* ---------- 状態異常回復草（アイテムとしての受け口） ---------- */
+function anyParalyzed490(){ return party().some(function(m){ return (m.paralyzeT || 0) > 0 && !m.down; }); }
+function anyAsleep490(){ return party().some(function(m){ return (m.sleepT || 0) > 0 && !m.down; }); }
+function useCleanseHerbOn490(kind, field){
+  var m = memberByKind(kind);
+  if(!m || !G) return;
+  var inv = field === 'paralyzeT' ? 'parals' : 'wakes';
+  var label = field === 'paralyzeT' ? '麻痺' : '眠り';
+  if((G[inv] || 0) <= 0 || m.down || !((m[field] || 0) > 0)) return;
+  G[inv]--; saveItems();
+  m[field] = 0; /* cleanseMember478 と同じフィールド名で解除する受け口（記録478の浄化仕様に接続） */
+  sfx('potion');
+  addFloat(m.x, m.y - 34, label + 'が治った', '#a5e893');
+  setMsg(m.name + 'の' + label + 'が治った');
+  closePotionPicker();
+}
+
 window.__BR = { get G(){ return G; }, IMG:IMG, freshGame:freshGame, step:step, enterBoss:enterBoss, gateHit:gateHit, GATE_TRIG:GATE_TRIG, knightDown:knightDown,
   hurtMember:hurtMember, hitEnemy:hitEnemy, attackIsMagic:attackIsMagic, memberAtkBase:memberAtkBase, allocMdefOf:allocMdefOf, groundImg: groundImg, groundPaintingFor: groundPaintingFor, ensureImgBundle: ensureImgBundle, loadProgress: loadProgress, LOAD_KEYS: LOAD_KEYS, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, GATE4:GATE4, GATE4_BACK:GATE4_BACK, SEKIMON:SEKIMON, SENTRY:SENTRY, startSentryDialog:startSentryDialog, spawnRoadMobs:spawnRoadMobs, TREES4:TREES4, PROPS4:PROPS4, TREES_P:TREES_P, TCOLS4:TCOLS4, GATE5:GATE5, GATE5_BACK:GATE5_BACK, CAPITAL_GATE:CAPITAL_GATE, spawnCapitalMobs:spawnCapitalMobs, TREES5:TREES5, PROPS5:PROPS5, separateParty:separateParty, MOB_TYPES:MOB_TYPES, MOB_SPR:MOB_SPR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, PLAZA_GATE:PLAZA_GATE, PLAZA_BACK:PLAZA_BACK, TAVERN_DOOR:TAVERN_DOOR, FOUNTAIN:FOUNTAIN, TAVERN_NPC:TAVERN_NPC, TAVERN_W:TAVERN_W, TAVERN_H:TAVERN_H, enterTavern:enterTavern, exitTavern:exitTavern, TAVERN_ENTRY:TAVERN_ENTRY, TAVERN_GEOM:TAVERN_GEOM, plazaBldBlocked:plazaBldBlocked, wallBlocksFor:wallBlocksFor, startTavernDialog:startTavernDialog, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, startLatekoWarpDialog:startLatekoWarpDialog, openWarpChoice:openWarpChoice, warpChoose:warpChoose, advChoose:advChoose, openAdvChoice:openAdvChoice, eligibleAdvMember:eligibleAdvMember, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, customSave:customSave, customDef:customDef, selectCustomChibi:selectCustomChibi, registerCustomChibi:registerCustomChibi, chooseCustomClass:chooseCustomClass, verifyPetgenImage:verifyPetgenImage, verifyPetgenFull:verifyPetgenFull, customSheetFromFile:customSheetFromFile, customFlipX:customFlipX, presetFlipX:presetFlipX, onCustomFile:onCustomFile, customReg:customReg, CUSTOM_KEY:CUSTOM_KEY, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack, FINISHERS:FINISHERS, stepFinSeq:stepFinSeq, castFinSero:castFinSero, stepRainSeq:stepRainSeq, SERO_RAIN_TOTAL:SERO_RAIN_TOTAL, SERO_ABYSS_P:SERO_ABYSS_P, SERO_ABYSS_DMG:SERO_ABYSS_DMG, bossBodyRed:bossBodyRed, bossAtkMul:bossAtkMul, bossStateLabels:bossStateLabels, readingOrder:readingOrder, drawBossOverlay:drawBossOverlay, LEAVE_REASONS:LEAVE_REASONS, leavePartyForPlaza:leavePartyForPlaza, rejoinPartyFromPlaza:rejoinPartyFromPlaza, REJOIN_LINES:REJOIN_LINES, spendLate:spendLate, getLate:getLate, AREA_W:AREA_W, AREA_H:AREA_H, PLAZA_BUILDINGS:PLAZA_BUILDINGS, ONLINE_GATE:ONLINE_GATE, shopDoor:shopDoor, shopState:shopState, openShop:openShop, closeShop:closeShop, renderShop:renderShop, buyItem:buyItem, buyWeapon:buyWeapon, buyArmor:buyArmor, SHOP_WEAPONS:SHOP_WEAPONS, ARMORS:ARMORS, SHOP_SAVE:SHOP_SAVE, armorOf:armorOf, applyArmor:applyArmor, equipArmor:equipArmor, allWeapons:allWeapons, isShopWeapon:isShopWeapon, POTION_MAX:POTION_MAX, ANTIDOTE_MAX:ANTIDOTE_MAX, applyPoison:applyPoison, stepPoison:stepPoison, useAntidoteOn:useAntidoteOn, anyPoisoned:anyPoisoned, innState:innState, openInn:openInn, closeInn:closeInn, makeTransferCode:makeTransferCode, applyTransferCode:applyTransferCode, TRANSFER_KEYS:TRANSFER_KEYS, areaHudName:areaHudName, AREA_HUD_NAMES:AREA_HUD_NAMES, AREA_REC_LV:AREA_REC_LV, areaRecLv:areaRecLv, stepPlazaAnimals:stepPlazaAnimals, makePlazaAnimals:makePlazaAnimals, BIRD_PERCHES:BIRD_PERCHES, MP:MP, mpTick:mpTick, mpCurArea:mpCurArea, mpConnect:mpConnect, mpJoin:mpJoin, mpLeave:mpLeave, mpSendChat:mpSendChat, mpLogPush:mpLogPush, mpOpenPrompt:mpOpenPrompt, mpClosePrompt:mpClosePrompt, mpCancelPrompt:mpCancelPrompt, mpHandleMsg:mpHandleMsg, mpAddPeer:mpAddPeer, mpPeerList:mpPeerList, drawPeer:drawPeer, mpMyAvatar:mpMyAvatar, MP_PRESETS:MP_PRESETS, mpSendPreset:mpSendPreset, MP_CUSTOM:MP_CUSTOM, get MP_ORDER(){ return MP_ORDER; }, MP_ORDER_KEY:MP_ORDER_KEY, MP_CUSTOM_MAX:MP_CUSTOM_MAX, MP_CUSTOM_LEN:MP_CUSTOM_LEN, MP_CUSTOM_KEY:MP_CUSTOM_KEY, mpCustomSaveAt:mpCustomSaveAt, mpCustomDeleteAt:mpCustomDeleteAt, mpToggleCustomPanel:mpToggleCustomPanel, get MP_CUSTOM_OPEN(){ return MP_CUSTOM_OPEN; }, RD:RD, enterRaid:enterRaid, exitRaid:exitRaid, enterRaidField:enterRaidField, isRaid:isRaid, RAID_FIELDS:RAID_FIELDS, RAID_NEXT:RAID_NEXT, raidRevive:raidRevive, RAID_EXIT:RAID_EXIT, weaponDispName:weaponDispName, weaponDispDesc:weaponDispDesc, skillDefFor:skillDefFor, playerSkillDef:playerSkillDef, MAGIC_WEAPON_NAMES:MAGIC_WEAPON_NAMES, cleanAlphaBorder:cleanAlphaBorder, npcCleanImg:npcCleanImg, castlePlaceParty:castlePlaceParty, CASTLE_TOASTER:CASTLE_TOASTER, pokeToaster:pokeToaster, GROUP_PRESETS:GROUP_PRESETS, groupPresetUnlocked:groupPresetUnlocked, castleDims:castleDims, cW:cW, cH:cH, THRONE_W:THRONE_W, THRONE_H:THRONE_H, mpFinCast:mpFinCast, raidOnState:raidOnState, stepRaidSync:stepRaidSync, drawRaidBoss:drawRaidBoss, raidTetherLimit:raidTetherLimit, tavernInfoState:tavernInfoState, openTavernInfo:openTavernInfo, closeTavernInfo:closeTavernInfo, tavernInfoHtml:tavernInfoHtml, loadBossBest:loadBossBest, recordBossClear:recordBossClear, fmtFightTime:fmtFightTime, BOSS_BEST_KEY:BOSS_BEST_KEY, TAVERN_PATRONS:TAVERN_PATRONS, TAVERN_RUMORS:TAVERN_RUMORS, LEGEND_RECORDS:LEGEND_RECORDS, startPatronDialog:startPatronDialog, tavernResolve:tavernResolve, TAVERN_TABLES:TAVERN_TABLES, TAVERN_BARRELS:TAVERN_BARRELS, TAVERN_BOARD:TAVERN_BOARD, tavernCamUpdate:tavernCamUpdate, drawSignGlyph:drawSignGlyph, collide:collide, desiredBgm:desiredBgm, syncSceneBgm:syncSceneBgm, SCENE_KEYS:SCENE_KEYS, SCENE_PARTS:SCENE_PARTS, ensureSceneTrack:ensureSceneTrack, decodeSceneBuf:decodeSceneBuf, HUT_BODY:HUT_BODY, hutResolve:hutResolve, HUT_PROPS:HUT_PROPS, gateState:gateState, openGateChoice:openGateChoice, gateChoose:gateChoose, innRest:innRest, INN_REST_COST:INN_REST_COST, gainPartyXp:gainPartyXp, xpNext:xpNext, LV_CAP:LV_CAP, LEVELS:LEVELS, LEVEL_BAK_KEY:LEVEL_BAK_KEY, parseLevels:parseLevels, levelScore:levelScore, saveLevels:saveLevels, levelOf:levelOf, allocStat:allocStat, respecAlloc:respecAlloc, allocCritRate:allocCritRate, allocCdrRate:allocCdrRate, applyLevelStats:applyLevelStats, MOB_XP:MOB_XP, ITEMS_KEY:ITEMS_KEY, saveItems:saveItems, loadItems:loadItems, bossDie:bossDie, SMITH:SMITH, smithLevel:smithLevel, smithUpgrade:smithUpgrade, smithBonusOf:smithBonusOf, SMITH_COSTS:SMITH_COSTS, WEAPONS:WEAPONS, armorClassOf:armorClassOf, weaponClassOf:weaponClassOf, armorDefOf:armorDefOf, shopWeaponFor:shopWeaponFor, ARMORS:ARMORS, SHOP_WEAPONS:SHOP_WEAPONS, buyArmor:buyArmor, shopState:shopState, renderShop:renderShop, openShop:openShop, spirePowerLv:spirePowerLv, stepBossAdds:stepBossAdds, BOSS_ADD_PROFILE:BOSS_ADD_PROFILE, bossAddProfile:bossAddProfile, hitBossAdd:hitBossAdd, nearestBossAdd:nearestBossAdd, currentFocusPoint:currentFocusPoint, FIELD_INNS:FIELD_INNS, fieldInnFor:fieldInnFor, fieldInnObj:fieldInnObj, startFieldInn:startFieldInn, stepInnKeeper:stepInnKeeper, fieldInnObj:fieldInnObj, INN_KEEPER_LINES:INN_KEEPER_LINES, HUT_BED:HUT_BED, bossBufLoad:bossBufLoad, trimSceneBufs:trimSceneBufs, drawFieldInn:drawFieldInn, drawFieldInnKeeper:drawFieldInnKeeper, canFly:canFly, setAir:setAir, airborne:airborne, stepFlight:stepFlight, fireEnemyBolt:fireEnemyBolt, stepEprojs:stepEprojs, flightAreaBlocked:flightAreaBlocked, spawnMob:spawnMob, stepMobs:stepMobs, stepBossEntity:stepBossEntity, bossActive:bossActive, bossEverDown:bossEverDown, saveProgress:saveProgress, loadProgressRaw:loadProgressRaw, restoreProgress:restoreProgress, PROGRESS_KEY:PROGRESS_KEY, BOSS_RESPAWN_MS:BOSS_RESPAWN_MS, recordBossClear:recordBossClear, companionSay:companionSay, stepChatter:stepChatter, SUSHI_SEQ467:SUSHI_SEQ467, SUSHI_GAP467:SUSHI_GAP467, SUSHI_INTERVAL467:SUSHI_INTERVAL467, startSushiSeq467:startSushiSeq467, stepSushiSeq467:stepSushiSeq467, sushiTrioFourth467:sushiTrioFourth467, /* 記録467 */ CHAT_LINES:CHAT_LINES, COMMON_CHAT_LINES:COMMON_CHAT_LINES, RARE_CHAT_LINES:RARE_CHAT_LINES, chatCandidates:chatCandidates, auRebuild:auRebuild, auResume:auResume, killMob:killMob, fireProjectile:fireProjectile, stepProjectiles:stepProjectiles, stepBoomerangProj:stepBoomerangProj, stepCompanion:stepCompanion, bossCompanion:bossCompanion, deployCircle:deployCircle, stepPoison:stepPoison, stepSkills:stepSkills, stepMonster:stepMonster, npcAutoSlash:npcAutoSlash, castHealManual:castHealManual, addLate:addLate, dataUriToAB:dataUriToAB, alertCallout:alertCallout, ALERT_LINES:ALERT_LINES, spokenName:spokenName, GATE_A:GATE_A, GATE_A_BACK:GATE_A_BACK, GATE_B:GATE_B, GATE_B_BACK:GATE_B_BACK, spawnFieldAMobs:spawnFieldAMobs, spawnFieldBMobs:spawnFieldBMobs, SERO_SPOT:SERO_SPOT, GATE_C:GATE_C, GATE_C_BACK:GATE_C_BACK, GATE_D:GATE_D, GATE_D_BACK:GATE_D_BACK, GATE_E:GATE_E, COHA_SPOT:COHA_SPOT, TOWER9:TOWER9, drawTowerBld:drawTowerBld, TOWER_GUARD:TOWER_GUARD, TOWER_GUARD_FLOAT:TOWER_GUARD_FLOAT, TOWER_GUARD_DX:TOWER_GUARD_DX, TOWER_GUARD_LINES:TOWER_GUARD_LINES, towerGuardSay:towerGuardSay, drawTowerGuard:drawTowerGuard, POISON_LINES:POISON_LINES, dualStrike:dualStrike, TOWER_DOOR_SKEY:TOWER_DOOR_SKEY, spawnForestMobs:spawnForestMobs, spawnTowerMobs:spawnTowerMobs, spawnTownMobs:spawnTownMobs, GATE_TOWN_BACK:GATE_TOWN_BACK, GATE_TOWN_NORTH:GATE_TOWN_NORTH, GATE11_N:GATE11_N, GATE11_S:GATE11_S, GATE12_N:GATE12_N, GATE12_S:GATE12_S, GATE13_N:GATE13_N, GATE13_S:GATE13_S, GATE13_E:GATE13_E, GATE17_W:GATE17_W, GATE18_W:GATE18_W, GATE_F:GATE_F, GATE19_E:GATE19_E, SPRING_SPOT:SPRING_SPOT, RUPII_SPOT:RUPII_SPOT, drawSpring:drawSpring, /* 記録427 */ GATE18_E:GATE18_E, GATE20_W:GATE20_W, NOKA_SPOT:NOKA_SPOT, MONUMENT20_SPOT:MONUMENT20_SPOT, BOSS_STAGE20:BOSS_STAGE20, TORCHES20:TORCHES20, drawRoadMonument:drawRoadMonument, drawGateAt:drawGateAt, /* 記録449 */ /* 記録433 */ RUPII_TRAIT:RUPII_TRAIT, rupiiTick:rupiiTick, startRupiiDialog:startRupiiDialog, rupiiEventApply:rupiiEventApply, startStandbySwapDialog:startStandbySwapDialog, standbyJoinApply472:standbyJoinApply472, /* 記録472 */ standbyKind:standbyKind, standbyMember:standbyMember, CASTLE_STANDBY_SPOT:CASTLE_STANDBY_SPOT, /* 記録432 */ NOKA_TRAIT:NOKA_TRAIT, nokaTick:nokaTick, startNokaDialog:startNokaDialog, nokaEventApply:nokaEventApply, standbyKinds:standbyKinds, standbyMembers:standbyMembers, standbyLeaveKind:standbyLeaveKind, castFinNoka:castFinNoka, stepNokaFinSeq:stepNokaFinSeq, critPierces:critPierces, NOKA_COUNTER_KEYS:NOKA_COUNTER_KEYS, NOKA_STEP_DUR:NOKA_STEP_DUR, NOKA_STEP_CD:NOKA_STEP_CD, NOKA_FIN_DMG:NOKA_FIN_DMG, /* 記録443 */ SOLDIER_SPOT:SOLDIER_SPOT, SOLDIERS_SPOT:SOLDIERS_SPOT, startSoldierDialog:startSoldierDialog, soldierChoose:soldierChoose, SOLDIER_CHOICE:SOLDIER_CHOICE, spawnArea17Mobs:spawnArea17Mobs, TREES17:TREES17, PROPS17:PROPS17, TREES18:TREES18, PROPS18:PROPS18, HMAP17:HMAP17, HMAP18:HMAP18, spawnArea19Mobs:spawnArea19Mobs, TREES19:TREES19, PROPS19:PROPS19, HMAP19:HMAP19, PROPS8:PROPS8, /* 記録427 */ spawnArea20Mobs:spawnArea20Mobs, TREES20:TREES20, PROPS20:PROPS20, HMAP20:HMAP20, /* 記録433 */ WRAITHKING_SPOT:WRAITHKING_SPOT, STELE_SPOT:STELE_SPOT, startSteleDialog:startSteleDialog, drawStele:drawStele, /* 記録429 */ spawnArea11Mobs:spawnArea11Mobs, spawnArea12Mobs:spawnArea12Mobs, spawnArea13Mobs:spawnArea13Mobs, TREES11:TREES11, TREES12:TREES12, TREES13:TREES13, PROPS11:PROPS11, PROPS12:PROPS12, PROPS13:PROPS13, GATE14_N:GATE14_N, GATE14_S:GATE14_S, GATE15_N:GATE15_N, GATE15_S:GATE15_S, GATE16_N:GATE16_N, GATE16_S:GATE16_S, WARP9:WARP9, WARP9B:WARP9B, WARP16:WARP16, spireWarpOpen:spireWarpOpen, spawnTower1Mobs:spawnTower1Mobs, spawnTower2Mobs:spawnTower2Mobs, spawnTower3Mobs:spawnTower3Mobs, TREES14:TREES14, TREES15:TREES15, TREES16:TREES16, PROPS14:PROPS14, PROPS15:PROPS15, PROPS16:PROPS16, healHurtSpecter:healHurtSpecter, circleHurtSpecters:circleHurtSpecters, /* 記録428 */ spectersNear:spectersNear, hitEnemy:hitEnemy, castReadingManual:castReadingManual, startReading:startReading, bossStateBarRect:bossStateBarRect, BOSS_BGM:BOSS_BGM, TREES10:TREES10, PROPS10:PROPS10, TREES8:TREES8, TREES9:TREES9, knightDown:knightDown, openStory:openStory, advanceStory:advanceStory, backStory:backStory, closeStory:closeStory, STORY_PAGES:STORY_PAGES, spawnCoinFx:spawnCoinFx, stepCoinFx:stepCoinFx, healCastOn:healCastOn, storySeen:storySeen, HUT_DOOR:HUT_DOOR, setCtrl:setCtrl, bossMusicState:bossMusicState, nextBossKind:nextBossKind, setNotice:setNotice, moveToward:moveToward, TREES2:TREES2, PROPS2:PROPS2, setBossAlwaysRespawn:setBossAlwaysRespawn, get BOSS_ALWAYS_RESPAWN(){ return BOSS_ALWAYS_RESPAWN; }, MIDBOSS_DEFS:MIDBOSS_DEFS, midbossActive:midbossActive, recordMidbossKill:recordMidbossKill, maybeSpawnMidboss:maybeSpawnMidboss, loadMidboss:loadMidboss, loadQuest:loadQuest, offerQuest:offerQuest, questTrackerText:questTrackerText, HELP_SECTIONS:HELP_SECTIONS, helpHtml:helpHtml, openHelp:openHelp, closeHelp:closeHelp, stepSpireBoss:stepSpireBoss, ARCHMAGE_SPOT:ARCHMAGE_SPOT, ARCHMAGE_IMG_KEYS:ARCHMAGE_IMG_KEYS, archmageSpriteKey:archmageSpriteKey, soldierSpriteKey:soldierSpriteKey, stepArchmageBoss:stepArchmageBoss, spawnMeteor:spawnMeteor, stepMeteors:stepMeteors, drawArchmageAtField:drawArchmageAtField, drawMeteors:drawMeteors, startSoldierReliefDialog:startSoldierReliefDialog, startSoldierWarningDialog:startSoldierWarningDialog, startSoldiersGroupDialog:startSoldiersGroupDialog, breakBarrier:breakBarrier, castBarrierBreak:castBarrierBreak, drawMagicCircle:drawMagicCircle, drawFlame:drawFlame, openPetRename:openPetRename, openHealPicker:openHealPicker, closeHealPicker:closeHealPicker, useHealOn:useHealOn, healPickState:healPickState, castTauntManual:castTauntManual, fireTaunt:fireTaunt, stepTaunt:stepTaunt, castHealManual:castHealManual, closePetRename:closePetRename, applyPetRename:applyPetRename, PET_NAME_KEY:PET_NAME_KEY, PET_CHOICE_KEY:PET_CHOICE_KEY, loadGraduates:loadGraduates, chosenGraduate:chosenGraduate, petCanAdventure:petCanAdventure, /* 記録458 */ petInField:petInField, buildHutPets:buildHutPets, stepHutPets:stepHutPets, openPetPick:openPetPick, chooseHutPet:chooseHutPet, petHutPet:petHutPet, NAME_META_KEY:NAME_META_KEY, NAME_COST:NAME_COST, loadNameMeta:loadNameMeta, nameChangeState:nameChangeState, nameDecided:nameDecided, maybePromptNameOnPlaza:maybePromptNameOnPlaza, openNameChange:openNameChange, applyNameChange:applyNameChange, openBedConfirm:openBedConfirm, openKaraoke:openKaraoke, closeKaraoke:closeKaraoke, stopKaraoke:stopKaraoke, toggleKaraoke:toggleKaraoke, karaokeLineAt:karaokeLineAt, LYRICS404:LYRICS404, LYRICS_OTO:LYRICS_OTO, KARAOKE_SONGS:KARAOKE_SONGS, selectKaraokeSong:selectKaraokeSong, curLyrics:curLyrics, KARAOKE_POS:KARAOKE_POS, BOOKSHELF_POS:BOOKSHELF_POS, MIRROR_POS:MIRROR_POS, HUT_EXIT_PT:HUT_EXIT_PT, loadWallShift:loadWallShift, setWallShift:setWallShift, coverShiftRect:coverShiftRect, castCtrlFinisher:castCtrlFinisher, finCastable:finCastable, finReady:finReady, skillReady:skillReady, stepNpcGuard:stepNpcGuard, stepTavernPatrons:stepTavernPatrons, kahaiRetreat:kahaiRetreat, KHAI_CHAT:KHAI_CHAT, KHAI_RUMORS:KHAI_RUMORS, areaNameLines:areaNameLines, rubyHtml:rubyHtml, drawImageContain:drawImageContain, closeBedConfirm:closeBedConfirm, bedSleepStart:bedSleepStart, drawSleepBlanket:drawSleepBlanket, memberAttack:memberAttack, weaponOf:weaponOf, castRewind:castRewind, rewindReady:rewindReady, rewindLeftMs:rewindLeftMs, rewindNeed:rewindNeed, REWIND_KEY:REWIND_KEY, BANK_KEY:BANK_KEY, CAMPAIGN_KEY:CAMPAIGN_KEY, CAMPAIGN_CODES:CAMPAIGN_CODES, loadCampaignUsed:loadCampaignUsed, saveCampaignUsed:saveCampaignUsed, campaignDef:campaignDef, grantCampaignReward:grantCampaignReward, openCampaign:openCampaign, closeCampaign:closeCampaign, redeemCampaign:redeemCampaign, loadBank:loadBank, bankDeposit:bankDeposit, bankWithdraw:bankWithdraw, renderRecords:renderRecords, openRecords:openRecords, SHELF:SHELF, BANK_SPOT:BANK_SPOT, gameOver:gameOver, ROOM_KEY:ROOM_KEY, ROOM_IMG_KEYS:ROOM_IMG_KEYS, loadRoom:loadRoom, setRoomPart:setRoomPart, clearRoomImage:clearRoomImage, roomImage:roomImage, openRoomOv:openRoomOv, renderRoomOv:renderRoomOv, MONITOR_POS:MONITOR_POS, FLOOR_THEMES:FLOOR_THEMES, WALL_THEMES:WALL_THEMES, FIRE_POS:FIRE_POS, NEST_POS:NEST_POS, NEST_SPOTS:NEST_SPOTS, drawFireplaceAt:drawFireplaceAt, pokeFireplace:pokeFireplace, ensureHutFurniture:ensureHutFurniture, IMG:IMG, HUT_DECOR_KEYS:HUT_DECOR_KEYS, openHutRoomOv:openHutRoomOv, closeHutRoomOv:closeHutRoomOv, hutRoomJoin:hutRoomJoin, hutRoomLeave:hutRoomLeave, mpCurArea:mpCurArea, drawPeer:drawPeer, openFriendOv:openFriendOv, closeFriendOv:closeFriendOv, renderFriendOv:renderFriendOv, friendRegister:friendRegister, friendLogin:friendLogin, friendLogout:friendLogout, friendAdd:friendAdd, openDmOv:openDmOv, closeDmOv:closeDmOv, sendDm:sendDm, acceptInvite:acceptInvite, openInviteOv:openInviteOv, FRIEND_KEY:FRIEND_KEY, friendCreds:friendCreds, loadReferral:loadReferral, referralTier:referralTier, referralTitleName:referralTitleName, titleBonusOn:titleBonusOn, claimReferral:claimReferral, toggleReferralTitle:toggleReferralTitle, grantReferralPet:grantReferralPet, REF_PET_FORM:REF_PET_FORM, REF_PET_STATS:REF_PET_STATS, referralBind:referralBind, referralMilestoneSend:referralMilestoneSend, HUT_W:HUT_W, HUT_H:HUT_H, get HUT_CAMX(){ return HUT_CAMX; }, get CASTLE_CAMX(){ return CASTLE_CAMX; }, castleCamTarget:castleCamTarget, castleOX:castleOX /* 記録448 */, stepCastleNpcs:stepCastleNpcs, CASTLE_CHAT_RATERARU463:CASTLE_CHAT_RATERARU463, CASTLE_CHAT_LATEKO463:CASTLE_CHAT_LATEKO463, /* 記録463 */ stepCastleStandbyChat464:stepCastleStandbyChat464, stepCastleStandbyWander472:stepCastleStandbyWander472, /* 記録472 */ STANDBY_CHAT_COMMON464:STANDBY_CHAT_COMMON464, STANDBY_CHAT_COHA464:STANDBY_CHAT_COHA464, standbyChatPool464:standbyChatPool464, /* 記録464 */ STANDBY_CHAT_RUPII468:STANDBY_CHAT_RUPII468, /* 記録468 */ CASTLE_TALKS465:CASTLE_TALKS465, CASTLE_TALK465:castleTalk465, stepCastleTalk465:stepCastleTalk465, castleTalkActive465:castleTalkActive465, /* 記録465 */ petNameOverride:petNameOverride, trickleSpawn:trickleSpawn, healAmountFor:healAmountFor, bossRespawnMs:bossRespawnMs, advUnlockedOf:advUnlockedOf, advActionMember:advActionMember, advLockedMember474:advLockedMember474, /* 記録474 */ castleStoryHint475:castleStoryHint475, /* 記録475 */ openMap479:openMap479, closeMap479:closeMap479, selectMapArea479:selectMapArea479, mapMarkers479:mapMarkers479, mapDetail479:mapDetail479, mapAreaName479:mapAreaName479, MAP_LAYOUT479:MAP_LAYOUT479, MAP_LINKS479:MAP_LINKS479, MAP_STATE479:MAP_STATE479, mapVisited479:mapVisited479, ensureVisited479:ensureVisited479, markVisited479:markVisited479, /* 記録479 */ gyutanFlightTarget477:gyutanFlightTarget477, gyutanSpinCast477:gyutanSpinCast477, stepGyutanSpin477:stepGyutanSpin477, gyutanSpinTargets477:gyutanSpinTargets477, GYUTAN_SPIN_R477:GYUTAN_SPIN_R477, GYUTAN_SPIN_CD477:GYUTAN_SPIN_CD477, GYUTAN_SPIN_MIN477:GYUTAN_SPIN_MIN477, GYUTAN_SPIN_MUL477:GYUTAN_SPIN_MUL477, GYUTAN_COVER_P477:GYUTAN_COVER_P477, GYUTAN_COVER_HP477:GYUTAN_COVER_HP477, GYUTAN_COVER_CD477:GYUTAN_COVER_CD477, /* 記録477 */ castCohaClone478:castCohaClone478, stepCohaClone478:stepCohaClone478, hurtCohaClone478:hurtCohaClone478, castFinCoha478:castFinCoha478, stepCohaRainSeq478:stepCohaRainSeq478, castFinRupii478:castFinRupii478, cleanseMember478:cleanseMember478, castRupiiRush478:castRupiiRush478, stepRupiiRush478:stepRupiiRush478, nokaTorchCast478:nokaTorchCast478, stepNokaTorch478:stepNokaTorch478, nokaTorchTarget478:nokaTorchTarget478, drawCohaClone478:drawCohaClone478, COHA_CLONE_DUR478:COHA_CLONE_DUR478, COHA_CLONE_CD478:COHA_CLONE_CD478, COHA_RAIN_TOTAL478:COHA_RAIN_TOTAL478, RUPII_FIN_HEAL478:RUPII_FIN_HEAL478, RUPII_FIN_INVULN478:RUPII_FIN_INVULN478, RUPII_RUSH_DUR478:RUPII_RUSH_DUR478, RUPII_RUSH_CD478:RUPII_RUSH_CD478, RUPII_RUSH_SPEED_MUL478:RUPII_RUSH_SPEED_MUL478, RUPII_REVIVE_MIN478:RUPII_REVIVE_MIN478, RUPII_REVIVE_MAX478:RUPII_REVIVE_MAX478, NOKA_TORCH_CD478:NOKA_TORCH_CD478, NOKA_TORCH_MUL478:NOKA_TORCH_MUL478, NOKA_TORCH_RANGE478:NOKA_TORCH_RANGE478, skillSay478:skillSay478, SKILL_DESC478:SKILL_DESC478, playerSkillDesc478:playerSkillDesc478, /* 記録478 */ petCry:petCry, MON_CRIES:MON_CRIES, openFleeConfirm:openFleeConfirm, closeFleeConfirm:closeFleeConfirm, maouPresetUnlocked:maouPresetUnlocked, presetListForPicker:presetListForPicker, drawAdvAura:drawAdvAura, ADV_JOBS:ADV_JOBS, advJobOf:advJobOf, advJobIdOf:advJobIdOf, advDefOf:advDefOf, advBranchesFor:advBranchesFor, startAdvCeremony:startAdvCeremony, openAdvDecide:openAdvDecide, openAdvInfo:openAdvInfo, closeAdvInfo:closeAdvInfo, fleeBoss:fleeBoss, useSeal:useSeal, SEAL_MAX:SEAL_MAX, isAdvanced:isAdvanced, ADV_LV:ADV_LV, roleLabel:roleLabel, rangeTagFor:rangeTagFor, applyWeapon:applyWeapon, bossStateLabels2:bossStateLabels, enterHut:enterHut, exitHut:exitHut, startDash:startDash, endDash:endDash, dashJump:dashJump, dashDamage:dashDamage, drawDash:drawDash, DASH_CHAT:DASH_CHAT, DASH_CHAT_COMMON:DASH_CHAT_COMMON, dashChatLine:dashChatLine, DASH_SONG_SEC:DASH_SONG_SEC, FILE_ONCE_KEYS:FILE_ONCE_KEYS, DASH_GYU_JUMP_P:DASH_GYU_JUMP_P, DASH_FLY_DIV:DASH_FLY_DIV, DASH_GROUND_DIV:DASH_GROUND_DIV, /* 記録419 */ bossFileSync:bossFileSync, DASH_LEN:DASH_LEN, DASH_SPEED:DASH_SPEED, DASH_XP_RATE:DASH_XP_RATE, DASH_IMG_KEYS:DASH_IMG_KEYS, DASH_IMG13_KEYS:DASH_IMG13_KEYS, DASH_IMG16_KEYS:DASH_IMG16_KEYS, /* 記録446 */ dashMemberPos:dashMemberPos, DASH_RX:DASH_RX, memberByKind:memberByKind, NOKA_COUNTER_DUR:NOKA_COUNTER_DUR, /* 記録447 */ dashRupiiImg:dashRupiiImg, DASH_RUPII_KEYS:DASH_RUPII_KEYS, /* 記録434 */ dashNokaImg488:dashNokaImg488, DASH_NOKA_KEYS:DASH_NOKA_KEYS, /* 記録488 */ dashSeroImg:dashSeroImg, DASH_SERO_KEYS:DASH_SERO_KEYS, /* 記録440 */ dashSeroKeys:dashSeroKeys, DASH_SERO_ADV_KEYS:DASH_SERO_ADV_KEYS, /* 記録442 */ CIRCLE21:CIRCLE21, GATE21_S:GATE21_S, spawnArea21Mobs:spawnArea21Mobs, stepCircle21:stepCircle21, circle21Alive:circle21Alive, spawnFromCircle21:spawnFromCircle21, CIRCLE21_CAP:CIRCLE21_CAP, CIRCLE21_POOL:CIRCLE21_POOL, startStampedeEvent:startStampedeEvent, stampedeEventApply:stampedeEventApply, startStampedeReportDialog:startStampedeReportDialog, stampedeReportApply:stampedeReportApply, wraithkingEverDown:wraithkingEverDown, wraithkingEngaged:wraithkingEngaged, road20GateSealed:road20GateSealed, nokaJoinOpen:nokaJoinOpen, /* 記録448 */ fieldBossBgmKind:fieldBossBgmKind, wardenEngaged:wardenEngaged, /* 記録453 */ /* 記録445 */ COHA_DELIVERY_JOIN_LINES444:COHA_DELIVERY_JOIN_LINES444, TREES21:TREES21, PROPS21:PROPS21, HMAP21:HMAP21, TCOLS21:TCOLS21, TROWS21:TROWS21, /* 記録444 */ GATE_IMG_KEYS:GATE_IMG_KEYS, GATE449_IMG_KEYS:GATE449_IMG_KEYS, /* 記録449 */ RUPII_IMG_KEYS:RUPII_IMG_KEYS, /* 記録450 */ PET_SPR451:PET_SPR451, PET451_IMG_KEYS:PET451_IMG_KEYS, petSpriteKey:petSpriteKey, /* 記録451 */ PET_TRAIT:PET_TRAIT, petTraitTick:petTraitTick, petIsSpirit:petIsSpirit, PET_FIN_CD:PET_FIN_CD, PET_INK_DUR:PET_INK_DUR, PET_INK_MISS:PET_INK_MISS, /* 記録452 */ PET_ZOMBIE_REVIVE_SEC:PET_ZOMBIE_REVIVE_SEC, /* 記録454 */ PRIEST471_KIND:PRIEST471_KIND, spawnBossPriest471:spawnBossPriest471, stepBossPriest471:stepBossPriest471, bossPriestAlive471:bossPriestAlive471, priestHealAmount471:priestHealAmount471, PRIEST471_HEAL_CD:PRIEST471_HEAL_CD, PRIEST471_HEAL_RATE:PRIEST471_HEAL_RATE, PRIEST471_HEAL_MIN:PRIEST471_HEAL_MIN, PRIEST471_MAX_JOINS:PRIEST471_MAX_JOINS, GOATBISHOP471_IMG_KEYS:GOATBISHOP471_IMG_KEYS, /* 記録471 */ PRIEST455_IMG_KEYS:PRIEST455_IMG_KEYS, /* 記録455 */ FIST456_IMG_KEYS:FIST456_IMG_KEYS, /* 記録456 */ WARRIOR457_IMG_KEYS:WARRIOR457_IMG_KEYS, /* 記録457 */ MAGE459_IMG_KEYS:MAGE459_IMG_KEYS, /* 記録459 */ IMG_BUNDLE_CFG:IMG_BUNDLE_CFG, IMG_BUNDLE_STATE:IMG_BUNDLE_STATE, IMG_BUNDLE_KEYS:IMG_BUNDLE_KEYS, healBrokenImages480:healBrokenImages480, imgHealKey480:imgHealKey480, IMG_HEAL480_TRIES:IMG_HEAL480_TRIES, iconSet480:iconSet480, /* 記録480 */ bossLines481:bossLines481, rotMember481:rotMember481, bossBubbleMember481:bossBubbleMember481, DASH_GX:DASH_GX, /* 記録481 */ bossHealHurt482:bossHealHurt482, npcHealBoss482:npcHealBoss482, stepWraithkingBoss482:stepWraithkingBoss482, /* 記録482 */ WK_BOLT_DMG483:WK_BOLT_DMG483, WK_BOLT2_DMG483:WK_BOLT2_DMG483, WK_BOLT2_CHANCE483:WK_BOLT2_CHANCE483, WK_DEATH_INTERVAL483:WK_DEATH_INTERVAL483, WK_DEATH_TELEGRAPH483:WK_DEATH_TELEGRAPH483, WK_DEATH_CHANCE483:WK_DEATH_CHANCE483, WK_DEATH_RESIST483:WK_DEATH_RESIST483, wraithkingPowerLv483:wraithkingPowerLv483, startWraithDeath483:startWraithDeath483, resolveWraithDeath483:resolveWraithDeath483, stepWraithDeath483:stepWraithDeath483, /* 記録483 */ galdPlus484:galdPlus484, /* 記録484 */ galdQuestState485:galdQuestState485, galdBriefingLines485:galdBriefingLines485, galdBriefingClosing485:galdBriefingClosing485, startGaldBriefing485:startGaldBriefing485, startGaldRebrief485:startGaldRebrief485, openGaldAsk485:openGaldAsk485, closeGaldAsk485:closeGaldAsk485, galdAskChoose485:galdAskChoose485, GALD_ASK485:GALD_ASK485, TENT485_SPOT:TENT485_SPOT, TENT485_IMG_KEYS:TENT485_IMG_KEYS, drawTent485:drawTent485, startTentInn485:startTentInn485, nokaJoinSequence485:nokaJoinSequence485, stepDepart485:stepDepart485, /* 記録485 */ GATE23_W:GATE23_W, GATE23_E:GATE23_E, GATE24_W:GATE24_W, GATE24_E:GATE24_E, GATE25_W:GATE25_W, FLAMEFIST25_SPOT:FLAMEFIST25_SPOT, FLAMEFIST486_IMG_KEYS:FLAMEFIST486_IMG_KEYS, spawnArea23Mobs:spawnArea23Mobs, spawnArea24Mobs:spawnArea24Mobs, spawnArea25Mobs:spawnArea25Mobs, stepFlamefistBoss486:stepFlamefistBoss486, flamefistSpriteKey486:flamefistSpriteKey486, drawFlamefistAtField486:drawFlamefistAtField486, galdReportLines486:galdReportLines486, startGaldReport486:startGaldReport486, galdStage486:galdStage486, galdStageForRecord486:galdStageForRecord486, galdClears486:galdClears486, galdPlus1Lines486:galdPlus1Lines486, startGaldPlus1Scene486:startGaldPlus1Scene486, nokaJoinTalkLines486:nokaJoinTalkLines486, /* 記録486 */ ROYALE483_BASE_LV:ROYALE483_BASE_LV, ROYALE483_CORE_LV:ROYALE483_CORE_LV, ROYALE483_CERT_CHANCE:ROYALE483_CERT_CHANCE, ROYALE483_ENGAGE_R:ROYALE483_ENGAGE_R, ROYALE483_MAX_ACTIVE:ROYALE483_MAX_ACTIVE, ROYALE489_MAX_ACTIVE:ROYALE489_MAX_ACTIVE, /* 記録489 */ ROYALE483_PARTIES:ROYALE483_PARTIES, ROYALE483_CORE_NAMES:ROYALE483_CORE_NAMES, ROYALE_DIALOG483_FIRST:ROYALE_DIALOG483_FIRST, ROYALE_DIALOG483_REMATCH:ROYALE_DIALOG483_REMATCH, GATE19_N:GATE19_N, GATE22_S:GATE22_S, CRYSTAL22_SPOT:CRYSTAL22_SPOT, CRYSTAL483_IMG_KEYS:CRYSTAL483_IMG_KEYS, spawnArea22Mobs:spawnArea22Mobs, spawnRoyale483:spawnRoyale483, stepRoyale483:stepRoyale483, royaleGuarded483:royaleGuarded483, royaleCrystalBroken483:royaleCrystalBroken483, royaleVictory483:royaleVictory483, destroyCrystal483:destroyCrystal483, rupiiReviveCd483:rupiiReviveCd483, rupiiRushDur483:rupiiRushDur483, nokaEvadeBase483:nokaEvadeBase483, nokaCounterMul483:nokaCounterMul483, nokaTorchCd483:nokaTorchCd483, TREES22:TREES22, PROPS22:PROPS22, HMAP22:HMAP22, /* 記録483 */ readingCircleFor:readingCircleFor, READING_CIRCLE_MAX_R:READING_CIRCLE_MAX_R, bossLabelDrawText:bossLabelDrawText, countQuestKill:countQuestKill, /* 記録425・426 */ drawTextNorm:drawTextNorm, wrapText:wrapText, /* 記録431 */ meteorQuestState:meteorQuestState, meteorQuestUnlocked:meteorQuestUnlocked, meteorQuestEligible:meteorQuestEligible, startMeteorQuestDialog:startMeteorQuestDialog, openMeteorChoice:openMeteorChoice, closeMeteorChoice:closeMeteorChoice, meteorChoose:meteorChoose, METEOR_CHOICE:METEOR_CHOICE, startTimeRewindFx:startTimeRewindFx, /* 記録423 */ /* 記録421 */ /* 記録420 */ get DASH(){ return (typeof G !== 'undefined' && G) ? G.dash : null; },
   drawCastleWallTrim:drawCastleWallTrim, drawCastleFloorInlay:drawCastleFloorInlay, drawCastleRunner:drawCastleRunner, drawCastleLightPools:drawCastleLightPools, drawCastleGarland:drawCastleGarland, drawCastleGargoyle:drawCastleGargoyle, drawCastleTreasure:drawCastleTreasure, drawCastleThroneSteps:drawCastleThroneSteps, drawCastleCrystalStrings:drawCastleCrystalStrings, drawCastleRoom:drawCastleRoom, castlePt:castlePt,
   drawTavernWallTrim:drawTavernWallTrim, drawTavernMenuBoard:drawTavernMenuBoard, drawTavernPoster:drawTavernPoster, drawTavernMugRack:drawTavernMugRack, drawTavernMantel:drawTavernMantel, drawTavernCounterDetail:drawTavernCounterDetail, drawTavernStage:drawTavernStage, drawTavernLantern:drawTavernLantern, drawTavernLanterns:drawTavernLanterns, drawTavernRugPattern:drawTavernRugPattern, drawTavernCrates:drawTavernCrates, drawTavernSacks:drawTavernSacks, drawTavernRoom:drawTavernRoom, tavernPt:tavernPt,
-  drawHutBunting:drawHutBunting, drawHutWindowDressing:drawHutWindowDressing, drawHutRugPattern:drawHutRugPattern, drawHutClothesRack:drawHutClothesRack, drawHutFullMirror:drawHutFullMirror, drawHutSewingBasket:drawHutSewingBasket, drawHutFloorLamp:drawHutFloorLamp, drawHutPlant:drawHutPlant, drawHutRoom:drawHutRoom, hutPt:hutPt };
+  drawHutBunting:drawHutBunting, drawHutWindowDressing:drawHutWindowDressing, drawHutRugPattern:drawHutRugPattern, drawHutClothesRack:drawHutClothesRack, drawHutFullMirror:drawHutFullMirror, drawHutSewingBasket:drawHutSewingBasket, drawHutFloorLamp:drawHutFloorLamp, drawHutPlant:drawHutPlant, drawHutRoom:drawHutRoom, hutPt:hutPt, GACHA490_PRICE:GACHA490_PRICE, GACHA490_BONUS_CAP:GACHA490_BONUS_CAP, GACHA490_NEAR_PX:GACHA490_NEAR_PX, GACHA490_FRONT_PX:GACHA490_FRONT_PX, GACHA490_PREFIX:GACHA490_PREFIX, GACHA490_IMG_KEYS:GACHA490_IMG_KEYS, GACHA_MACHINES490:GACHA_MACHINES490, GACHA_TABLE490:GACHA_TABLE490, get GACHA_SAVE490(){ return GACHA_SAVE490; }, get gachaState490(){ return gachaState490; }, get GACHA490(){ return GACHA490; }, gachaMachine490:gachaMachine490, gachaCount490:gachaCount490, gachaAlloc490:gachaAlloc490, gachaSave490:gachaSave490, potionCap490:potionCap490, antidoteCap490:antidoteCap490, paralCap490:paralCap490, wakeCap490:wakeCap490, gachaRoll490:gachaRoll490, gachaApplyPrize490:gachaApplyPrize490, gachaCanSpin490:gachaCanSpin490, gachaQueueState490:gachaQueueState490, gachaBusy490:gachaBusy490, tryOpenGacha490:tryOpenGacha490, openGacha490:openGacha490, closeGacha490:closeGacha490, gachaSpin490:gachaSpin490, gachaOnMpChat490:gachaOnMpChat490, gachaNetFlush490:gachaNetFlush490, useCleanseHerbOn490:useCleanseHerbOn490, anyParalyzed490:anyParalyzed490, anyAsleep490:anyAsleep490, drawGachaMachine490:drawGachaMachine490, drawGachaSign490:drawGachaSign490, drawGachaLanes490:drawGachaLanes490, allocAtkOf:allocAtkOf, allocDefOf:allocDefOf /* 記録490 */ };
 </script>
 </body>
 </html>
