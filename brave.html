@@ -7126,7 +7126,8 @@ function castleTalkLines(){
   /* 城での世間話（進行度で変わる。記録342で討伐クエスト受注中の話題ローテーションと共用に切り出した） */
   var bb = loadBossBest(); var sets = [];
   if(bb.knight) sets = [
-    [{kind:'rateraru', name:'魔王らてらる', text:'黒騎士を退けたか\n王都への道は開けた　城下の様子を見てくるがよい'},
+    [{kind:'rateraru', name:'魔王らてらる', text:'黒騎士を退けたか\n王都への道は開けた'},
+    {kind:'rateraru', name:'魔王らてらる', text:'城下の様子を見てくるがよい'},
      {kind:'lateko', name:'魔王らて子', text:'らて子はねぇ　お城のまわりが静かになって\nほっとしたの♡'}],
     [{kind:'rateraru', name:'魔王らてらる', text:'無理はするな　困ったら城へ戻れ\n魔王城はいつでも開いているぞ'},
      {kind:'lateko', name:'魔王らて子', text:'ケガしたら小屋のベッドで休んでねぇ\nらて子はねぇ　それがいちばん心配なの♡'}]
@@ -7144,8 +7145,10 @@ function castleTalkLines(){
      {kind:'lateko', name:'魔王らて子', text:'倒れたら宿屋で休んでねぇ\nらて子はねぇ　無事がいちばんだと思うの♡'}]
   ];
   sets.push([
-    {kind:'rateraru', name:'魔王らてらる', text:'決してドラゴントースターには話しかけないように'},
-    {kind:'lateko', name:'魔王らて子', text:'きゃー、あのトースター、時々すごい炎出るのぉ♡'}
+    {kind:'rateraru', name:'魔王らてらる', text:'決してドラゴントースターには'},
+    {kind:'rateraru', name:'魔王らてらる', text:'話しかけないように'},
+    {kind:'lateko', name:'魔王らて子', text:'きゃー、あのトースター'},
+    {kind:'lateko', name:'魔王らて子', text:'時々すごい炎出るのぉ♡'}
   ]);
   return sets[(G.castleTalkN || 0) % sets.length];
 }
@@ -7164,7 +7167,8 @@ function castleStoryHint475(){
     return [
       {kind:'rateraru', name:'魔王らてらる', text:'魔法の森の西に　聖泉と呼ばれる場所がある'},
       {kind:'rateraru', name:'魔王らてらる', text:'あの泉には不思議な力が宿るという　新しい出会いもあるやもしれぬ'},
-      {kind:'lateko', name:'魔王らて子', text:'きゃー、泉のお水はきらきら光って綺麗だよぉ♡'}
+      {kind:'lateko', name:'魔王らて子', text:'きゃー'},
+      {kind:'lateko', name:'魔王らて子', text:'泉のお水はきらきら光って綺麗だよぉ♡'}
     ];
   }
   if(!wraithkingEverDown()){
@@ -7176,21 +7180,27 @@ function castleStoryHint475(){
   }
   if(!G.stampedeDone){
     return [
-      {kind:'rateraru', name:'魔王らてらる', text:'塔の最上階の先　魔陣の原野で魔物が渦巻いておる'},
-      {kind:'rateraru', name:'魔王らてらる', text:'こはを連れて　あの魔法陣の様子を見てきてくれ'},
-      {kind:'lateko', name:'魔王らて子', text:'きゃー、原野は風が強いの　飛ばされないでねぇ♡'}
+      {kind:'rateraru', name:'魔王らてらる', text:'塔の最上階の先'},
+      {kind:'rateraru', name:'魔王らてらる', text:'魔陣の原野で魔物が渦巻いておる'},
+      {kind:'rateraru', name:'魔王らてらる', text:'こはを連れて'},
+      {kind:'rateraru', name:'魔王らてらる', text:'あの魔法陣の様子を見てきてくれ'},
+      {kind:'lateko', name:'魔王らて子', text:'きゃー、原野は風が強いの'},
+      {kind:'lateko', name:'魔王らて子', text:'飛ばされないでねぇ♡'}
     ];
   }
   if(road20GateSealed()){
     return [
-      {kind:'rateraru', name:'魔王らてらる', text:'王都の東の門は　今も強い封印で閉ざされておる'},
-      {kind:'rateraru', name:'魔王らてらる', text:'封印の解ける時はまだ先だ　今は力を蓄えておけ'},
+      {kind:'rateraru', name:'魔王らてらる', text:'王都の東の門は'},
+      {kind:'rateraru', name:'魔王らてらる', text:'今も強い封印で閉ざされておる'},
+      {kind:'rateraru', name:'魔王らてらる', text:'封印の解ける時はまだ先だ'},
+      {kind:'rateraru', name:'魔王らてらる', text:'今は力を蓄えておけ'},
       {kind:'lateko', name:'魔王らて子', text:'きゃー、門の先には何があるんだろうねぇ♡'}
     ];
   }
   return [
     {kind:'rateraru', name:'魔王らてらる', text:'倒したボスたちも　時が経てば戻ってくる'},
-    {kind:'rateraru', name:'魔王らてらる', text:'腕試しに再び挑むもよし　証を集めるもよしだ'},
+    {kind:'rateraru', name:'魔王らてらる', text:'腕試しに再び挑むもよし'},
+    {kind:'rateraru', name:'魔王らてらる', text:'証を集めるもよしだ'},
     {kind:'lateko', name:'魔王らて子', text:'きゃー、いつでも応援してるよぉ♡'}
   ];
 }
@@ -7243,8 +7253,10 @@ function startCastleDialog(){
        新しいフィールドが出来たら、この節に次の報告・物語の分岐を足していく */
     if(bossEverDown('spire') && !G.spireReported){
       startDialog([
-        {kind:'rateraru', name:'魔王らてらる', text:'戻ったか　結界の塔の結界が解けたと聞いたぞ'},
-        {kind:'rateraru', name:'魔王らてらる', text:'結界師ヴァルガを倒すとは見事だ　よくやった'},
+        {kind:'rateraru', name:'魔王らてらる', text:'戻ったか'},
+        {kind:'rateraru', name:'魔王らてらる', text:'結界の塔の結界が解けたと聞いたぞ'},
+        {kind:'rateraru', name:'魔王らてらる', text:'結界師ヴァルガを倒すとは見事だ'},
+        {kind:'rateraru', name:'魔王らてらる', text:'よくやった'},
         {kind:'lateko', name:'魔王らて子', text:'らて子はねぇ　みんな無事でよかったぁ♡'},
         {kind:'rateraru', name:'魔王らてらる', text:'塔の先はまだ静かだ　新たな動きがあれば、また報せよ'}
       ], function(){ G.spireReported = true; saveProgress(); });
@@ -7379,7 +7391,8 @@ function startCastleDialog(){
     else if(advCertTopic474) advSeg475 = advCertTopic474;
     else if(advLockedTopic474) advSeg475 = advLockedTopic474;
     else advSeg475 = [ /* 記録482：誰も対象がいない時も話題(3)は必ずクラスアップに触れる（魔王様の恒常ルールの徹底）。旧文面「皆　よく育っておる」はクラスアップの語を含まず、実機で「話題(3)がクラスアップに触れない」と報告されたため差し替える（記録475の「語を含めない」方針は記録482で覆す） */
-      {kind:'rateraru', name:'魔王らてらる', text:'クラスアップの件だが　今は昇級できる者はおらぬ'},
+      {kind:'rateraru', name:'魔王らてらる', text:'クラスアップの件だが'},
+      {kind:'rateraru', name:'魔王らてらる', text:'今は昇級できる者はおらぬ'},
       {kind:'rateraru', name:'魔王らてらる', text:'力をつけ、『上位の証』を持ってくれば　道は開ける\n証は結界師ヴァルガが持っておる　異世界の強敵も持っておるやもしれぬ'},
       {kind:'lateko', name:'魔王らて子', text:'きゃー、みんなの成長が楽しみなの♡'}
     ];
@@ -7581,7 +7594,8 @@ function startSoldierReliefDialog(){ /* 記録410：助けた兵士の安堵の�
   startDialog([
     {kind:'soldier', name:'王国の兵士', text:'助かった…　もうダメかと思った'},
     {kind:'soldier', name:'王国の兵士', text:'戦場の仲間たちも、みんな無事だ\n本当にありがとう'},
-    {kind:'soldier', name:'王国の兵士', text:'怪我もだいぶ良くなってきた\nもう少し休んだら、戦場の仲間の所へ戻るつもりだ'}
+    {kind:'soldier', name:'王国の兵士', text:'怪我もだいぶ良くなってきた\nもう少し休んだら'},
+    {kind:'soldier', name:'王国の兵士', text:'戦場の仲間の所へ戻るつもりだ'}
   ], function(){ openSoldierChoice(); });
 }
 function startSoldierWarningDialog(){ /* 記録411：大魔導士が再出現した時の警告会話→選択肢／記録419：直行廃止でダッシュ必須に統一 */
@@ -7597,7 +7611,8 @@ function startSoldiersGroupDialog(){ /* 記録410：戦場の兵士団の反応�
     {kind:'soldier', name:'王国兵士団', text:'援軍、感謝する　この恩は忘れない'}
   ]);
   else startDialog([
-    {kind:'soldier', name:'王国兵士団', text:'くっ…　まだ持ちこたえているが、長くはもたない'},
+    {kind:'soldier', name:'王国兵士団', text:'くっ…'},
+    {kind:'soldier', name:'王国兵士団', text:'まだ持ちこたえているが、長くはもたない'},
     {kind:'soldier', name:'王国兵士団', text:'東の大魔導士が隕石を降らせてくる\nあれを止めてくれ'}
   ]);
 }
@@ -7688,7 +7703,8 @@ function startSteleDialog(){ /* 記録429：守護霊の倒し方を伝える石
     {kind:'stele', name:'古い石碑', text:'聖泉の守護霊は　この泉に眠る古き王の霊'},
     {kind:'stele', name:'古い石碑', text:'剣も魔法も通じない\n届くのは　回復の光と守護陣だけ'},
     {kind:'stele', name:'古い石碑', text:'星狼の回復も攻撃になる\n主人公が神官なら　なお戦いやすい'},
-    {kind:'stele', name:'古い石碑', text:'ぎゅーたんの守護陣の中では　守護霊にも光が届く'}
+    {kind:'stele', name:'古い石碑', text:'ぎゅーたんの守護陣の中では'},
+    {kind:'stele', name:'古い石碑', text:'守護霊にも光が届く'}
   ], null);
 }
 function drawSpring(){
@@ -8042,7 +8058,8 @@ function startTavernDialog(){
     G.kahaiInfo = true; saveProgress();
     startDialog([
       {kind:'keeper', name:'酒場の店主', text:'おや、ずいぶんボロボロじゃないか\n城下町の門番騎士にやられたね？'},
-      {kind:'keeper', name:'酒場の店主', text:'あの騎士は異世界の魔王の配下だ\n鎧は次元の力で編まれていて、魔法は一切通らない'},
+      {kind:'keeper', name:'酒場の店主', text:'あの騎士は異世界の魔王の配下だ\n鎧は次元の力で編まれていて'},
+      {kind:'keeper', name:'酒場の店主', text:'魔法は一切通らない'},
       {kind:'keeper', name:'酒場の店主', text:'物理なら通るが、あの巨体だ　並の力じゃ、とても倒し切れないだろう'},
       {kind:'keeper', name:'酒場の店主', text:'常連たちの噂も聞いてみな\n何か手がかりがあるはずだ'}
     ]);
@@ -9447,11 +9464,13 @@ function enterBoss(kind, retDest){
   var rematch = bossEverDown(kind);
   if(kind === 'stone'){
     if(rematch) startDialog([
-      {kind:'boss', name:'石の巨人', text:'…マタ　来タカ　今度コソ　粉々ニ　シテヤル'},
+      {kind:'boss', name:'石の巨人', text:'…マタ　来タカ　今度コソ'},
+      {kind:'boss', name:'石の巨人', text:'粉々ニ　シテヤル'},
       {kind:'sero', name:'星狼', text:'また居座っているな\n同じ手で、もう一度倒すぞ'}
     ]);
     else startDialog([
-      {kind:'boss', name:'石の巨人', text:'…ココハ　通サナイ　全員　粉々ニ　シテヤル'},
+      {kind:'boss', name:'石の巨人', text:'…ココハ　通サナイ'},
+      {kind:'boss', name:'石の巨人', text:'全員　粉々ニ　シテヤル'},
       {kind:'sero', name:'星狼', text:'腕を順番に壊すのが弱点のようだ\n腕をタップすると、狙う相手を変えられる'}
     ]);
   } else if(kind === 'guard'){
@@ -9461,7 +9480,8 @@ function enterBoss(kind, retDest){
       {kind:'gyutan', name:'ぎゅーたん', text:'何度でも、どーんと行こう！'}
     ]);
     else startDialog([
-      {kind:'boss', name:'守護巨神', text:'…ココハ　魔王城ノ　玄関　…侵入者ハ　通サナイ'},
+      {kind:'boss', name:'守護巨神', text:'…ココハ　魔王城ノ　玄関'},
+      {kind:'boss', name:'守護巨神', text:'…侵入者ハ　通サナイ'},
       {kind:'sero', name:'星狼', text:'で、でかい…！\n石や鉄の巨人の比じゃないぞ'},
       {kind:'gyutan', name:'ぎゅーたん', text:'でも、ここを通らないと魔王様のところへ行けないよ\nみんなで倒そう！'}
     ]);
@@ -9492,14 +9512,17 @@ function enterBoss(kind, retDest){
       {kind:'gyutan', name:'ぎゅーたん', text:'あたしの火力じゃ\n押し切れない‼️'}
     ]);
     else startDialog([
-      {kind:'boss', name:'門番騎士ガルド', text:'我は次元侵食の魔王様の配下、門番騎士ガルド'},
+      {kind:'boss', name:'門番騎士ガルド', text:'我は次元侵食の魔王様の配下'},
+      {kind:'boss', name:'門番騎士ガルド', text:'門番騎士ガルド'},
       {kind:'boss', name:'門番騎士ガルド', text:'この鎧は次元の力で編まれている　魔法など、一切通さぬ'},
       {kind:'sero', name:'星狼', text:'異世界の魔王の配下…！\n油断するな、みんな'}
     ]);
   } else if(kind === 'archmage'){
     if(rematch) startDialog(bossLines481([ /* 記録411：再戦の開幕台詞（本格版。強さの累積強化は付けない＝フェアな再戦のまま） */ /* 記録481：話者は実パーティの4人目に付け替える */
-      {kind:'boss', name:'隕石雨の大魔導士', text:'また来たか…　星の雨に消えたはずの者どもが'},
-      {kind:'boss', name:'隕石雨の大魔導士', text:'よいだろう　今度こそ、隕石の墓場に沈めてくれる'},
+      {kind:'boss', name:'隕石雨の大魔導士', text:'また来たか…'},
+      {kind:'boss', name:'隕石雨の大魔導士', text:'星の雨に消えたはずの者どもが'},
+      {kind:'boss', name:'隕石雨の大魔導士', text:'よいだろう'},
+      {kind:'boss', name:'隕石雨の大魔導士', text:'今度こそ、隕石の墓場に沈めてくれる'},
       {kind:'sero', name:'星狼', text:'戻ってきたな、大魔導士\n隕石は魔法だ　前と同じく、魔力防御とマジックガードで凌ぐぞ'},
       {kind:'gyutan', name:'ぎゅーたん', text:'兵士さんたちは、もう怖がらせないよ！'},
       {kind:'coha', name:'こは', text:'何度でも、退けます'}
@@ -9508,7 +9531,8 @@ function enterBoss(kind, retDest){
       {kind:'boss', name:'隕石雨の大魔導士', text:'ほう…　王国の援軍が来たか'},
       {kind:'boss', name:'隕石雨の大魔導士', text:'我は次元侵食の魔王様に仕える大魔導士　この戦場は、捧げ物にしてくれる'},
       {kind:'boss', name:'隕石雨の大魔導士', text:'星の雨に、消え去るがよい'},
-      {kind:'sero', name:'星狼', text:'あいつが親玉か…！\n隕石は魔法だ　魔力防御とマジックガードで凌ぐぞ'}
+      {kind:'sero', name:'星狼', text:'あいつが親玉か…！\n隕石は魔法だ'},
+      {kind:'sero', name:'星狼', text:'魔力防御とマジックガードで凌ぐぞ'}
     ]);
   } else if(kind === 'wraithking'){
     if(rematch) startDialog(bossLines481([
@@ -9517,7 +9541,8 @@ function enterBoss(kind, retDest){
     ]));
     else startDialog(bossLines481([
       {kind:'boss', name:'聖泉の守護霊レイスキング', text:'……この泉に近づく者は　何者だ'},
-      {kind:'boss', name:'聖泉の守護霊レイスキング', text:'我は聖泉の守護霊　剣も魔法も　我には通じぬ'},
+      {kind:'boss', name:'聖泉の守護霊レイスキング', text:'我は聖泉の守護霊'},
+      {kind:'boss', name:'聖泉の守護霊レイスキング', text:'剣も魔法も　我には通じぬ'},
       {kind:'sero', name:'星狼', text:'物理も魔法も効かない相手か…\n回復魔法と守護陣で攻めるぞ！'}
     ]));
   } else if(kind === 'flamefist'){
@@ -9528,17 +9553,21 @@ function enterBoss(kind, retDest){
     else startDialog(bossLines481([
       {kind:'boss', name:'炎拳の武闘家ゴウエン', text:'ほう…　よくぞここまで来た'},
       {kind:'boss', name:'炎拳の武闘家ゴウエン', text:'我は炎拳の武闘家ゴウエン　次元侵食の魔王様に仕える、拳の使い手よ'},
-      {kind:'sero', name:'星狼', text:'強い…！　あの鎧、並の攻撃じゃ歯が立たないぞ'},
+      {kind:'sero', name:'星狼', text:'強い…！'},
+      {kind:'sero', name:'星狼', text:'あの鎧、並の攻撃じゃ歯が立たないぞ'},
       {kind:'gyutan', name:'ぎゅーたん', text:'でも、のかのカウンターなら…！'}
     ])); /* 記録486：開始会話（オラクル下書き） */
   } else {
     if(rematch) startDialog([
-      {kind:'boss', name:'鉄の巨人', text:'…マダ　終ワラナイ　全員　ココデ　潰レテユケ'},
+      {kind:'boss', name:'鉄の巨人', text:'…マダ　終ワラナイ　全員'},
+      {kind:'boss', name:'鉄の巨人', text:'ココデ　潰レテユケ'},
       {kind:'gyutan', name:'ぎゅーたん', text:'また出てきたね！\n何度でも相手してあげる'}
     ]);
     else startDialog([
-      {kind:'boss', name:'鉄の巨人', text:'…マダ　終ワラナイ　全員　ココデ　潰レテユケ'},
-      {kind:'gyutan', name:'ぎゅーたん', text:'両腕を壊すと衝撃波が来るよ\n遠くで受けるほど軽いし、ガードでも防げるよ'}
+      {kind:'boss', name:'鉄の巨人', text:'…マダ　終ワラナイ　全員'},
+      {kind:'boss', name:'鉄の巨人', text:'ココデ　潰レテユケ'},
+      {kind:'gyutan', name:'ぎゅーたん', text:'両腕を壊すと衝撃波が来るよ\n遠くで受けるほど軽いし'},
+      {kind:'gyutan', name:'ぎゅーたん', text:'ガードでも防げるよ'}
     ]);
   }
 }
@@ -9901,7 +9930,8 @@ function bossDie(){
       {kind:'gyutan', name:'ぎゅーたん', text:'やった！　また平和が戻ったね'}
     ] : [
       {kind:'boss', name:'隕石雨の大魔導士', text:'隕石雨を…　破るとは……\n小癪な真似を……'},
-      {kind:'boss', name:'隕石雨の大魔導士', text:'だが、次元侵食の魔王様の野望は、止まらぬ……'},
+      {kind:'boss', name:'隕石雨の大魔導士', text:'だが、次元侵食の魔王様の野望は'},
+      {kind:'boss', name:'隕石雨の大魔導士', text:'止まらぬ……'},
       {kind:'sero', name:'星狼', text:'やったな！　戦場は取り戻したぞ'},
       {kind:'gyutan', name:'ぎゅーたん', text:'兵士さんたちも無事だよ\n助けに来れてよかった！'}
     ], function(){
@@ -9956,7 +9986,8 @@ function bossDie(){
       {kind:'boss', name:'聖泉の守護霊レイスキング', text:'……またしても　泉の守りを破るか……'},
       {kind:'sero', name:'星狼', text:'何度でも退けるさ　回復の光は届くんだ'}
     ] : [
-      {kind:'boss', name:'聖泉の守護霊レイスキング', text:'回復の光に……　我が身が　ほどけていく……'},
+      {kind:'boss', name:'聖泉の守護霊レイスキング', text:'回復の光に……　我が身が'},
+      {kind:'boss', name:'聖泉の守護霊レイスキング', text:'ほどけていく……'},
       {kind:'boss', name:'聖泉の守護霊レイスキング', text:'見事だ　泉の加護は　そなたらにこそ　ふさわしい……'},
       {kind:'sero', name:'星狼', text:'やったな！　聖泉の守護霊を退けたぞ'}
     ]), function(){
@@ -13631,7 +13662,8 @@ function startRupiiDialog(){
     var nm = (G.player && G.player.name) || '主人公';
     startDialog([
       {kind:'rupii', name:'るぴぃ', text:'あ、こんにちは！\nわたし、るぴぃ　この泉で休んでいたの'},
-      {kind:'rupii', name:'るぴぃ', text:'ゴースト退治なら任せて\nわたしの回復魔法は、あの子たちに効くんだよ'},
+      {kind:'rupii', name:'るぴぃ', text:'ゴースト退治なら任せて\nわたしの回復魔法は'},
+      {kind:'rupii', name:'るぴぃ', text:'あの子たちに効くんだよ'},
       {kind:'coha', name:'こは', text:'あの、光っているのは…\n伝令の魔法です　魔王様からですよ'},
       {kind:'letter', name:'光る伝令', text:'魔王らてらる様からの伝令です\n「こは、急ぎ城へ戻れ\n塔の結界に異変が出た　確認が必要だ」'},
       {kind:'coha', name:'こは', text:'結界に異変、ですか\n分かりました、すぐに戻ります'},
@@ -13752,13 +13784,15 @@ var ROYALE_DIALOG483_FIRST = [
   {kind:'boss', name:'魔王軍・戦士系', text:'それも言うな！'},
   {kind:'boss', name:'魔王軍・僧侶系', text:'念のため、クリスタルを回復しておきますね'},
   {kind:'sero', name:'星狼', text:'それはやめておけ'},
-  {kind:'boss', name:'魔王軍・魔法使い系', text:'あと、回復役を先に倒されると、うちは詰みます'},
+  {kind:'boss', name:'魔王軍・魔法使い系', text:'あと、回復役を先に倒されると'},
+  {kind:'boss', name:'魔王軍・魔法使い系', text:'うちは詰みます'},
   {kind:'boss', name:'魔王軍・武闘家系', text:'あと俺たち、強化レベルだけは高いぞ！　中身は伴ってないけどな！'},
   {kind:'boss', name:'魔王軍・武闘家系', text:'後ろの20体も、やる気だけはあるぞ！'},
   {kind:'sero', name:'星狼', text:'弱点まで全部教えてくれるのか'},
   {kind:'rupii', name:'るぴぃ', text:'親切な敵さんだね'},
   {kind:'boss', name:'魔王軍・戦士系', text:'ええい、もうよい！　全員かかれ！　あと今日のことは報告書に書くなよ！'},
-  {kind:'boss', name:'魔王軍・僧侶系', text:'報告書には『敵が強かった』とだけ書いておきます'}
+  {kind:'boss', name:'魔王軍・僧侶系', text:'報告書には『敵が強かった』とだけ'},
+  {kind:'boss', name:'魔王軍・僧侶系', text:'書いておきます'}
 ]; /* 記録483：初回の開幕会話劇（魔王様の承認済み全文をそのまま収録）。るぴぃの台詞は bossLines481 で、その時パーティにいる入れ替え枠メンバーが話す */
 var ROYALE_DIALOG483_REMATCH = [
   {kind:'boss', name:'魔王軍・戦士系', text:'また来たか…　今度こそクリスタルは渡さん'},
@@ -13860,7 +13894,8 @@ function destroyCrystal483(e){
   startDialog(bossLines481([
     {kind:'sero', name:'星狼', text:'クリスタルが砕けた…！'},
     {kind:'gyutan', name:'ぎゅーたん', text:'ほんとに割れちゃった'},
-    {kind:'rupii', name:'るぴぃ', text:'どこか遠くで、封印が解ける音がした気がする'}
+    {kind:'rupii', name:'るぴぃ', text:'どこか遠くで'},
+    {kind:'rupii', name:'るぴぃ', text:'封印が解ける音がした気がする'}
   ], null), function(){
     setMsg('禍々しいクリスタルを破壊した！\n魔石+' + stoneGain483 + '\nエリア18の東門の封印が解けた　灯火の街道へ行けるようになった');
     setNotice('エリア20「灯火の街道」の封印が解けた！');
