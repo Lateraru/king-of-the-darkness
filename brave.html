@@ -2031,19 +2031,19 @@ function goArea(n, entry){
   if(n === 7 && (G.area7PlayT == null || G.area7PlayT < 0)) G.area7PlayT = G.playT || 0;
   var P = party();
   var ex, ey;
-  if(n === 4 && entry === 'gate5'){ ex = GATE5.x - 90; ey = GATE5.y; }
+  if(n === 4 && entry === 'gate5'){ ex = GATE5.x - 170; ey = GATE5.y; } /* 記録506：旧-90は余裕19px（3人目の着地点は帯の中）→-170で主人公95px／全着地点36px以上 */
   else if(n === 5 && entry === 'capital'){ ex = CAPITAL_GATE.x - 170; ey = CAPITAL_GATE.y; } /* 記録383：城下町から戻ると王都の門の手前に着く */
-  else if(n === 5 && entry !== 'gateC'){ ex = GATE5_BACK.x + 90; ey = GATE5_BACK.y; } /* 記録357：'gateC'到着がこの汎用分岐に食われ、魔法の森から戻ると街道への門に出てしまっていた */
-  else if(n === 3 && entry === 'gate4'){ ex = GATE4.x - 90; ey = GATE4.y; }
+  else if(n === 5 && entry !== 'gateC'){ ex = GATE5_BACK.x + 210; ey = GATE5_BACK.y; } /* 記録357：'gateC'到着がこの汎用分岐に食われ、魔法の森から戻ると街道への門に出てしまっていた */ /* 記録506：到着点+90は判定帯の中だった（余裕0・2人目の着地点も帯の中）→+210で主人公111px／全着地点49px以上 */
+  else if(n === 3 && entry === 'gate4'){ ex = GATE4.x - 190; ey = GATE4.y; } /* 記録506：旧-90は余裕19px（3人目の着地点は帯の中）→-190で主人公106px／全着地点35px以上 */
   else if(n === 4){ ex = GATE4_BACK.x + 90; ey = GATE4_BACK.y; }
-  else if(n === 3){ ex = GATE3_BACK.x; ey = AREA_H[3] - 140; }
+  else if(n === 3){ ex = GATE3_BACK.x; ey = AREA_H[3] - 240; } /* 記録506：到着点を門の判定帯から離す（旧-140は帯まで実測5px・4人目の着地点は帯の中。-240で主人公98px／全着地点30px以上） */
   else if(n === 'plaza'){ ex = PLAZA_BACK.x; ey = AREA_H.plaza - 240; } /* 記録502：到着点を門の判定帯（中心-64）から十分北へ離す（旧-140は帯まで実測5pxで再入場が頻発） */
   else if(n === 1 && entry === 'plaza'){ ex = PLAZA_GATE.x; ey = AREA_H[1] - 240; } /* 記録502：広場側と対で到着点を門の判定帯から離す */
   else if(n === 2 && entry === 'gate3'){ ex = GATE3.x; ey = GATE3.y + 150; }
   else if(n === 6 && entry === 'gateA'){ ex = GATE_A.x; ey = GATE_A.y + 150; }
-  else if(n === 6){ ex = GATE_A_BACK.x; ey = AREA_H[6] - 140; }
+  else if(n === 6){ ex = GATE_A_BACK.x; ey = AREA_H[6] - 240; } /* 記録506：同上（-240で主人公106px／全着地点37px以上） */
   else if(n === 7 && entry === 'gateB'){ ex = GATE_B.x; ey = GATE_B.y + 150; }
-  else if(n === 7){ ex = GATE_B_BACK.x; ey = AREA_H[7] - 140; }
+  else if(n === 7){ ex = GATE_B_BACK.x; ey = AREA_H[7] - 240; } /* 記録506：同上（-240で主人公106px／全着地点37px以上） */
   else if(n === 5 && entry === 'gateC'){ ex = GATE_C.x; ey = GATE_C.y - 150; }
   else if(n === 8 && entry === 'gateD'){ ex = GATE_D.x; ey = GATE_D.y - 150; }
   else if(n === 8 && entry === 'spring'){ ex = GATE_F.x + 150; ey = GATE_F.y; } /* 記録427：聖泉から戻ると西門の手前 */
@@ -2053,10 +2053,10 @@ function goArea(n, entry){
   else if(n === 9 && entry === 'warp1f'){ ex = WARP9B.x; ey = WARP9B.y + 110; } /* 記録405：一階から戻ると東の陣の手前 */
   else if(n === 9){ ex = GATE_D_BACK.x; ey = GATE_D_BACK.y - 150; }
   else if(n === 10 && entry === 'north'){ ex = GATE_TOWN_NORTH.x; ey = GATE_TOWN_NORTH.y + 170; }
-  else if(n === 10){ ex = GATE_TOWN_BACK.x + 150; ey = GATE_TOWN_BACK.y; }
-  else if(n === 11 && entry === 'north'){ ex = GATE11_N.x; ey = GATE11_N.y + 150; }
+  else if(n === 10){ ex = GATE_TOWN_BACK.x + 220; ey = GATE_TOWN_BACK.y; } /* 記録506：旧+150は余裕26px（2人目の着地点は2px）→+220で主人公100px／全着地点52px以上 */
+  else if(n === 11 && entry === 'north'){ ex = GATE11_N.x; ey = GATE11_N.y + 220; } /* 記録506：旧+150は余裕26px→+220で主人公100px／全着地点144px以上 */
   else if(n === 11){ ex = GATE11_S.x; ey = GATE11_S.y - 150; }
-  else if(n === 12 && entry === 'north'){ ex = GATE12_N.x; ey = GATE12_N.y + 150; }
+  else if(n === 12 && entry === 'north'){ ex = GATE12_N.x; ey = GATE12_N.y + 220; } /* 記録506：旧+150は余裕26px→+220で主人公100px／全着地点144px以上 */
   else if(n === 12){ ex = GATE12_S.x; ey = GATE12_S.y - 150; }
   else if(n === 13 && entry === 'east'){ ex = GATE13_E.x - 150; ey = GATE13_E.y; } /* 記録409：森から戻ると東門の手前 */
   else if(n === 13){ ex = GATE13_S.x; ey = GATE13_S.y - 150; }
@@ -2081,7 +2081,7 @@ function goArea(n, entry){
   else if(n === 24 && entry === 'from25'){ ex = GATE24_E.x - 150; ey = GATE24_E.y; } /* 記録486：決戦場から戻ると東門の手前 */
   else if(n === 24){ ex = GATE24_W.x + 150; ey = GATE24_W.y; } /* 記録486：回廊から来ると西門の手前 */
   else if(n === 25){ ex = GATE25_W.x + 150; ey = GATE25_W.y; } /* 記録486：峡谷から来ると西門の手前 */
-  else if(n === 2){ ex = GATE2_BACK.x; ey = AREA_H[2] - 140; }
+  else if(n === 2){ ex = GATE2_BACK.x; ey = AREA_H[2] - 240; } /* 記録506：同上（-240で主人公106px／全着地点37px以上） */
   else { ex = GATE.x; ey = 210; }
   P[0].x = ex; P[0].y = ey; P[0].tx = ex; P[0].ty = ey;
   if(P[1]){ P[1].x = ex - 62; P[1].y = ey + 34; P[1].tx = P[1].x; P[1].ty = P[1].y; }
@@ -6881,7 +6881,7 @@ function exitHut(){
   stopKaraoke(); var kov0 = document.getElementById('karaokeOv'); if(kov0) kov0.style.display = 'none';
   if(G.hutRoom){ G.hutRoom = null; G.hutRoomDecor = null; }
   G.mode = 'field';
-  var p = G.ctrl; p.x = HUT_DOOR.x; p.y = HUT_DOOR.y + 54; p.tx = p.x; p.ty = p.y; p.focus = null; p.walk = 0;
+  var p = G.ctrl; p.x = HUT_DOOR.x; p.y = HUT_DOOR.y + 98; p.tx = p.x; p.ty = p.y; p.focus = null; p.walk = 0; /* 記録506：出口の着地点を扉の再入場判定（40px）から離す（旧+54は余裕14px→+98で58px） */
   if(G.monster && G.monster._hutSwap){ G.monster.x = HUT_DOOR.x + 44; G.monster.y = HUT_DOOR.y + 60; G.monster.tx = G.monster.x; G.monster.ty = G.monster.y; delete G.monster._hutSwap; }
   
   G.travelCd = 1.5;
@@ -6956,7 +6956,7 @@ function enterCastle(){
 }
 function exitCastle(){
   G.mode = 'field';
-  var p = G.ctrl; p.x = CASTLE_DOOR.x; p.y = CASTLE_DOOR.y + 54; p.tx = p.x; p.ty = p.y; p.focus = null; p.walk = 0;
+  var p = G.ctrl; p.x = CASTLE_DOOR.x; p.y = CASTLE_DOOR.y + 100; p.tx = p.x; p.ty = p.y; p.focus = null; p.walk = 0; /* 記録506：出口の着地点を扉の再入場判定（44px）から離す（旧+54は余裕10px→+100で56px） */
   
   party().forEach(function(m){
     if(m === G.ctrl) return;
