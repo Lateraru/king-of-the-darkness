@@ -405,6 +405,7 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
     <button type="button" id="potTabParal">麻痺消し草</button>
     <button type="button" id="potTabWake">目覚め草</button>
     <button type="button" id="potTabSeed">種</button> <!-- 記録505 -->
+    <button type="button" id="potTabBuff">強化薬</button> <!-- 記録530 -->
   </div>
   <p class="poAsk" id="potionAsk">誰に使いますか？</p>
   <div id="potionList"></div>
@@ -725,12 +726,25 @@ function loadProgress(){
   return ks.length ? Math.floor(done/ks.length*100) : 100;
 }
 var LOAD_TIMER = null;
+/* 記録526：表示パーセントの演出（魔王様の指示）。実進捗は0%のまま長く止まって
+   見えることが多くフリーズと誤解されるため、表示の数字は開始からの経過秒数を
+   そのまま%として1秒ごとに+1する。実読み込みが終わっていない間は上限99%で
+   止め、100%（完了）にはしない。完了の判定は従来どおり実進捗で行い、
+   実読み込みが終われば演出の値に関係なく即「読み込み完了」にする */
+var LOAD_SHOW_CAP526 = 99; /* 記録526：実読み込み未完了の間、表示が届く上限（%） */
+var LOAD_T0_526 = Date.now(); /* 記録526：演出の開始時刻 */
+function loadShowReset526(){ LOAD_T0_526 = Date.now(); }
+function loadShowPct526(){
+  var sec = Math.floor((Date.now() - LOAD_T0_526)/1000);
+  if(sec < 0) sec = 0;
+  return sec > LOAD_SHOW_CAP526 ? LOAD_SHOW_CAP526 : sec;
+}
 function loadTick(){
   var elp = null; try { elp = document.getElementById('loadPct'); } catch(e) {}
   if(!elp) return;
   var pct = loadProgress();
   if(pct >= 100){ elp.textContent = '読み込み完了'; if(LOAD_TIMER){ clearInterval(LOAD_TIMER); LOAD_TIMER = null; } }
-  else elp.textContent = '読み込み中 ' + pct + '%';
+  else elp.textContent = '読み込み中 ' + loadShowPct526() + '%'; /* 記録526：未完了の間は実進捗ではなく演出の数字（1秒ごとに+1、上限99）を出す。完了判定は上の実進捗 pct のまま */
 }
 try { LOAD_TIMER = setInterval(loadTick, 200); } catch(e) {}
 function imgOk(im){ return !!(im && ((im.complete && im.naturalWidth > 0) || im.__cv)); }
@@ -2918,7 +2932,7 @@ function respecAlloc(kind){
 function newMember(kind, name, x, y, hp, atk, range, interval, speed){
   var nm = {kind:kind, name:name, x:x, y:y, hp:hp, maxhp:hp, gauge:0,
     atk:atk, range:range, interval:interval, speed:speed, cd:0, down:false,
-    tx:x, ty:y, face:1, walk:0, invuln:0, focus:null, stance:1, animT:9, animX:0, animY:0, bubble:'', bubbleT:0, equip:null, ranged:false, poisonT:0, poisonTick:0, paralyzeT:0, sleepT:0, armorRed:0 /* 記録490：麻痺・眠りの受け口（cleanseMember478 と同じフィールド名。本実装は後日） */, baseMaxhp:hp, baseAtk:atk, baseMpow:0, baseMdef:0, mdef:0, air:false, airT:0};
+    tx:x, ty:y, face:1, walk:0, invuln:0, focus:null, stance:1, animT:9, animX:0, animY:0, bubble:'', bubbleT:0, equip:null, ranged:false, poisonT:0, poisonTick:0, paralyzeT:0, sleepT:0, armorRed:0 /* 記録490：麻痺・眠りの受け口（cleanseMember478 と同じフィールド名。本実装は後日） */, buffAtkT530:0, buffMagT530:0 /* 記録530：強化薬の残り時間（秒） */, buffAtkKT535:0, buffMagKT535:0 /* 記録535：強化薬（改）の残り時間（秒） */, baseMaxhp:hp, baseAtk:atk, baseMpow:0, baseMdef:0, mdef:0, air:false, airT:0};
   applyLevelStats(nm);
   return nm;
 }
@@ -2933,12 +2947,16 @@ function loadItems(){
       if(typeof v.antidotes === 'number') G.antidotes = Math.max(0, Math.min(ANTIDOTE_MAX, Math.floor(v.antidotes)));
       if(typeof v.parals === 'number') G.parals = Math.max(0, Math.min(paralCap490(), Math.floor(v.parals))); /* 記録490：麻痺消し草 */
       if(typeof v.wakes === 'number') G.wakes = Math.max(0, Math.min(wakeCap490(), Math.floor(v.wakes))); /* 記録490：目覚め草 */
+      if(typeof v.atkpots === 'number') G.atkpots = Math.max(0, Math.min(BUFF530_MAX, Math.floor(v.atkpots))); /* 記録530：剛力の薬 */
+      if(typeof v.magpots === 'number') G.magpots = Math.max(0, Math.min(BUFF530_MAX, Math.floor(v.magpots))); /* 記録530：魔力の薬 */
+      if(typeof v.atkpots2 === 'number') G.atkpots2 = Math.max(0, Math.min(BUFF530_MAX, Math.floor(v.atkpots2))); /* 記録535：剛力の薬（改） */
+      if(typeof v.magpots2 === 'number') G.magpots2 = Math.max(0, Math.min(BUFF530_MAX, Math.floor(v.magpots2))); /* 記録535：魔力の薬（改） */
       if(typeof v.seals === 'number') G.seals = Math.max(0, Math.min(SEAL_MAX, Math.floor(v.seals)));
       if(typeof v.certs === 'number') G.certs = Math.max(0, Math.min(CERT_MAX, Math.floor(v.certs)));
       if(typeof v.stones === 'number') G.stones = Math.max(0, Math.min(STONE_MAX, Math.floor(v.stones)));
     } }catch(e){}
 }
-function saveItems(){ try{ localStorage.setItem(ITEMS_KEY, JSON.stringify({potions: G.potions, antidotes: G.antidotes || 0, seals: G.seals || 0, certs: G.certs || 0, stones: G.stones || 0, parals: G.parals || 0, wakes: G.wakes || 0})); }catch(e){} } /* 記録490：parals/wakes を追加 */
+function saveItems(){ try{ localStorage.setItem(ITEMS_KEY, JSON.stringify({potions: G.potions, antidotes: G.antidotes || 0, seals: G.seals || 0, certs: G.certs || 0, stones: G.stones || 0, parals: G.parals || 0, wakes: G.wakes || 0, atkpots: G.atkpots || 0, magpots: G.magpots || 0, atkpots2: G.atkpots2 || 0, magpots2: G.magpots2 || 0})); }catch(e){} } /* 記録490：parals/wakes を追加／記録530：atkpots/magpots を追加／記録535：atkpots2/magpots2 を追加 */
 var CERT_MAX = 9; /* 上位の証の所持上限 */
 function freshGame(){
   G = {
@@ -2951,11 +2969,11 @@ function freshGame(){
     rupii:  newMember('rupii','るぴぃ', RUPII_SPOT.x, RUPII_SPOT.y, 110, 10, 250, 0.95, 160), /* 記録432：ヒーラー。速度は仲間最速（「100メートル5秒で走る」人） */
     noka:   newMember('noka','のか', NOKA_SPOT.x, NOKA_SPOT.y, 95, 14, 52, 0.8, 155), /* 記録443：回避型アタッカー。低HP・低防御、高攻撃・高速。近距離のみ・地上（飛ばない） */
     mobs:[], parts:[], floats:[], fx:[], projs:[], eprojs:[], hitstop:0, slashSeq:null, rainSeq:null, finSeq:null,
-    potions:3, antidotes:0, seals:0, certs:0, parals:0, wakes:0, shopCd:0, /* 記録490：麻痺消し草・目覚め草 */
+    potions:3, antidotes:0, seals:0, certs:0, parals:0, wakes:0, atkpots:0, magpots:0, atkpots2:0, magpots2:0, shopCd:0, /* 記録490：麻痺消し草・目覚め草／記録530：強化薬2種／記録535：強化薬（改）2種 */
     slashCd:0, reading:0, readingCd:0, circle:null, circleCd:0, sweepCd:0, spinCd477:0, coverCd477:0, /* 記録477：旋鎌の舞の再使用／戦乙女の慈しみの連鎖防止間隔 */ cloneCd478:0, torchCd478:0, cohaClone478:null, cohaRainSeq478:null, /* 記録478：影の分身の再使用／松明投げの再使用／影分身の実体／千影の結界の連撃状態 */ nokaFinSeq:null, /* 記録443：紅蓮の戴冠の連撃状態 */
     rewind:null,
     boss:null, bossRush:[], bossAdds:[], petDecoys:[], petCheerHasteT:0, /* 記録452：スライムの囮／ゲストっちの声援で敵が加速する残り時間 */ focusTarget:null, steer:null, camLock:false, bossReturn:0, chatT:10, chatCd:0, wasCombat:false, sushiSeq467:null, sushiLast467:0, /* 記録467：連携ネタ「はっ はっ はま寿司‼️」の進行状態と前回発動時刻 */ joined:{sero:false, gyutan:false, coha:false, rupii:false, noka:false}, away:{sero:false, gyutan:false, coha:false, rupii:false, noka:false}, /* 記録443：のか */ stage:1, gateHintT:-9, ironDown:false, guardDown:false, castleRoom:'hall', castleMet:false, castleHintT:-9, spireReported:false, meteorQuest:'', meteorGag:0, timeFx:null, /* 記録423 */ meteorReported:false, /* 記録424：隕石ボス初回撃破後の台詞を表示済みか */ rupiiEvent:false, cohaStandby:false, rupiiStandby:false, /* 記録432：るぴぃ加入イベント済み／魔王城の待機（こは・るぴぃの入れ替え） */ nokaEvent:false, nokaStandby:false, /* 記録443：のか加入イベント済み／待機（3人 rotation） */ stampedeDone:false, stampedeReported:false, circleSpawnT:0, galdQuest485:'', /* 記録485：のか加入クエストの状態（''→retreated→briefed→joined） */ galdReportSeen486:false, /* 記録486：城への報告シーンの既読 */ nokaJoinTalkSeen486:false, galdPlus1Seen486:false, /* 記録486：合流直後のやり取り／ガルド+1撃破後の城シーンの既読 */ crystalReportSeen518:false, /* 記録518：クリスタル破壊の城への報告済み */ gateSeen521:false, /* 記録521：石の門の封鎖文を見たか */ knightHeard521:false, /* 記録521：「次元の騎士」の台詞を聞いたか */ tentTalkSeen524:false, /* 記録524：プリンセステント初回接触時の会話（せろ・ぎゅーたん）を見たか */ /* 記録444：スタンピードイベント済み／城の報告イベント済み／魔法陣の湧きタイマー */
-    msgTimer:0, introStep:0, shake:0
+    msgTimer:0, introStep:0, shake:0, clogPend531:null, clogLast531:-9, clogCtx531:null, clogBatch531:null /* 記録531：戦闘ログの保留・最終表示時刻・技名の文脈・回復のまとめ */
   };
   loadItems();
   if(ADV_MIGRATE > 0){ G.certs = Math.min(9, (G.certs || 0) + ADV_MIGRATE); saveItems(); saveLevels(); } /* 記録299移行：旧形式で昇級していた分は未分岐に戻し、上位の証を返した */
@@ -3082,6 +3100,60 @@ function aliveParty(){ return party().filter(function(m){ return !m.down; }); }
 /* ---------- メッセージ ---------- */
 var msgEl = document.getElementById('msg');
 function setMsg(t){ msgEl.textContent = t; G.msgTimer = 6; }
+
+/* ================= 記録531：画面下部の戦闘ログ =================
+   魔王様の指示（2026-12-30）：画面下部のナレーション部分（#msg）に戦闘の
+   出来事をログとして出す。ログは目まぐるしく一瞬で消えてよい。
+   文面の型は魔王様の例そのまま（攻撃／被ダメージ／必殺技・禁忌／回復）。
+   通らない攻撃の2行目は「（敵名）には効かない！」（ボス戦の浮き文字の
+   言い回しに合わせた。フィールドのゴースト系の浮き文字は「無効」だが
+   ログではこちらに統一）。表示は最新の1件だけで、反映は最短
+   CLOG531_GAP 秒に1回まで（それより速い出来事は最新のものだけが残る）。
+   保留→step の頭で反映する2段構えなのは、必殺技の発動関数が最後に呼ぶ
+   setMsg の告知文に同期的に潰されないため。会話（G.dialog）・物語表示の
+   間と、戦闘（フィールド／ボス戦）以外では出さない。共闘では他
+   プレイヤーの1撃ごとの情報が届かないため、自分のパーティ分だけ出す */
+var CLOG531_GAP = 0.12; /* 記録531：ログの反映の最短間隔（秒） */
+function clog531Active(){
+  return !!(typeof G !== 'undefined' && G && G.started && !G.over && !G.clear && !G.dialog && !G.storyOpen && (G.mode === 'field' || G.mode === 'boss'));
+}
+function clog531(text){
+  if(!clog531Active()) return;
+  G.clogPend531 = text; /* 反映は stepClog531（step の頭）で行う */
+}
+function clog531Flush(){
+  if(typeof G === 'undefined' || !G || G.clogPend531 == null) return;
+  if(!clog531Active()){ G.clogPend531 = null; return; }
+  if((G.t || 0) - (G.clogLast531 != null ? G.clogLast531 : -9) < CLOG531_GAP) return;
+  var text = G.clogPend531; G.clogPend531 = null; G.clogLast531 = G.t || 0;
+  msgEl.textContent = text;
+}
+function stepClog531(dt){ clog531Flush(); }
+function clogText531(){ return msgEl.textContent; }
+function clogEnemyName531(x){ if(!x) return '敵'; return x.name || (x.kind && MOB_TYPES[x.kind] ? MOB_TYPES[x.kind].name : '敵'); }
+function clogHead531(from){
+  var c = G.clogCtx531;
+  if(c && c.from === from) return from.name + 'の' + c.name + '‼️'; /* 記録531：必殺技・禁忌の見出し */
+  return (from && from.name ? from.name : '仲間') + 'の攻撃‼️';
+}
+function clogAtk531(from, targetName, dmg, immune){
+  if(!from || !from.name) return;
+  if(immune) clog531(clogHead531(from) + '\n' + targetName + 'には効かない！');
+  else clog531(clogHead531(from) + '\n' + targetName + 'に' + dmg + 'のダメージを与えた');
+}
+function clogSkillBegin531(from, name){ if(from) G.clogCtx531 = {from: from, name: name}; }
+function clogSkillEnd531(from){ if(G.clogCtx531 && G.clogCtx531.from === from) G.clogCtx531 = null; }
+function clogHealBegin531(from, name){ G.clogBatch531 = {from: from, name: name, lines: []}; }
+function clogHealEnd531(){
+  var b = G.clogBatch531; G.clogBatch531 = null;
+  if(b && b.lines.length) clog531(b.from.name + 'の' + b.name + '‼️\n' + b.lines.join('\n'));
+}
+function clogHeal531(src, tgt, got){
+  if(!src || !tgt || !(got > 0)) return;
+  var b = G.clogBatch531;
+  if(b && b.from === src){ b.lines.push(tgt.name + 'はHP' + got + '回復した'); return; } /* 記録531：全体回復は技名の見出しでまとめる */
+  clog531(src.name + 'の回復魔法‼️\n' + tgt.name + 'はHP' + got + '回復した');
+}
 
 /* ---------- フィールドのザコ ---------- */
 var MOB_TYPES = {
@@ -5485,7 +5557,7 @@ function bossFileSync(){
     }
   }
   if(AU.fileSrc && AU.fileKey !== wantKey){ var oldSrc2 = AU.fileSrc; AU.fileSrc = null; AU.fileKey = null; try { oldSrc2.stop(); } catch(e){} }
-  if(wantKey && !AU.fileSrc && !(FILE_ONCE_KEYS[wantKey] && AU.onceDone && AU.onceDone[wantKey])){ /* 記録418：再生し終えた1回きり曲は、その場面の間は再開しない */
+  if(wantKey && !AU.fileSrc && !(FILE_ONCE_KEYS[wantKey] && AU.onceDone && AU.onceDone[wantKey]) && !(wantKey === 'scene:dash' && !dashSongReady525())){ /* 記録418：再生し終えた1回きり曲は、その場面の間は再開しない／記録525：ダッシュ曲は開始3秒後まで始めない（syncSceneBgm が毎フレーム呼び直すので、3秒経ったフレームで自然に始まる） */
     try {
       var src = AU.ctx.createBufferSource();
       src.buffer = wantBuf; src.loop = !FILE_ONCE_KEYS[wantKey]; /* 記録418：1回きり曲はループしない */
@@ -5512,6 +5584,7 @@ function audioTick(dt){
     if(AU.preT <= 0){ AU.preT = 3; var nk = nextBossKind(); if(!(AU.bossBuf && AU.bossBuf[nk]) && !(AU.bossLoading && AU.bossLoading[nk])) bossBufLoad(nk); }
   }
   if(!AU.ctx || AU.muted || !AU.bgm || AU.fileSrc) return;
+  if(AU.bgm === 'dash' && !dashSongReady525()) return; /* 記録525：ダッシュ曲が始まるまでの3秒間は、代替のシンセ曲でも埋めない（無音にする。効果音は別経路で従来どおり） */
   if(FILE_ONCE_KEYS['scene:' + AU.bgm] && AU.onceDone && AU.onceDone['scene:' + AU.bgm]) return; /* 記録418：1回きり曲が終わった後は無音（シンセで埋めない） */
   var song = AU.bgm === 'boss' ? BGM_BOSS : BGM_FIELD;
   var spb = 60 / song.bpm / 2;
@@ -5531,8 +5604,19 @@ function audioTick(dt){
 /* ---------- ダメージ ---------- */
 /* ダメージ種別（2026-12-14 魔王様の仕様追加）: 物理攻撃は攻撃力、魔法攻撃（エネルギー弾など）は魔力が基礎。
    受ける側は、物理なら防御力、魔法なら魔力防御で軽減する */
+/* 記録528：杖使い＝通常攻撃が杖ゆえに魔法扱いになっている者（主人公の魔法使い・僧侶、
+   星狼〈魔導書〉、こは、るぴぃ）。attackIsMagic の素の判定とそろえてある */
+function staffUser528(m){
+  if(!m) return false;
+  if(m.kind === 'player') return m.cls === 'mage' || m.cls === 'priest';
+  if(m.kind === 'sero'){ var w = weaponOf(m); return !(w && w.id === 'tsukitanken'); } /* 星狼の杖（魔導書）は魔法、短剣は物理 */
+  if(m.kind === 'coha') return true; /* こはは魔法使い：杖の攻撃は魔法 */
+  if(m.kind === 'rupii') return true; /* るぴぃも杖の攻撃は魔法扱い */
+  return false;
+}
 function attackIsMagic(m){
   if(!m) return false;
+  if(m._physAtk528) return false; /* 記録528：その一撃だけ物理扱いにする印（杖使いの近距離攻撃。dualStrike 等が殴る瞬間だけ立てる） */
   if(m._magicAtk478) return true; /* 記録478：その一撃だけ魔法扱いにする印（のかの松明投げ＝炎の魔法ダメージ） */
   if(m.kind === 'player') return m.cls === 'mage' || m.cls === 'priest';
   if(m.kind === 'sero'){ var w = weaponOf(m); return !(w && w.id === 'tsukitanken'); } /* 星狼の杖は魔法、短剣は物理 */
@@ -5540,9 +5624,99 @@ function attackIsMagic(m){
   if(m.kind === 'rupii') return true; /* 記録432：るぴぃも杖の攻撃は魔法扱い（こはの前例どおり。殴打も魔法弾も同じ） */
   return false;
 }
+/* ---------- 記録530：強化薬（60秒バフの消耗品2種） ----------
+   魔王様の指示「噴水道具屋に、60秒間攻撃力が上がるアイテム／60秒間
+   魔力が上がるアイテムを実装してください」。噴水道具屋に「剛力の薬」
+   （攻撃力）と「魔力の薬」（魔力）を追加する。どちらも200ラテ・
+   所持上限9個（やくそう等と同じ消耗品の上限）。
+   上昇は割合（3割）：固定値だとレベルが上がるほど意味が薄れるためで、
+   記録527の星読み（敵の守備3割ダウン）と同じ物差し。
+   攻撃力アップは物理攻撃の基礎（memberAtkBase の物理分岐）にだけ乗り、
+   魔力アップは実効魔力 effMpow530 として魔法攻撃の基礎と回復量に効く
+   （記録528の杖の物理／魔法の切り替えとも、攻撃は物理分岐・魔力は
+   魔法分岐という対応で矛盾しない）。
+   対象は使用者本人（ピッカーで選んだメンバー本人だけ。全体には
+   広がらない）。重ねがけは同種不可：効果中に使うと残り時間が
+   60秒に戻るだけ（薬は消費する）。攻撃と魔力は同時に使える
+   記録535：上位版「剛力の薬（改）」「魔力の薬（改）」を追加（500ラテ・
+   5割増し）。通常と改は別タイマーで持ち、両方効いている間は相乗効果で
+   さらに上がる。片方が切れれば残った方の単体効果に戻る。同種・同改の
+   再使用は従来どおり時間の更新のみ
+   記録537：併用時の倍率は、魔王様の決定（「計算面倒なので2倍に
+   しましょう」）で固定の2倍にした（記録535当初は1.3×1.5＝1.95倍の
+   乗算合成だった） */
+var BUFF530_DUR = 60;    /* 効果時間（秒） */
+var BUFF530_MUL = 1.3;   /* 上昇の倍率（3割増し） */
+var BUFF530_PRICE = 200; /* 価格（ラテ） */
+var BUFF530_MAX = 9;     /* 所持上限（やくそう等と同じ） */
+var BUFF535_MUL = 1.5;   /* 記録535：薬（改）の上昇の倍率（5割増し） */
+var BUFF535_PRICE = 500; /* 記録535：薬（改）の価格（ラテ。通常版200の2.5倍） */
+var BUFF537_PAIR_MUL = 2.0; /* 記録537：通常＋改の併用倍率（固定の2倍。魔王様の決定で、記録535の乗算合成1.3×1.5＝1.95倍から変更） */
+var BUFF530_DEFS = {
+  atk:{name:'剛力の薬', field:'atkpots', tfield:'buffAtkT530', kind:'atk', pair:'atk2', desc:'飲んだ人の攻撃力が60秒間 3割上がる', float:'攻撃力アップ！', col:'#ffb066', msg:'の攻撃力が上がった（60秒）'},
+  mag:{name:'魔力の薬', field:'magpots', tfield:'buffMagT530', kind:'mag', pair:'mag2', desc:'飲んだ人の魔力が60秒間 3割上がる', float:'魔力アップ！', col:'#9fd0ff', msg:'の魔力が上がった（60秒）'},
+  atk2:{name:'剛力の薬（改）', field:'atkpots2', tfield:'buffAtkKT535', kind:'atk', pair:'atk', desc:'飲んだ人の攻撃力が60秒間 5割上がる（通常の薬と合わせると相乗効果）', float:'攻撃力アップ（改）！', col:'#ff8c3a', msg:'の攻撃力が大きく上がった（60秒）'}, /* 記録535 */
+  mag2:{name:'魔力の薬（改）', field:'magpots2', tfield:'buffMagKT535', kind:'mag', pair:'mag', desc:'飲んだ人の魔力が60秒間 5割上がる（通常の薬と合わせると相乗効果）', float:'魔力アップ（改）！', col:'#6fb2ff', msg:'の魔力が大きく上がった（60秒）'} /* 記録535 */
+};
+function buffCount530(type){ var d = BUFF530_DEFS[type]; return d ? (G ? (G[d.field] || 0) : 0) : 0; }
+function buffTotal530(){ return buffCount530('atk') + buffCount530('mag') + buffCount530('atk2') + buffCount530('mag2'); } /* 記録535：改2種も数える */
+function buffLeft530(m, type){ var d = BUFF530_DEFS[type]; return (m && d) ? (m[d.tfield] || 0) : 0; }
+function buffAtkMul530(m){
+  var n = !!(m && (m.buffAtkT530 || 0) > 0);
+  var k = !!(m && (m.buffAtkKT535 || 0) > 0);
+  if(n && k) return BUFF537_PAIR_MUL; /* 記録537：併用時は固定の2倍（魔王様の決定。記録535の乗算合成1.95倍から変更） */
+  if(k) return BUFF535_MUL;
+  if(n) return BUFF530_MUL;
+  return 1;
+}
+function buffMagMul530(m){
+  var n = !!(m && (m.buffMagT530 || 0) > 0);
+  var k = !!(m && (m.buffMagKT535 || 0) > 0);
+  if(n && k) return BUFF537_PAIR_MUL; /* 記録537：魔力系も併用時は固定の2倍 */
+  if(k) return BUFF535_MUL;
+  if(n) return BUFF530_MUL;
+  return 1;
+}
+function buffPairLeft535(m, type){ var d = BUFF530_DEFS[type]; if(!m || !d || !d.pair) return 0; var pd = BUFF530_DEFS[d.pair]; return pd ? (m[pd.tfield] || 0) : 0; } /* 記録535：相乗の相方（通常⇔改）の残り秒 */
+function buffStatus535(m, kind){ /* 記録535：ステータス画面の状態行（通常／改／相乗中が分かる文を返す。無効なら空） */
+  if(!m) return '';
+  var n = kind === 'atk' ? (m.buffAtkT530 || 0) : (m.buffMagT530 || 0);
+  var k = kind === 'atk' ? (m.buffAtkKT535 || 0) : (m.buffMagKT535 || 0);
+  var nm = kind === 'atk' ? '攻撃力' : '魔力';
+  if(n > 0 && k > 0) return nm + 'アップ（改）＋相乗中（通常 あと' + Math.ceil(n) + '秒／改 あと' + Math.ceil(k) + '秒）';
+  if(k > 0) return nm + 'アップ（改）（あと' + Math.ceil(k) + '秒）';
+  if(n > 0) return nm + 'アップ（あと' + Math.ceil(n) + '秒）';
+  return '';
+}
+function effMpow530(m){ return Math.round((m ? (m.mpow || 0) : 0) * buffMagMul530(m)); } /* 魔力の実効値（魔力アップ中は3割増し。バフ無しでは従来の mpow と一致） */
+function stepBuffs530(dt){
+  if(!G) return;
+  party().forEach(function(m){
+    if((m.buffAtkT530 || 0) > 0) m.buffAtkT530 = Math.max(0, m.buffAtkT530 - dt);
+    if((m.buffMagT530 || 0) > 0) m.buffMagT530 = Math.max(0, m.buffMagT530 - dt);
+    if((m.buffAtkKT535 || 0) > 0) m.buffAtkKT535 = Math.max(0, m.buffAtkKT535 - dt); /* 記録535：改は独立タイマー */
+    if((m.buffMagKT535 || 0) > 0) m.buffMagKT535 = Math.max(0, m.buffMagKT535 - dt); /* 記録535 */
+  });
+}
+function pickBuff530(type){
+  if(buffCount530(type) <= 0) return;
+  potionState.buffType = type; potionState.mode = 'buffuse';
+  renderPotionPicker();
+}
+function useBuffOn530(kind){
+  var type = potionState.buffType, d = BUFF530_DEFS[type];
+  var m = memberByKind(kind);
+  if(!d || !m || !G || buffCount530(type) <= 0 || m.down){ closePotionPicker(); return; }
+  G[d.field] = (G[d.field] || 0) - 1; saveItems();
+  m[d.tfield] = BUFF530_DUR; /* 記録530：効果中に使っても重ならず、残り時間が60秒に戻るだけ */
+  sfx('potion');
+  addFloat(m.x, m.y - 40, d.float, d.col);
+  setMsg(m.name + d.msg);
+  closePotionPicker();
+}
 function memberAtkBase(m){
-  if(attackIsMagic(m)){ var w = weaponOf(m); return Math.round(((w ? w.atk : 0) + (m.mpow || 0)) * 0.5) + titleAtkBonus(m); } /* 武器攻撃力と魔力の平均＋紹介称号（記録365） */
-  return m.atk + titleAtkBonus(m);
+  if(attackIsMagic(m)){ var w = weaponOf(m); return Math.round(((w ? w.atk : 0) + effMpow530(m)) * 0.5) + titleAtkBonus(m); } /* 武器攻撃力と魔力の平均＋紹介称号（記録365）／記録530：魔力は実効値（魔力アップが魔法の基礎に効く） */
+  return Math.round((m.atk + titleAtkBonus(m)) * buffAtkMul530(m)); /* 記録530：剛力の薬は物理の基礎に乗る（バフ無しでは従来と一致） */
 }
 function hurtMember(m, dmg, srcName, isMagic, atkCtx){ /* 記録443：atkCtx は近接で攻撃してきた相手（のかのノワールカウンター用）。飛び道具・範囲攻撃からは渡されない */
   if(m.down || m.invuln > 0 || G.over) return;
@@ -5588,6 +5762,7 @@ function hurtMember(m, dmg, srcName, isMagic, atkCtx){ /* 記録443：atkCtx は
   if(m.armorRed) dmg = Math.max(1, dmg - m.armorRed);
   if(m !== G.player) G.allyHurtT = G.t;
   m.hp -= dmg; gainGauge(m, 0.8); sfx(guarded ? 'guard' : 'hurt');
+  if(srcName) clog531(srcName + 'の攻撃‼️\n' + m.name + 'は' + dmg + 'のダメージを受けた'); /* 記録531：受けたダメージのログ（最終値で出す） */
   addFloat(m.x, m.y-30, '-'+dmg, '#ff9a8a'); addPart(m.x, m.y, '#e0584f', 4);
   maybeLowAlert(m);
   if(m.hp <= 0){ m.hp = 0;
@@ -5611,10 +5786,12 @@ function gameOver(){
   if(loss > 0 && spendLate(loss)) overMsg += '\n手持ちのラテが半分になった（−' + loss + 'ラテ）';
   setMsg(overMsg);
 }
-function healMember(m, v){
+function healMember(m, v, src531){ /* 記録531：src531 は回復した本人（戦闘ログ用。渡されない回復はログに出さない） */
   if(m.down) return;
+  var hpBefore531 = m.hp;
   m.hp = Math.min(m.maxhp, m.hp+v);
   addFloat(m.x, m.y-30, '+'+v, '#8fe08a');
+  if(src531) clogHeal531(src531, m, Math.round(m.hp - hpBefore531)); /* 記録531：実際に回復した量で出す */
 }
 
 /* ---------- 時戻しの懐中時計（記録369：好きなタイミングで使う技に変更） ---------- */
@@ -5775,9 +5952,12 @@ function dualStrike(m, target, isBoss){ /* 記録397：近距離は斬る/殴る
   var meleeR = (m.kind === 'gyutan' ? 58 : 52) + (target.r || 0) * (isBoss ? 0.45 : 0.4);
   if(d <= meleeR){
     if(target.air) return; /* 近接は空中の敵に届かない */
+    var phys528 = staffUser528(m); /* 記録528：杖使いの近距離攻撃は物理（攻撃ベース・敵の守備力で軽減）。遠距離の魔法弾は従来どおり魔法 */
+    if(phys528) m._physAtk528 = true;
     var cmul = rollCritMul(m);
     var dmg = Math.round(memberAtkBase(m) * (0.9 + Math.random() * 0.25) * (cmul || 1));
     if(isBoss) bossHit(target, dmg, m, !!cmul); else hitEnemy(target, dmg, m, !!cmul);
+    if(phys528) m._physAtk528 = false;
     attackFx(m, target.x, target.y);
     if(cmul) addFloat(target.x, target.y - 38, '会心', '#ffd94d');
     if(m.kind === 'gyutan') gyutanSweepCheck(isBoss ? null : target);
@@ -5839,19 +6019,22 @@ function hitEnemy(e, dmg, from, crit, pierce){ /* 記録443：pierce=true の時
        こちらの画面では従来どおり手応え（数字・ゲージ・音）を出す */
     raidSendHit(e, dmg); e.flash = 0.12; gainGauge(from, 0.35); sfx(crit ? 'crit' : 'hit');
     addFloat(e.x+(Math.random()*16-8), e.y-(e.r || 40)-8, ''+dmg, '#fff');
+    clogAtk531(from, clogEnemyName531(e), dmg, false); /* 記録531：共闘でも自分の攻撃は出す */
     return;
   }
   if(e.kind === 'specter' || e.kind === 'wraith' || e.kind === 'wraithking'){
     /* 記録388：ゴースト系には物理も魔法も効かない（回復魔法だけが通る）／記録429：守護霊も同じ免疫（守護陣でも削れる） */
     e.flash = 0.12; sfx('guard');
     addFloat(e.x+(Math.random()*16-8), e.y-e.r-8, '無効', '#bdb8d9');
+    clogAtk531(from, clogEnemyName531(e), 0, true); /* 記録531：ゴースト系には効かない */
     return;
   }
   var spirit452 = petIsSpirit(from); /* 記録452：霊属性は防御・魔力防御を引かない */
   if(spirit452 && G.area === 19) dmg = Math.max(1, Math.round(dmg * PET_GHOST19_DEAL)); /* 記録452：聖泉では弱体化 */
-  var mitE = attackIsMagic(from) ? (e.mdef || 0) : (e.def || 0);
+  var mitE = readingDefCut527(attackIsMagic(from) ? (e.mdef || 0) : (e.def || 0)); /* 記録527：星読み中は敵の守備・魔防が3割下がる */
   if(mitE && !pierce && !spirit452) dmg = Math.max(1, dmg - mitE); /* 記録443：防御貫通 */
   e.hp -= dmg; e.flash = 0.12; gainGauge(from, 0.35); sfx(crit ? 'crit' : 'hit');
+  clogAtk531(from, clogEnemyName531(e), dmg, false); /* 記録531 */
   if(from && from !== e && !e.crystal483){ var kx = e.x - from.x, ky = e.y - from.y, kd = Math.hypot(kx, ky) || 1; e.x += kx/kd*3; e.y += ky/kd*3; } /* 記録483：クリスタルは吹き飛ばない */
   addFloat(e.x+(Math.random()*16-8), e.y-e.r-8, ''+dmg, '#fff');
   if(e.hp <= 0 && G.mode==='field'){ if(from && from.kind === 'noka' && !G.joined.noka) e.noReward485 = true; /* 記録485：合流前の、のかが倒した敵では経験値もラテも入らない */ if(e.crystal483) destroyCrystal483(e); else killMob(e); } /* 記録483：クリスタルの破壊は専用イベントへ */
@@ -6079,8 +6262,10 @@ function gyutanSpinCast477(){
   addFx('slash', g.x, g.y - 8, {dir:g.face, col:'#c9a7ff', r:GYUTAN_SPIN_R477, dur:0.3, dbl:1});
   addPart(g.x, g.y, '#c9a7ff', 14);
   setMsg('ぎゅーたん「旋鎌の舞」　大鎌が大きく旋回した');
+  clogSkillBegin531(g, '旋鎌の舞'); /* 記録531 */
   targets.forEach(function(e){ if(G.mode === 'boss') hitBossAdd(e, dmg, g); else hitEnemy(e, dmg, g); });
   if(bossIn) bossHit(fp, dmg, g);
+  clogSkillEnd531(g); /* 記録531 */
   return true;
 }
 function stepGyutanSpin477(){
@@ -6092,6 +6277,31 @@ function stepGyutanSpin477(){
 }
 /* 記録477：戦乙女の慈しみの定数（発動判定は hurtMember 内。確率／対象HP割合／連鎖防止の間隔） */
 var GYUTAN_COVER_P477 = 0.25, GYUTAN_COVER_HP477 = 0.35, GYUTAN_COVER_CD477 = 1.5;
+/* 記録527：星読みの追加効果（魔王様の指示）。星読みが発動している間、敵の守備力と
+   魔法防御を3割下げる（切り捨て・0未満にはしない）。対象は星読みの既存の効果範囲と
+   同じく、その戦闘にいる敵すべて（フィールドの敵・ボスの取り巻き・ボス本体）。
+   効果は星読みの持続（20秒）と連動し、再使用しても重ねがけはせず持続が延びるだけ。
+   ダメージ軽減の計算（hitEnemy／hitBossAdd／bossHit）の3か所でだけ使う */
+var READING_DEF_DOWN527 = 0.3; /* 記録527：守備力・魔法防御の低下率（3割） */
+function readingDefCut527(base){
+  var v = base || 0;
+  if(!(typeof G !== 'undefined' && G && G.reading > 0)) return v;
+  return Math.max(0, Math.floor(v * (1 - READING_DEF_DOWN527)));
+}
+/* 記録533：星読みの対ガルド調整（魔王様の指定）。初期ガルドは魔法が元々無効なので
+   魔法防御は星読みの対象外（下げない）で、物理の守備だけ3割下げる。
+   ガルド+1/+2は貫通以外すべて1ダメージになるため星読みは実質対象外で、
+   守備・魔法防御とも下げない。ボス本体の軽減計算（bossHit）はこの関数を通す。
+   対象外の場合は元の値をそのまま返す＝星読みが無い時と同値になる */
+function bossReadingMit533(b, from){
+  var magic = attackIsMagic(from);
+  var base = magic ? ((b && b.def && b.def.mdef) || 0) : ((b && b.def && b.def.pdef) || 0);
+  if(b && b.kind === 'gatekeeper'){
+    if(galdPlus484(b)) return base; /* +形態：守備・魔法防御とも星読みでは下げない */
+    if(magic) return base; /* 初期ガルド：魔法防御は対象外（魔法は次元の鎧で無効） */
+  }
+  return readingDefCut527(base);
+}
 function startReading(manual){
   sfx('sparkle');
   G.reading = 20; G.readingManual = !!manual; G.readingCd = 20 + Math.max(4, Math.round(8 * cdMul(G.sero))); /* 記録418：CDは効果時間20秒より必ず長くする。従来の「発動起点で28秒×CD短縮」では、CD短縮が約29%以上（アビスソーサラー12%＋ステ振りCD20%でCD約19.7秒）になると、効果が切れた瞬間にNPC星狼が自動再発動し、赤い範囲楕円がボス戦中ずっと消えなくなっていた */
@@ -7085,7 +7295,7 @@ var HELP_SECTIONS = [
   {h:'技と禁忌解放', lines:[
     '【主人公】必殺技は武器の3連撃（再使用8秒）　禁忌解放は職業で変わります：戦士「断空落とし」560／武闘家「疾風連撃」95×6回／魔法使い「爆裂隕石」600／僧侶「聖光の裁き」340＋仲間全員を40%回復',
     '【主人公】戦士は「挑発」、僧侶は「回復魔法」（再使用16秒）を使えます　武闘家は会心が出やすく（25%で1.6倍）、魔法使いは空を飛べます',
-    '【星狼】「星読み」：20秒間、敵の攻撃範囲が見え、仲間の会心が上がります（再使用28秒）',
+    '【星狼】「星読み」：20秒間、敵の攻撃範囲が見え、仲間の会心が上がり、敵の守備力と魔法防御が3割下がります（再使用28秒）',
     '【星狼】「回復魔法」：仲間を最大HPの40%＋魔力ぶん回復（再使用16秒）／「時戻し」：倒れた仲間全員を満タンで生き返らせます（再使用60分）／空を飛べます',
     '【星狼】禁忌「スターダスト・レイン」：合計600のダメージを敵全体に分配　25%の確率で「アビス・メテオライト」1200が追加で落ちます',
     '【ぎゅーたん】「守護陣」：9秒間、陣の中は無敵で毎秒2%回復し、毒も止まります　ゴーストにはダメージ（再使用25秒）／空を飛べます（守護陣を使うと着地します）',
@@ -7109,7 +7319,9 @@ var HELP_SECTIONS = [
   {h:'ラテ（お金）', lines:[
     '敵を倒すと、ラテが共通のお財布に入ります',
     '武器屋・防具屋で装備を買い、鍛冶屋で専用武器を強くできます',
-    '宿屋に泊まると、みんなのHPが全回復します']},
+    '宿屋に泊まると、みんなのHPが全回復します',
+    '噴水の道具屋の「剛力の薬」「魔力の薬」は、飲んだ人の攻撃力・魔力が60秒間 3割上がります（200ラテ）',
+    '「剛力の薬（改）」「魔力の薬（改）」は5割アップ（500ラテ）　通常の薬と両方飲むと、効果が2倍になります（相乗効果）']},
   {h:'討伐クエスト', lines:[
     '魔王城で魔王らてらる様に話しかけると、討伐クエストを受けられます',
     '残り体数は、画面左上のラテ表示の下に出ます',
@@ -7459,6 +7671,28 @@ function knightShortLines521(){ /* 2回目以降の簡略版（記録521・下�
 function startKnightReport521(){
   startDialog(knightLines521(), function(){ G.knightHeard521 = true; saveProgress(); });
 }
+/* ---------- 記録536：ヴァルガ復活までの残り時間をらてらるが教えてくれる ---------- */
+/* 記録532では同じ仕組みをガルド向けに作ったが、魔王様が当初ガルドと
+   ヴァルガを取り違えており、本当に知りたいのはクラスアップ（上位の証）の
+   件のヴァルガだったため、魔王様の決定（2026-12-30）で告知の対象を
+   ヴァルガへ差し替えた。ガルドの復活時間そのもの（他のボスと同じ3時間）は
+   変えず、告知だけを外す */
+function valgaRespawnLeft536(){ /* ヴァルガが復活待ちの間だけ残り時間（ミリ秒）を返す。未撃破・復活済み・downAt の無い旧セーブ・常時復活モードでは null（bossActive と同じ物差し）。ヴァルガの復活は撃破から3日（bossRespawnMs('spire')） */
+  if(BOSS_ALWAYS_RESPAWN) return null;
+  var r = loadBossBest().spire;
+  if(!r || !r.downAt) return null;
+  var left = bossRespawnMs('spire') - (Date.now() - r.downAt);
+  return left > 0 ? left : null;
+}
+function valgaRespawnLines536(){ /* 復活待ちの間だけ、通常会話に添える台詞（記録536・下書き）。残り時間の言い方は冒険の記録棚と同じ fmtRemain（24時間以上は「あと○日○時間」、未満は「あと○時間○分」になる） */
+  var left = valgaRespawnLeft536();
+  if(left === null) return null;
+  return [
+    {kind:'rateraru', name:'魔王らてらる', text:'ヴァルガの件だが'},
+    {kind:'rateraru', name:'魔王らてらる', text:'あやつが塔に戻るまで\n' + fmtRemain(left) + 'だ'},
+    {kind:'rateraru', name:'魔王らてらる', text:'油断はするな'}
+  ];
+}
 function startCastleDialog(){
   /* 傷ついている仲間がいたら、まず3人で順番に声をかけて魔王の魔力で全快させる（記録354・魔王様の指定セリフ） */
   if(party().some(function(m){ return m.down || m.hp < m.maxhp; })){
@@ -7602,8 +7836,11 @@ function startCastleDialog(){
     /* (2) 次のストーリーのヒント */
     var hint475 = castleStoryHint475();
     for(var hi475 = 0; hi475 < hint475.length; hi475++) lines475.push(hint475[hi475]);
-    /* (2.5) ヴァルガ復活の案内（記録482差し込み）：通常会話のたびに必ず含める。テスターが「ヴァルガは倒れてから3日で復活する」ことを知らなかったための常設案内。ヴァルガの生死・復活待ち状態によらず、一般的な事実として毎回言う。文面は魔王様の指定どおり（らてらる、1エントリ2行） */
-    lines475.push({kind:'rateraru', name:'魔王らてらる', text:'ヴァルガは倒れてから\n3日後には魔力が満ちて復活するだろう'});
+    /* (2.5) ヴァルガ復活の案内（記録482差し込み）：通常会話のたびに必ず含める。テスターが「ヴァルガは倒れてから3日で復活する」ことを知らなかったための常設案内。ヴァルガの生死・復活待ち状態によらず、一般的な事実として毎回言う。文面は魔王様の指定どおり（らてらる、1エントリ2行）
+       記録536で差し替え：ヴァルガが復活待ちの間は、一般案内の代わりに残り時間の告知（valgaRespawnLines536）をこの位置に出す。一般案内の目的は「3日で復活する」という事実の周知であり、残り時間の告知はその事実を含む上位の情報なので、両方を並べると重複する。復活待ちでない時（生存中・未撃破・downAt の無い旧セーブ・常時復活モード）は従来どおり一般案内を出す */
+    var valgaLines536 = valgaRespawnLines536();
+    if(valgaLines536){ for(var vi536 = 0; vi536 < valgaLines536.length; vi536++) lines475.push(valgaLines536[vi536]); }
+    else lines475.push({kind:'rateraru', name:'魔王らてらる', text:'ヴァルガは倒れてから\n3日後には魔力が満ちて復活するだろう'});
     /* (2.6) 記録518：クリスタル破壊の報告が済んでいれば、簡略版を通常会話に添える（初回全文は前段の専用分岐が担当。ヴァルガ案内（2.5）と同じ常設の注意喚起として、話題(3)の前に置く） */
     if(G.crystalReportSeen518 && royaleCrystalBroken483()){
       var cryShort518 = crystalReportShortLines518();
@@ -7614,6 +7851,7 @@ function startCastleDialog(){
       var kniShort521 = knightShortLines521();
       for(var ki521 = 0; ki521 < kniShort521.length; ki521++) lines475.push(kniShort521[ki521]);
     }
+    /* 記録536：旧(2.8)のガルド復活時間の告知（記録532）は廃止した。告知の対象は魔王様の決定でヴァルガへ差し替え、(2.5) の位置へ移した */
     /* (3) クラスアップについて（記録474の話題群。誘いは会話の最後＝この後に儀式） */
     var advSeg475 = null, advCeremonyAfter475 = false;
     if(advInvite){ advSeg475 = advInvite; advCeremonyAfter475 = true; }
@@ -9725,6 +9963,7 @@ function enterBoss(kind, retDest){
     chargeCd:6, charge:null, channelCd:8, channel:null, chargePower:0, recoverT:0, channelDmg:0, addT:10 };
   if(kind === 'knight'){ G.boss.blinkT = 4; G.boss.counterCd = 0; G.boss.blink = null; }
   if(kind === 'gatekeeper'){ G.boss.armR.broken = true; G.boss.armL.broken = true; G.boss.armless = true; G.boss.blinkT = 4; G.boss.counterCd = 0; G.boss.blink = null; G.boss.chatSeq = -1; var gst486 = galdStageForRecord486(); G.boss.stage486 = gst486; if(gst486 >= 1){ G.boss.plus484 = true; G.boss.name = def.name + '+' + gst486; } if(gst486 >= 2){ G.boss.maxhp = 450000; G.boss.hp = 450000; } /* 記録486：強化段階制（初戦→+1→+2）。+1は記録484の仕様のまま、+2はHP450,000 */ } /* 記録484：再戦は強化形態「ガルド+1」（HPは不変。名前表示に+1を出す） */ /* 記録384：腕のない一体型。瞬間移動と反撃は黒騎士系／記録386：腕が無いので腕破壊による弱体化は適用しない（開幕から弱体化表示・攻撃低下になっていた不具合の修正） */
+  if(kind === 'gatekeeper'){ G.boss.weakAddT529 = GALD529_FIRST; G.boss.weakAddN529 = 0; } /* 記録529：弱いザコの細流の初期化 */
   if(kind === 'spire'){ G.boss.armR.broken = true; G.boss.armL.broken = true; G.boss.barrierUp = true; G.boss.barrierT = 0; G.boss.atkT = 1.8; } /* 結界師に腕はない：最初から両腕破壊扱いで本体のみを狙う */
   if(kind === 'archmage'){ G.boss.armR.broken = true; G.boss.armL.broken = true; G.boss.armless = true; G.boss.meteors = []; G.boss.meteorCd = 6; G.boss.casting = null; G.boss.rainT = 0; G.boss.spawnT = 0; G.boss.boltT = 1.6; G.focusTarget = 'body'; ensureImgBundle('img15', ARCHMAGE_IMG_KEYS); } /* 記録410：腕のない魔導士型。隕石雨の詠唱サイクルを持つ */
   if(kind === 'wraithking'){ G.boss.armR.broken = true; G.boss.armL.broken = true; G.boss.armless = true; G.focusTarget = 'body'; G.boss.deathT483 = WK_DEATH_FIRST483; G.boss.deathTele483 = 0; G.boss.deathTarget483 = null; } /* 記録482：腕のない守護霊型。狙う対象は本体のみ／記録483：即死攻撃「レイス・デス」のタイマー初期化 */
@@ -9875,6 +10114,16 @@ function bossAtkMul(b){ if(b.armless) return (b.powerMul || 1); return (1 - 0.2 
 function spirePowerLv(){ var rec = loadBossBest().spire; return rec ? (rec.clears || 0) : 0; }
 /* ボスの状態ラベル（頭上に緑文字で可視化する） */
 function bossStateLabels(b){
+  var ls = bossStateLabelsBase527(b);
+  /* 記録527：星読み中は守備・魔防ダウンを末尾に足す。レイスキングは物理・魔法が
+     通らず守備を下げる意味がないため対象外。ガルド+（強化形態）は貫通以外が
+     全て1ダメージになるため対象外 */
+  if(b && !b.dead && typeof G !== 'undefined' && G && G.reading > 0 && b.kind !== 'wraithking' && !(b.kind === 'gatekeeper' && b.plus484) && b.def && ((b.def.pdef || 0) > 0 || (b.def.mdef || 0) > 0)){
+    ls.push(b.kind === 'gatekeeper' ? '星読みで守備ダウン中' : '星読みで守備・魔防ダウン中'); /* 記録533：初期ガルドは下がるのが物理の守備だけなので文言も合わせる */
+  }
+  return ls;
+}
+function bossStateLabelsBase527(b){
   if(!b || b.dead) return [];
   if(b.kind === 'spire') return b.barrierUp ? ['結界展開中（ダメージ激減）'] : ['結界が解けた！'];
   if(b.kind === 'archmage'){ if(b.casting) return ['隕石雨を詠唱中！']; if((b.rainT || 0) > 0) return ['隕石雨！']; return []; } /* 記録410 */
@@ -9894,17 +10143,27 @@ function readingOrder(b){
   out.push({id:'body', x:b.x, y:b.y+4});
   return out;
 }
+/* 記録534：杖の近距離打撃は物理の殴打そのもの（記録528）。初期ガルドの次元の鎧は
+   「魔法」と「杖使いの攻撃」を防ぐが、殴打は通常の物理攻撃として通す
+   （魔王様の指示：記録528の実装側判断を覆した）。ガルド+1/+2は貫通以外すべて
+   1ダメージの規則が優先するので対象外。遠距離の魔法弾（印が立っていない攻撃）は
+   従来どおり防がれる。せろ・こはの魔法が1ダメージになる規則も従来どおり */
+function staffStrikePasses534(b, from){
+  return !!(b && b.kind === 'gatekeeper' && !galdPlus484(b) && from && from._physAtk528 && staffUser528(from));
+}
 function bossHit(t, dmg, from, crit, inner, pierce){ /* 記録443：pierce=true の時は防御・魔力防御を引かない（腕の本体軽減と結界の軽減は従来どおり残る） */
   var b = G.boss; if(!b || b.dead) return;
   if(b.kind === 'wraithking'){ /* 記録482：レイスキングはボス戦でもゴースト系の免疫（物理・通常魔法・霊属性・防御貫通もすべて無効）。通るのは回復魔法（bossHealHurt482）と守護陣（circleHurtSpecters）だけ＝記録429の仕様をボス戦へ移植 */
     if(Math.random() < 0.3){ addFloat(b.x + (Math.random()*36-18), b.y - 88, '効かない！', '#bdb8d9'); sfx('guard'); }
+    clogAtk531(from, b.name, 0, true); /* 記録531：レイスキングには通常攻撃が効かない */
     return;
   }
-  if(b.kind === 'gatekeeper' && from && !inner && !petIsSpirit(from)){ /* 記録384：次元の鎧。せろ・こはの攻撃は毎回1ダメージ、それ以外の魔法は無効（魔王様の指定）／記録452：霊属性の攻撃だけは鎧をすり抜ける */
+  if(b.kind === 'gatekeeper' && from && !inner && !petIsSpirit(from) && !staffStrikePasses534(b, from)){ /* 記録384：次元の鎧。せろ・こはの攻撃は毎回1ダメージ、それ以外の魔法は無効（魔王様の指定）／記録452：霊属性の攻撃だけは鎧をすり抜ける／記録534：杖の近距離打撃は初期ガルドに通常の物理攻撃として通るので、この鎧の分岐自体に入らない */
     if(galdPlus484(b) && !pierce){ /* 記録484：再戦「ガルド+1」は次元の鎧が強化され、防御貫通（のかの会心／ノワールカウンター／紅蓮の戴冠）以外は、魔法・通常攻撃・禁忌解放を問わず全て1ダメージになる（HPは300,000のまま） */
       b.hp -= 1; gainGauge(from, 0.35);
       addFloat(b.x + (Math.random()*36-18), b.y - 88, '1', '#9fd8ff');
       sfx('bosshit');
+      clogAtk531(from, b.name, 1, false); /* 記録531：ガルド+1への1ダメージ */
       if(b.hp <= 0) bossDie();
       return;
     }
@@ -9912,15 +10171,17 @@ function bossHit(t, dmg, from, crit, inner, pierce){ /* 記録443：pierce=true 
       b.hp -= 1; gainGauge(from, 0.35);
       addFloat(b.x + (Math.random()*36-18), b.y - 88, '1', '#9fd8ff');
       sfx('bosshit');
+      clogAtk531(from, b.name, 1, false); /* 記録531：せろ・こはの攻撃はガルドに1ダメージ */
       if(b.hp <= 0) bossDie();
       return;
     }
-    if(attackIsMagic(from)){
+    if(attackIsMagic(from) || staffUser528(from)){ /* 記録528：次元の鎧は「杖使いの攻撃」を魔法として防ぐ（せろ・こはの1ダメージは上の分岐で処理済み）／記録534：杖の近距離打撃は初期ガルドでは上の条件でこの分岐に入らない。ここに来る杖使いの攻撃は魔法弾や技など、従来どおり防がれるものだけ */
       if(Math.random() < 0.3) addFloat(b.x + (Math.random()*36-18), b.y - 88, '効かない！', '#9fd8ff');
+      clogAtk531(from, b.name, 0, true); /* 記録531：次元の鎧で通らない */
       return;
     }
   }
-  var mitB = attackIsMagic(from) ? (b.def.mdef || 0) : (b.def.pdef || 0);
+  var mitB = bossReadingMit533(b, from); /* 記録527：星読み中はボスの守備・魔防も3割下がる／記録533：ガルドは初期＝物理の守備だけ3割ダウン（魔法防御は対象外）、+形態＝対象外 */
   if(mitB && !pierce && !petIsSpirit(from)) dmg = Math.max(1, dmg - mitB); /* 記録443：防御貫通（腕の本体軽減・結界の軽減はこの後の従来処理で残る）／記録452：霊属性も貫通 */
   if(b.charge && b.charge.phase === 'recover') dmg = Math.round(dmg * 1.25);
   else if(b.recoverT > 0) dmg = Math.round(dmg * 1.25);
@@ -9931,12 +10192,14 @@ function bossHit(t, dmg, from, crit, inner, pierce){ /* 記録443：pierce=true 
     if(arm.broken){ bossHit(bossBodyTarget(), dmg, from, crit, true); return; }
     arm.hp -= dmg; gainGauge(from, 0.35);
     addFloat(t.x+(Math.random()*14-7), t.y-30, ''+dmg, '#fff');
+    clogAtk531(from, b.name, dmg, false); /* 記録531：腕への攻撃もボス名で出す */
     if(arm.hp <= 0) breakArm(t.id, from);
   } else {
     var red = bossBodyRed(b);
     if(b.kind === 'spire' && b.barrierUp) red *= 0.1; /* 結界展開中はダメージ1/10（2026-12-13 魔王様の決定） */
     var d2 = Math.max(1, Math.round(dmg*red));
     b.hp -= d2; gainGauge(from, 0.35);
+    clogAtk531(from, b.name, d2, false); /* 記録531：本体への最終ダメージで出す */
     if(b.kind === 'flamefist' && from && from.kind){ b.threat486 = b.threat486 || {}; b.threat486[from.kind] = (b.threat486[from.kind] || 0) + d2; } /* 記録486：ゴウエンのヘイト（与えたダメージの累積）。狙いの決定は stepFlamefistBoss486 */
     addFloat(b.x+(Math.random()*36-18), b.y-88, ''+d2, '#fff');
     if(b.hp <= 0) bossDie();
@@ -10362,6 +10625,54 @@ var BOSS_ADD_PROFILE = {
   flamefist: {total:8, wave:2, every:12, kinds:['beetleknight','tigerfist','wolfknight','zombiefist']} /* 記録486：決戦場（エリア25）の顔ぶれから。武闘家・戦士系のみ */
 };
 function bossAddProfile(kind){ return BOSS_ADD_PROFILE[kind] || {total:6, wave:2, every:13, kinds:['slime','goblin']}; }
+/* ---------- 記録529：ガルド戦の弱いザコ（細流） ----------
+   魔王様の指示「ガルド戦では魔法使いはやる事少なくなるので、弱めのザコ
+   キャラ出してください」。既存の合流（bossRush）の14体は中堅どころで、
+   初戦15分の脚本戦闘では最初の約50秒で出尽くしてしまう。そこでガルド戦
+   だけ、最も弱いスライムとゴブリンを細く長く出し続け、魔法使いの相手を
+   絶やさないようにする。取り巻きは hitBossAdd で処理され、次元の鎧は
+   本体専用なので魔法が普通に通る。報酬（経験値・ラテ・討伐クエストの
+   カウント）も hitBossAdd の既存処理どおり。形態（初期／+1／+2）で
+   出し方は変えない（本体の段階強化には触らない） */
+var GALD529_KINDS = ['slime', 'goblin']; /* 弱いザコの顔ぶれ（交互に出る） */
+var GALD529_WAVE = 2;       /* 1回に出る数 */
+var GALD529_EVERY = 12;     /* 出現の間隔（秒） */
+var GALD529_FIRST = 8;      /* 戦闘開始から最初の出現まで（秒） */
+var GALD529_ALIVE_CAP = 4;  /* 場の取り巻き（応援司教を除く）がこの数以上なら出さない */
+var GALD529_TOTAL = 60;     /* 1回の戦闘で出す総数の上限 */
+function galdWeakAlive529(){
+  var n = 0;
+  (G.bossAdds || []).forEach(function(a){ if(!a.support471 && a.hp > 0) n++; });
+  return n;
+}
+function spawnGaldWeakAdd529(){
+  var b = G.boss; if(!b || b.kind !== 'gatekeeper' || b.dead) return null;
+  var n = b.weakAddN529 || 0;
+  var kind = GALD529_KINDS[n % GALD529_KINDS.length];
+  var def = MOB_TYPES[kind]; if(!def) return null;
+  var side = (n % 2 === 0) ? -1 : 1; /* ガルドの左右交互・少し手前に現れる（応援司教と同じ流儀） */
+  var a = {kind:kind, name:def.name, hp:def.hp, maxhp:def.hp, atk:def.atk, spd:def.speed, range:def.range || 46, r:def.r || 16, coins:def.coins || 5,
+    x:Math.max(60, Math.min(480, b.x + side * 130)), y:Math.max(150, Math.min(640, b.y + 110)), atkT:0.9, walk:Math.random()*6, elite:false, flash:0,
+    def:def.def || 0, mdef:def.mdef || 0, magicAtk:!!def.magicAtk, air:!!def.fly, airT:def.fly ? 1 : 0, weak529:true};
+  G.bossAdds = G.bossAdds || [];
+  G.bossAdds.push(a);
+  b.weakAddN529 = n + 1;
+  addFx('ring', a.x, a.y, {col:'#ffe98a', r:40, dur:0.4}); addPart(a.x, a.y - 8, '#ffe98a', 6);
+  return a;
+}
+function stepGaldWeakAdds529(dt){
+  var b = G.boss; if(!b || b.kind !== 'gatekeeper' || b.dead || G.mode !== 'boss') return;
+  if((b.weakAddN529 || 0) >= GALD529_TOTAL) return; /* 総数の上限に達したら、それ以上は出ない */
+  b.weakAddT529 = (b.weakAddT529 == null ? GALD529_FIRST : b.weakAddT529) - dt;
+  if(b.weakAddT529 > 0) return;
+  var room = GALD529_ALIVE_CAP - galdWeakAlive529();
+  if(room <= 0){ b.weakAddT529 = 3; return; } /* 場が埋まっている間は短い間隔で見直す */
+  var n = Math.min(GALD529_WAVE, room, GALD529_TOTAL - (b.weakAddN529 || 0));
+  var spawned = 0;
+  for(var i = 0; i < n; i++){ if(spawnGaldWeakAdd529()) spawned++; }
+  if(spawned > 0) sfx('warn');
+  b.weakAddT529 = GALD529_EVERY;
+}
 /* ---------- 記録471：黒山羊の司教（仮称）のボス戦応援 ----------
    大型ボスが倒れないようにするための回復役。常駐ではなく、ボスが傷ついた頃に
    時々駆けつける（1回のボス戦で最大2回まで）。通常の取り巻き（bossRush）とは
@@ -10412,6 +10723,7 @@ function stepBossAdds(dt){
   var b = G.boss; if(!b) return;
   G.bossAdds = G.bossAdds || [];
   stepBossPriest471(dt); /* 記録471：応援の抽選 */
+  stepGaldWeakAdds529(dt); /* 記録529：ガルド戦の弱いザコの細流 */
   if(G.bossRush && G.bossRush.length){
     b.addT = (b.addT == null ? 10 : b.addT) - dt;
     if(b.addT <= 0){
@@ -10503,10 +10815,11 @@ function nearestBossAdd(p){
   return best;
 }
 function hitBossAdd(a, dmg, from, pierce){ /* 記録443：pierce=true の時は防御・魔力防御を引かない */
-  var mitA = attackIsMagic(from) ? (a.mdef || 0) : (a.def || 0);
+  var mitA = readingDefCut527(attackIsMagic(from) ? (a.mdef || 0) : (a.def || 0)); /* 記録527：星読み中は敵の守備・魔防が3割下がる */
   if(mitA && !pierce && !petIsSpirit(from)) dmg = Math.max(1, dmg - mitA); /* 記録443：防御貫通／記録452：霊属性も貫通 */
   a.hp -= dmg; a.flash = 0.12;
   addFloat(a.x + (Math.random()*14 - 7), a.y - 30, '' + dmg, '#fff');
+  clogAtk531(from, clogEnemyName531(a), dmg, false); /* 記録531 */
   sfx('hit');
   if(a.hp <= 0){
     var i = G.bossAdds.indexOf(a); if(i >= 0) G.bossAdds.splice(i, 1);
@@ -10537,6 +10850,7 @@ function castBarrierBreak(){
   sfx('finisher');
   addFx('ring', c.x, c.y, {col:'#c9a6ff', r:170, dur:0.4});
   skillSay478(c, '結界破り', SKILL_DESC478.barrierBlast); /* 記録478（追加）：全体攻撃の時は説明を変える */
+  clogSkillBegin531(c, '結界破り'); /* 記録531 */
   if(G.mode === 'boss' && G.boss){
     var t = currentFocusPoint();
     if(t) bossHit(t, dmg, c, false);
@@ -10546,6 +10860,7 @@ function castBarrierBreak(){
     G.mobs.slice().forEach(function(m){ hitEnemy(m, dmg, c, false); }); /* 全体攻撃は空中の敵にも届く */
     setMsg('こはの結界破り！　全体攻撃');
   }
+  clogSkillEnd531(c); /* 記録531 */
 }
 function breakBarrier(src){
   var b = G.boss; if(!b || b.kind !== 'spire' || !b.barrierUp) return false;
@@ -10897,6 +11212,7 @@ function stepBossEntity(dt){
   b.audioWatchT = (b.audioWatchT || 0) + dt;
   if(b.audioWatchT > 1){ b.audioWatchT = 0; if(AU.ctx && !AU.dead && AU.ctx.state !== 'running') auResume(); }
   b.fightT = (b.fightT || 0) + dt;
+  var min531 = Math.floor(b.fightT / 60); if(min531 > (b.min531 || 0)){ b.min531 = min531; clog531(min531 + '分経過'); } /* 記録531：ボス戦の経過分をログに出す（G.boss は戦闘ごとに作り直されるので再戦は0から） */
   if(b.bubbleT > 0) b.bubbleT -= dt;
   if(b.kind === 'gatekeeper' && !b.dead){ /* 記録384：1分過ぎたら魔法組が何度か叫び、15分で強制撤退 */
     if(b.chatSeq === -1 && b.fightT >= 60){ b.chatSeq = 0; b.chatT = 0; }
@@ -11071,8 +11387,11 @@ function stepPlayerBoss(dt){
       if(addN.air && p.dual && addD <= (p.kind === 'gyutan' ? 58 : 52) + addN.r * 0.45){ closeNote(p, dt); return; } /* 記録519：両用でも空中の雑魚が近すぎる間は投げられない（フィールド・ボス本体と同じ扱い）。以前は両用が丸ごと近接扱いで、投げの届く距離でも「届かない」と出て一切攻撃できなかった */
       if(p.ranged && !p.dual && addD - addN.r < RANGED_MIN_EDGE){ closeNote(p, dt); return; } /* 記録435：両用は近くの雑魚を杖で殴るので「近すぎて撃てない」にならない */
       p.cd = p.interval;
+      var physAdd528 = staffUser528(p) && addD <= 52 + (addN.r || 0) * 0.45; /* 記録528：杖使いが取り巻きを近距離で殴る時は物理（境界は dualStrike のボス戦の近接判定と同じ）。遠距離は従来どおり魔法 */
+      if(physAdd528) p._physAtk528 = true;
       var cmulA = rollCritMul(p);
       hitBossAdd(addN, Math.round(memberAtkBase(p)*(0.9+Math.random()*0.25)*(cmulA || 1)), p, critPierces(p, cmulA)); /* 記録443 */
+      if(physAdd528) p._physAtk528 = false;
       attackFx(p, addN.x, addN.y);
       if(cmulA) addFloat(addN.x, addN.y-40, '会心', '#ffd94d');
     }
@@ -12095,7 +12414,7 @@ function skillsInfo(m){
     var fin = FINISHERS[m.cls] || FINISHERS.warrior;
     out.push({name:fin.name, tag:'必殺', desc:fin.desc, state:'ゲージ ' + Math.floor(m.gauge) + '%'});
   } else if(m.kind === 'sero'){
-    out.push({name:'星読み', tag:'魔法', desc:'20秒間、味方の会心率が上がる', state:(G.reading > 0 ? '発動中 あと' + Math.ceil(G.reading) + '秒' : cdText(G.readingCd))});
+    out.push({name:'星読み', tag:'魔法', desc:'20秒間、味方の会心率が上がり、敵の守備力と魔法防御が3割下がる', state:(G.reading > 0 ? '発動中 あと' + Math.ceil(G.reading) + '秒' : cdText(G.readingCd))});
     out.push({name:'回復魔法', tag:'魔法', desc:'仲間のHPが55%未満になると自動で回復する　自分で操作中は回復ボタンで相手を選んで使える', state:(G.healCd > 0 ? 'あと' + Math.ceil(G.healCd) + '秒' : '待機中')});
     out.push({name:'リワインド', tag:'魔法', desc:'好きなタイミングで時を戻し、倒れた仲間全員と小屋に戻ったペットを復活させる　再使用は60分後', state:(rewindReady() ? '使用可能' : 'あと' + Math.ceil(rewindLeftMs() / 60000) + '分')});
     out.push({name:'スターダスト・レイン', tag:'必殺', desc:'必殺ゲージが100%で放てる大技　敵全体に星屑の雨を降らせる　まれに超必殺技「アビス・メテオライト」に変化する', state:'ゲージ ' + Math.floor(m.gauge) + '%'}); /* 記録437 */
@@ -12148,7 +12467,7 @@ function renderStatus(){
   var warnH = unspent > 0 ? '<div style="background:rgba(224,86,86,.16);border:1px solid rgba(224,86,86,.55);border-radius:8px;padding:6px 8px;margin-bottom:8px;font-size:12px;color:#ffb9b9">⚠ 未振り分けのポイントが合計 ' + unspent + ' あります　レベルアップが無駄にならないよう振り分けてください</div>' : '';
   var stoneWarnH493 = (G.stones || 0) >= STONE_MAX ? '<div style="background:rgba(224,86,86,.16);border:1px solid rgba(224,86,86,.55);border-radius:8px;padding:6px 8px;margin-bottom:8px;font-size:12px;color:#ffb9b9">⚠ 魔石がこれ以上持てません<br>鍛冶屋で武器を鍛えましょう</div>' : ''; /* 記録493：魔石が上限（STONE_MAX=99）の間だけ出す警告。文面は魔王様指定の2行そのまま */
   var w = weaponOf(m);
-  var h = '<div style="background:rgba(255,217,74,.12);border:1px solid rgba(255,217,74,.5);border-radius:8px;padding:6px 8px;margin-bottom:8px;font-size:13px;color:#ffd94d">所持ラテ　' + getLate() + ' ラテ　／　やくそう　' + (G.potions || 0) + '　／　毒消し　' + (G.antidotes || 0) + '　／　結界の札　' + (G.seals || 0) + '　／　上位の証　' + (G.certs || 0) + '　／　魔石　' + (G.stones || 0) + '</div>' + warnH + stoneWarnH493;
+  var h = '<div style="background:rgba(255,217,74,.12);border:1px solid rgba(255,217,74,.5);border-radius:8px;padding:6px 8px;margin-bottom:8px;font-size:13px;color:#ffd94d">所持ラテ　' + getLate() + ' ラテ　／　やくそう　' + (G.potions || 0) + '　／　毒消し　' + (G.antidotes || 0) + '　／　結界の札　' + (G.seals || 0) + '　／　上位の証　' + (G.certs || 0) + '　／　魔石　' + (G.stones || 0) + '　／　剛力の薬　' + (G.atkpots || 0) + '　／　魔力の薬　' + (G.magpots || 0) + '　／　剛力の薬（改）　' + (G.atkpots2 || 0) + '　／　魔力の薬（改）　' + (G.magpots2 || 0) + '</div>' /* 記録530・記録535 */ + warnH + stoneWarnH493;
   var hico = statusIcon(m);
   h += '<div class="stHead2">' + (hico ? '<img class="stIcoBig" src="' + hico + '" alt="">' : '') + '<div><div class="stName">' + m.name + '</div><div class="stRole">' + roleLabel(m) + (m === G.ctrl ? '／操作中' : '') + (m.down ? '／戦闘不能' : '') + '</div></div></div>';
   if(m !== G.ctrl && !m.down && !m.isMonster) h += '<button type="button" class="ctlBtn" data-ctl="' + m.kind + '">このキャラを操作する</button>';
@@ -12169,6 +12488,8 @@ function renderStatus(){
     if(totA > 0) h += '<div class="stRow"><span>振り直し</span><span><button type="button" class="stanceBtn" data-respec="1" data-char="' + m.kind + '">200ラテで振り直す</button></span></div>';
   }
   if(m.poisonT > 0) h += '<div class="stRow"><span>状態</span><span style="color:#d9a5ff">毒（あと' + Math.ceil(m.poisonT) + '秒）</span></div>';
+  var bs535a = buffStatus535(m, 'atk'); if(bs535a) h += '<div class="stRow"><span>状態</span><span style="color:#ffb066">' + bs535a + '</span></div>'; /* 記録535：通常／改／相乗中を出し分ける */
+  var bs535m = buffStatus535(m, 'mag'); if(bs535m) h += '<div class="stRow"><span>状態</span><span style="color:#9fd0ff">' + bs535m + '</span></div>'; /* 記録535 */
   h += '<div class="stRow"><span>攻撃力</span><span>' + m.atk + '</span></div>';
   if(m.kind !== 'monster'){
     h += '<div class="stRow"><span>防御</span><span>' + ((m.def || 0) + allocDefOf(m) + advDefOf(m)) + '</span></div>';
@@ -12263,7 +12584,7 @@ function statusTick(){
   if(statusSig() !== statusState.sig) renderStatus();
 }
 /* ---------- やくそう：使う相手を選ぶ ---------- */
-var potionState = {open:false, sig:'', mode:'heal', seedType:null}; /* 記録505：seedType は種ピッカーで選んだ種の種類 */
+var potionState = {open:false, sig:'', mode:'heal', seedType:null, buffType:null}; /* 記録505：seedType は種ピッカーで選んだ種の種類／記録530：buffType は強化薬ピッカーで選んだ薬の種類 */
 /* 回復魔法の対象選択（記録313）：薬草と同じ一覧方式にする（タップ指定はキャラが重なると選びにくいという実機報告を受けたため） */
 var healPickState = {open:false};
 function openHealPicker(){ if(!G || !G.started) return; healPickState.open = true; revivePickState509.open = false; potionState.mode = 'spell'; /* 記録509 */ potionState.open = true; var ov = document.getElementById('potionOv'); if(ov) ov.style.display = 'flex'; renderPotionPicker(); } /* 回復魔法の対象選びは、やくそうと同じ画面に統一（記録331・魔王様の指定） */
@@ -12333,7 +12654,7 @@ function useReviveOn509(kind){
   RUPII_TRAIT.doRevive(c, m); /* リキャスト・ゾンビ・ペットの30秒などの可否は doRevive 側の判定に従う */
 }
 function castReviveManual509(){ openRevivePicker509(); }
-function potionSig(){ if(!G) return ''; return potionState.mode + '|' + party().map(function(m){ return m.kind + ':' + Math.ceil(m.hp) + ':' + (m.down ? 1 : 0) + ':' + Math.ceil(m.poisonT || 0) + ':' + Math.ceil(m.paralyzeT || 0) + ':' + Math.ceil(m.sleepT || 0); }).join('|') /* 記録490 */ + '|' + G.potions + '|' + (G.antidotes || 0) + '|' + (G.parals || 0) + '|' + (G.wakes || 0) + '|sp' + /* 記録490 */ G.mobs.filter(function(m){ return m.kind === 'specter' || m.kind === 'wraith' || m.kind === 'wraithking'; }).map(function(m){ return m.uid + ':' + Math.ceil(m.hp); }).join(',') + '|sd' + JSON.stringify(gachaSaveRef490() ? gachaSaveRef490().seeds : null) + JSON.stringify(gachaSaveRef490() ? gachaSaveRef490().memberBonus : null) + '|' + (potionState.seedType || '') + '|rv' + Math.ceil(RUPII_TRAIT.reviveCdT) + '|cd' + Math.ceil(G.healCd || 0) + ',' + Math.ceil(G.priestHealCd || 0) + ',' + Math.ceil(G.rupiiHealCd || 0) + '|pw' + party().filter(function(m){ return m.isMonster && m.down; }).map(function(m){ return m.kind + ':' + Math.ceil(RUPII_TRAIT.petWindowLeft(m)); }).join(',') + '|bs' + (G.boss ? G.boss.kind + ':' + Math.ceil(G.boss.hp) + ':' + (G.boss.dead ? 1 : 0) : '') + '|sn' + (potionState.mode === 'spell' && G.ctrl ? spectersNear(G.ctrl, 560).map(function(m){ return m.uid; }).join(',') : ''); } /* 記録517：ピッカーに表示される値（蘇生リキャスト＝全モード・回復リキャスト・倒れたペットの蘇生残り時間・ボスのHP・近くのゴーストの顔ぶれ）もすべて署名に含め、開いている間も実時間で追随させる。従来は蘇生リキャストが蘇生モードでしか署名に入らず、回復魔法ピッカー側ではCDが明けても行が凍結していた */ /* 記録509：蘇生ピッカー表示中はリキャスト残りも署名に含める */ /* 記録505：種の所持数・メンバー別ボーナス・選択中の種も署名に含める */
+function potionSig(){ if(!G) return ''; return potionState.mode + '|' + party().map(function(m){ return m.kind + ':' + Math.ceil(m.hp) + ':' + (m.down ? 1 : 0) + ':' + Math.ceil(m.poisonT || 0) + ':' + Math.ceil(m.paralyzeT || 0) + ':' + Math.ceil(m.sleepT || 0); }).join('|') /* 記録490 */ + '|' + G.potions + '|' + (G.antidotes || 0) + '|' + (G.parals || 0) + '|' + (G.wakes || 0) + '|sp' + /* 記録490 */ G.mobs.filter(function(m){ return m.kind === 'specter' || m.kind === 'wraith' || m.kind === 'wraithking'; }).map(function(m){ return m.uid + ':' + Math.ceil(m.hp); }).join(',') + '|sd' + JSON.stringify(gachaSaveRef490() ? gachaSaveRef490().seeds : null) + JSON.stringify(gachaSaveRef490() ? gachaSaveRef490().memberBonus : null) + '|' + (potionState.seedType || '') + '|rv' + Math.ceil(RUPII_TRAIT.reviveCdT) + '|cd' + Math.ceil(G.healCd || 0) + ',' + Math.ceil(G.priestHealCd || 0) + ',' + Math.ceil(G.rupiiHealCd || 0) + '|pw' + party().filter(function(m){ return m.isMonster && m.down; }).map(function(m){ return m.kind + ':' + Math.ceil(RUPII_TRAIT.petWindowLeft(m)); }).join(',') + '|bs' + (G.boss ? G.boss.kind + ':' + Math.ceil(G.boss.hp) + ':' + (G.boss.dead ? 1 : 0) : '') + '|sn' + (potionState.mode === 'spell' && G.ctrl ? spectersNear(G.ctrl, 560).map(function(m){ return m.uid; }).join(',') : '') + '|bf' + buffTotal530() + ':' + party().map(function(m){ return Math.ceil(m.buffAtkT530 || 0) + ',' + Math.ceil(m.buffMagT530 || 0); }).join('|') + '|bk' + buffCount530('atk2') + ',' + buffCount530('mag2') + ':' + party().map(function(m){ return Math.ceil(m.buffAtkKT535 || 0) + ',' + Math.ceil(m.buffMagKT535 || 0); }).join('|'); } /* 記録535：改の所持数と残り秒数も署名に含める */ /* 記録530：強化薬の所持数とバフ残り秒数も署名に含め、開いている間も実時間で追随させる */ /* 記録517：ピッカーに表示される値（蘇生リキャスト＝全モード・回復リキャスト・倒れたペットの蘇生残り時間・ボスのHP・近くのゴーストの顔ぶれ）もすべて署名に含め、開いている間も実時間で追随させる。従来は蘇生リキャストが蘇生モードでしか署名に入らず、回復魔法ピッカー側ではCDが明けても行が凍結していた */ /* 記録509：蘇生ピッカー表示中はリキャスト残りも署名に含める */ /* 記録505：種の所持数・メンバー別ボーナス・選択中の種も署名に含める */
 function anyPoisoned(){ return party().some(function(m){ return m.poisonT > 0 && !m.down; }); }
 function renderPotionPicker(){
   if(!potionState.open || !G) return;
@@ -12342,17 +12663,42 @@ function renderPotionPicker(){
   var paral = potionState.mode === 'paral', wake = potionState.mode === 'wake'; /* 記録490 */
   var spell = potionState.mode === 'spell';
   var seedL = potionState.mode === 'seed', seedU = potionState.mode === 'seeduse'; /* 記録505 */
+  var buffL = potionState.mode === 'buff', buffU = potionState.mode === 'buffuse'; /* 記録530 */
   var revive = potionState.mode === 'revive'; /* 記録509：蘇生専用ピッカー */
   var th = document.getElementById('potTabHeal'), tc = document.getElementById('potTabCure');
-  if(th){ th.style.display = (spell || revive) ? 'none' : ''; /* 記録509：蘇生モードでも道具タブは隠す */ th.className = (cure || paral || wake || seedL || seedU) ? '' : 'on'; th.textContent = 'やくそう ×' + G.potions; th.disabled = G.potions <= 0; } /* 記録505：種モードでは やくそうタブを active にしない */
+  if(th){ th.style.display = (spell || revive) ? 'none' : ''; /* 記録509：蘇生モードでも道具タブは隠す */ th.className = (cure || paral || wake || seedL || seedU || buffL || buffU) ? '' : 'on'; /* 記録530：強化薬モードでも やくそうタブを active にしない */ th.textContent = 'やくそう ×' + G.potions; th.disabled = G.potions <= 0; } /* 記録505：種モードでは やくそうタブを active にしない */
   if(tc){ tc.style.display = (spell || revive) ? 'none' : ''; tc.className = cure ? 'on' : ''; tc.textContent = '毒消し草 ×' + (G.antidotes || 0); tc.disabled = (G.antidotes || 0) <= 0 || !anyPoisoned(); }
   var tp = document.getElementById('potTabParal'), tw = document.getElementById('potTabWake'); /* 記録490 */
   if(tp){ tp.style.display = (spell || revive) ? 'none' : ''; tp.className = paral ? 'on' : ''; tp.textContent = '麻痺消し草 ×' + (G.parals || 0); tp.disabled = (G.parals || 0) <= 0 || !anyParalyzed490(); }
   if(tw){ tw.style.display = (spell || revive) ? 'none' : ''; tw.className = wake ? 'on' : ''; tw.textContent = '目覚め草 ×' + (G.wakes || 0); tw.disabled = (G.wakes || 0) <= 0 || !anyAsleep490(); }
   var ts = document.getElementById('potTabSeed'); /* 記録505 */
   if(ts){ ts.style.display = (spell || revive) ? 'none' : ''; ts.className = (seedL || seedU) ? 'on' : ''; ts.textContent = '種 ×' + totalSeeds505(); ts.disabled = totalSeeds505() <= 0; }
-  var tt = document.getElementById('potionTitle'); if(tt) tt.textContent = revive ? '蘇生' : (spell ? '回復魔法' : (cure ? '毒消し草' : (paral ? '麻痺消し草' : (wake ? '目覚め草' : (seedL ? '種' : (seedU ? SEED_DEFS505[potionState.seedType].name : 'やくそう')))))); /* 記録505・記録509（蘇生の題を追加） */
-  var pa = document.getElementById('potionAsk'); if(pa) pa.textContent = revive ? '誰を生き返らせますか？' : (spell ? '誰を回復しますか？' : (cure ? '誰の毒を治しますか？' : (paral ? '誰の麻痺を治しますか？' : (wake ? '誰を起こしますか？' : (seedL ? 'どの種を使いますか？' : '誰に使いますか？'))))); /* 記録505・記録509（蘇生の問いを追加） */
+  var tb = document.getElementById('potTabBuff'); /* 記録530 */
+  if(tb){ tb.style.display = (spell || revive) ? 'none' : ''; tb.className = (buffL || buffU) ? 'on' : ''; tb.textContent = '強化薬 ×' + buffTotal530(); tb.disabled = buffTotal530() <= 0; }
+  var tt = document.getElementById('potionTitle'); if(tt) tt.textContent = buffL ? '強化薬' : (buffU ? BUFF530_DEFS[potionState.buffType].name : (revive ? '蘇生' : (spell ? '回復魔法' : (cure ? '毒消し草' : (paral ? '麻痺消し草' : (wake ? '目覚め草' : (seedL ? '種' : (seedU ? SEED_DEFS505[potionState.seedType].name : 'やくそう')))))))); /* 記録505・記録509（蘇生の題を追加）／記録530（強化薬の題を追加） */
+  var pa = document.getElementById('potionAsk'); if(pa) pa.textContent = buffL ? 'どの薬を使いますか？' : (buffU ? '誰に使いますか？' : (revive ? '誰を生き返らせますか？' : (spell ? '誰を回復しますか？' : (cure ? '誰の毒を治しますか？' : (paral ? '誰の麻痺を治しますか？' : (wake ? '誰を起こしますか？' : (seedL ? 'どの種を使いますか？' : '誰に使いますか？'))))))); /* 記録505・記録509（蘇生の問いを追加）／記録530（強化薬の問いを追加） */
+  if(buffL){ /* 記録530：強化薬の種類を選ぶ（種ピッカーと同じ2段方式） */
+    var buffRows530 = ['atk','mag','atk2','mag2'].filter(function(k){ return buffCount530(k) > 0; }).map(function(k){ /* 記録535：改2種も並べる */
+      var d530 = BUFF530_DEFS[k];
+      return '<button type="button" class="poBtn" data-buffpick="' + k + '">' + d530.name + '<span class="poHp">' + d530.desc + '　所持 ×' + buffCount530(k) + '</span></button>';
+    }).join('');
+    list.innerHTML = buffRows530 || '<div class="poHp" style="padding:8px">強化薬を持っていません</div>';
+    potionState.sig = potionSig();
+    return;
+  }
+  if(buffU){ /* 記録530：薬を使うメンバーを選ぶ（倒れている相手には使えない。効果中でも使えて、残り時間が60秒に戻る） */
+    var bd530 = BUFF530_DEFS[potionState.buffType];
+    list.innerHTML = party().map(function(m){
+      var ico530 = statusIcon(m);
+      var left530 = buffLeft530(m, potionState.buffType);
+      var dis530 = m.down;
+      var pair530 = buffPairLeft535(m, potionState.buffType); /* 記録535：相乗の相方の残り秒 */
+      var note530 = m.down ? '倒れている' : (left530 > 0 ? '効果中 あと' + Math.ceil(left530) + '秒（使うと60秒に戻ります）' + (pair530 > 0 ? '　相乗中！' : '') : (pair530 > 0 ? '相乗効果あり（もう一方の薬が効果中 あと' + Math.ceil(pair530) + '秒）' : bd530.desc)); /* 記録535 */
+      return '<button type="button" class="poBtn" data-potkind="' + m.kind + '"' + (dis530 ? ' disabled' : '') + '>' + (ico530 ? '<img class="stIco" src="' + ico530 + '" alt="">' : '') + m.name + '<span class="poHp">' + note530 + '</span></button>';
+    }).join('');
+    potionState.sig = potionSig();
+    return;
+  }
   if(seedL){ /* 記録505：種の種類を選ぶ */
     var seedRows505 = SEED_TYPES505.filter(function(k){ return seedCount505(k) > 0; }).map(function(k){
       return '<button type="button" class="poBtn" data-seedpick="' + k + '">' + SEED_DEFS505[k].name + '<span class="poHp">所持 ×' + seedCount505(k) + '</span></button>';
@@ -12423,9 +12769,11 @@ function openPotionPicker(){
   var canParal490 = (G.parals || 0) > 0 && anyParalyzed490(); /* 記録490 */
   var canWake490 = (G.wakes || 0) > 0 && anyAsleep490(); /* 記録490 */
   var canSeed505 = totalSeeds505() > 0; /* 記録505 */
-  if(G.potions <= 0 && !canCure490 && !canParal490 && !canWake490 && !canSeed505) return;
-  potionState.mode = (G.potions > 0) ? 'heal' : (canCure490 ? 'cure' : (canParal490 ? 'paral' : (canWake490 ? 'wake' : 'seed')));
+  var canBuff530 = buffTotal530() > 0; /* 記録530 */
+  if(G.potions <= 0 && !canCure490 && !canParal490 && !canWake490 && !canSeed505 && !canBuff530) return;
+  potionState.mode = (G.potions > 0) ? 'heal' : (canCure490 ? 'cure' : (canParal490 ? 'paral' : (canWake490 ? 'wake' : (canSeed505 ? 'seed' : 'buff'))));
   potionState.seedType = null; /* 記録505 */
+  potionState.buffType = null; /* 記録530 */
   potionState.open = true;
   var ov = document.getElementById('potionOv'); if(ov) ov.style.display = 'flex';
   renderPotionPicker();
@@ -12447,6 +12795,7 @@ function useAntidoteOn(kind){
 }
 function usePotionOn(kind){
   if(potionState.mode === 'spell'){ useHealOn(kind); return; }
+  if(potionState.mode === 'buffuse'){ useBuffOn530(kind); return; } /* 記録530 */
   if(potionState.mode === 'revive'){ useReviveOn509(kind); return; } /* 記録509 */
   if(potionState.mode === 'seeduse'){ useSeedOn505(kind); return; } /* 記録505 */
   if(potionState.mode === 'cure'){ useAntidoteOn(kind); return; }
@@ -12490,9 +12839,10 @@ document.getElementById('btnPotionClose').addEventListener('click', closePotionP
 document.getElementById('btnPotionClose').addEventListener('pointerdown', function(e){ e.preventDefault(); closePotionPicker(); });
 document.getElementById('potionList').addEventListener('click', function(e){
   var t = e.target;
-  while(t && !(t.dataset && (t.dataset.potkind || t.dataset.seedpick))) t = t.parentNode;
+  while(t && !(t.dataset && (t.dataset.potkind || t.dataset.seedpick || t.dataset.buffpick))) t = t.parentNode;
   if(!t) return;
-  if(t.dataset.seedpick) pickSeed505(t.dataset.seedpick); /* 記録505 */
+  if(t.dataset.buffpick) pickBuff530(t.dataset.buffpick); /* 記録530 */
+  else if(t.dataset.seedpick) pickSeed505(t.dataset.seedpick); /* 記録505 */
   else usePotionOn(t.dataset.potkind);
 });
 document.getElementById('btnHealClose').addEventListener('click', closeHealPicker);
@@ -12507,6 +12857,7 @@ document.getElementById('potTabCure').addEventListener('click', function(){ if(G
 document.getElementById('potTabParal').addEventListener('click', function(){ if(G && (G.parals || 0) > 0 && anyParalyzed490()){ potionState.mode = 'paral'; renderPotionPicker(); } }); /* 記録490 */
 document.getElementById('potTabWake').addEventListener('click', function(){ if(G && (G.wakes || 0) > 0 && anyAsleep490()){ potionState.mode = 'wake'; renderPotionPicker(); } }); /* 記録490 */
 document.getElementById('potTabSeed').addEventListener('click', function(){ if(G && totalSeeds505() > 0){ potionState.mode = 'seed'; potionState.seedType = null; renderPotionPicker(); } }); /* 記録505 */
+document.getElementById('potTabBuff').addEventListener('click', function(){ if(G && buffTotal530() > 0){ potionState.mode = 'buff'; potionState.buffType = null; renderPotionPicker(); } }); /* 記録530 */
 document.getElementById('btnStatusClose').addEventListener('click', closeStatus);
 document.getElementById('btnStatusClose').addEventListener('pointerdown', function(e){ e.preventDefault(); closeStatus(); });
 document.getElementById('statusTabs').addEventListener('click', function(e){
@@ -12591,7 +12942,7 @@ function stepSlashSeq(dt){
       var bang = (sq.left % 2 ? -0.7 : 0.5); if(p.face < 0) bang = Math.PI - bang;
       addFlashFx(t.x, t.y - 10, bang, '#cfe8ff', 58);
       addBurstFx(t.x, t.y - 10, '#eaf6ff', 18);
-      bossHit(t, p.atk, p);
+      clogSkillBegin531(p, (playerSkillDef() || {}).name || '必殺技'); bossHit(t, p.atk, p); clogSkillEnd531(p); /* 記録531：武器必殺技の文脈 */
     }
   } else {
     var tgt = (sq.target && G.mobs.indexOf(sq.target) >= 0) ? sq.target : nearestMob(p.x, p.y, 240);
@@ -12603,7 +12954,7 @@ function stepSlashSeq(dt){
       var fang = (sq.left % 2 ? -0.7 : 0.5); if(p.face < 0) fang = Math.PI - fang;
       addFlashFx(tgt.x, tgt.y - 8, fang, '#cfe8ff', 56);
       addBurstFx(tgt.x, tgt.y - 8, '#eaf6ff', 18);
-      hitEnemy(tgt, p.atk, p);
+      clogSkillBegin531(p, (playerSkillDef() || {}).name || '必殺技'); hitEnemy(tgt, p.atk, p); clogSkillEnd531(p); /* 記録531：武器必殺技の文脈 */
     }
   }
   if(sq.left <= 0) G.slashSeq = null;
@@ -12642,6 +12993,7 @@ function castFinHero(){
   if(p.cls === 'mage'){
     /* 魔法使い：爆裂隕石（着弾点と周囲130に範囲ダメージ） */
     G.shake = 0.65; G.hitstop = 0.16;
+    clogSkillBegin531(p, fin.name); /* 記録531 */
     var mx, my;
     if(G.mode === 'boss'){
       mx = t.x; my = t.y; p.animX = mx; p.animY = my; p.face = mx >= p.x ? 1 : -1;
@@ -12656,6 +13008,7 @@ function castFinHero(){
       for(var i=G.mobs.length-1;i>=0;i--){ var mm = G.mobs[i];
         if(mm !== mt && mobTargetable503(mm) && Math.hypot(mm.x-mx, mm.y-my) < 150) hitEnemy(mm, 220, p); } /* 記録503：非活性の軍団は対象外 */
     }
+    clogSkillEnd531(p); /* 記録531 */
     addFx('starfall', mx, my, {x2:mx-80, y2:my-200, col:'#ff9a5c', dur:0.35});
     addFx('blast', mx, my, {col:'#ff7a3c', r:150, dur:0.55});
     addFx('ring', mx, my, {col:'#ffc46b', r:150, dur:0.45});
@@ -12668,6 +13021,7 @@ function castFinHero(){
   if(p.cls === 'priest'){
     /* 僧侶：聖光の裁き（控えめな光ダメージ＋仲間全員を回復） */
     G.shake = 0.45; G.hitstop = 0.12;
+    clogSkillBegin531(p, fin.name); /* 記録531 */
     var hx, hy;
     if(G.mode === 'boss'){
       hx = t.x; hy = t.y; p.animX = hx; p.animY = hy; p.face = hx >= p.x ? 1 : -1;
@@ -12683,11 +13037,14 @@ function castFinHero(){
     addFx('starfall', hx, hy, {x2:p.x, y2:p.y - 6, col:'#fff3b0', dur:0.35});
     addFx('ring', p.x, p.y, {col:'#ffe98a', r:130, dur:0.5});
     sfx('finisher');
+    clogHealBegin531(p, fin.name); /* 記録531：回復分は技名の見出しでまとめる */
     party().forEach(function(m){
       if(m.down || (m.isMonster && m.species === 'zombie')) return; /* 記録452：ゾンビに回復魔法は効かない */
-      healMember(m, Math.round(m.maxhp * 0.40) + (p.mpow || 0)); /* 記録397：回復も底上げ */
+      healMember(m, Math.round(m.maxhp * 0.40) + effMpow530(p), p); /* 記録397：回復も底上げ／記録530：魔力は実効値／記録531：回復者を渡す */
       addFx('sparkle', m.x, m.y - 10, {col:'#fff3b0', r:36, dur:0.5});
     });
+    clogHealEnd531(); /* 記録531 */
+    clogSkillEnd531(p); /* 記録531 */
     sfx('heal');
     setMsg('ゲストの必殺技「聖光の裁き」　聖なる光が敵を焼き、仲間を癒した');
     return;
@@ -12696,11 +13053,13 @@ function castFinHero(){
   G.shake = 0.55; G.hitstop = 0.16;
   if(G.mode === 'boss'){
     p.animX = t.x; p.animY = t.y; p.face = t.x >= p.x ? 1 : -1;
+    clogSkillBegin531(p, fin.name); /* 記録531 */
     addFx('swordfall', t.x, t.y, {dur:0.5});
     addBurstFx(t.x, t.y - 10, '#d9b8ff', 64);
     addFx('ring', t.x, t.y, {col:'#d9b8ff', r:120, dur:0.45});
     sfx('finisher'); sfx('slam');
     bossHit(t, 560, p); /* 記録397：必殺技のダメージ底上げ */
+    clogSkillEnd531(p); /* 記録531 */
     setMsg('ゲストの必殺技「断空落とし」　魔剣が空から落ちた');
   } else {
     var tgt = focusOrNull503(p.focus) ? p.focus : nearestMob(p.x, p.y, 240); /* 記録503：非活性の軍団へのfocusは無効 */
@@ -12709,9 +13068,11 @@ function castFinHero(){
     addFx('swordfall', tx, ty, {dur:0.5});
     addFx('ring', tx, ty, {col:'#d9b8ff', r:110, dur:0.4});
     sfx('finisher'); sfx('slam');
+    clogSkillBegin531(p, fin.name); /* 記録531 */
     if(tgt) hitEnemy(tgt, 280, p);
     for(var i=G.mobs.length-1;i>=0;i--){ var m = G.mobs[i];
       if(m !== tgt && mobTargetable503(m) && Math.hypot(m.x-tx, m.y-ty) < 110) hitEnemy(m, 110, p); } /* 記録503：非活性の軍団は対象外 */
+    clogSkillEnd531(p); /* 記録531 */
     setMsg('ゲストの必殺技「断空落とし」　魔剣が空から落ちた');
   }
 }
@@ -12757,7 +13118,7 @@ function stepFinSeq(dt){
     var bang = (sq.left % 2 ? -0.7 : 0.5); if(p.face < 0) bang = Math.PI - bang;
     addFlashFx(t.x, t.y - 10, bang, '#ffc46b', 60);
     addBurstFx(t.x, t.y - 10, '#ffb35c', 18);
-    bossHit(t, Math.round(95 * (cmul || 1)), p, crit); /* 記録397：1撃55→95（6連撃で計570） */
+    clogSkillBegin531(p, '疾風連撃'); bossHit(t, Math.round(95 * (cmul || 1)), p, crit); clogSkillEnd531(p); /* 記録397：1撃55→95（6連撃で計570）／記録531：技名の文脈 */
     sfx('hit');
     if(crit) addFloat(t.x, t.y - 44, '会心', '#ffd94d');
   } else {
@@ -12768,7 +13129,7 @@ function stepFinSeq(dt){
     var fang = (sq.left % 2 ? -0.7 : 0.5); if(p.face < 0) fang = Math.PI - fang;
     addFlashFx(tgt.x, tgt.y - 8, fang, '#ffc46b', 58);
     addBurstFx(tgt.x, tgt.y - 8, '#ffb35c', 16);
-    hitEnemy(tgt, Math.round(55 * (cmul || 1)), p, crit); /* 記録397：1撃30→55（6連撃で計330） */
+    clogSkillBegin531(p, '疾風連撃'); hitEnemy(tgt, Math.round(55 * (cmul || 1)), p, crit); clogSkillEnd531(p); /* 記録397：1撃30→55（6連撃で計330）／記録531：技名の文脈 */
     sfx('hit');
     if(crit) addFloat(tgt.x, tgt.y - 38, '会心', '#ffd94d');
   }
@@ -12816,6 +13177,7 @@ function seroAbyssTarget(){
 }
 function castAbyssMeteor(c){
   var s = G.sero;
+  clogSkillBegin531(s, 'アビス・メテオライト'); /* 記録531 */
   addFx('cutin', 0, 0, {text:'アビス・メテオライト', dur:1.05}); /* 記録437 */
   s.animT = 0; s.bubble = 'アビス・メテオライト'; s.bubbleT = 2.2; /* 記録379：必殺技名を言う */ s.animX = s.x; s.animY = s.y - 34;
   sfx('finisher');
@@ -12830,6 +13192,7 @@ function castAbyssMeteor(c){
     hitEnemy(c.mob, SERO_ABYSS_DMG, s);
   }
   G.shake = Math.max(G.shake || 0, 0.35);
+  clogSkillEnd531(s); /* 記録531 */
   setMsg('星狼の超必殺技「アビス・メテオライト」　隕石の着弾した場所が消滅した');
 }
 function finCastable(m){ return !!(m && (m === G.player || m.kind === 'sero' || m.kind === 'gyutan' || m.kind === 'noka' || m.kind === 'coha' || m.kind === 'rupii')); } /* 記録443：のかも禁忌解放を持つ／記録478：こは・るぴぃも持つ */
@@ -12900,13 +13263,15 @@ function castFinRupii478(){
   addFx('cutin', 0, 0, {text:'全力スマイル', dur:1.05});
   m.animT = 0; m.bubble = '全力スマイル'; m.bubbleT = 2.2;
   addFx('ring', m.x, m.y, {col:'#ffd94d', r:150, dur:0.5});
+  clogHealBegin531(m, '全力スマイル'); /* 記録531：回復分は技名の見出しで対象ごとにまとめる */
   party().forEach(function(t){
     if(t.down || (t.isMonster && t.species === 'zombie')) return;
-    healMember(t, Math.ceil(t.maxhp * RUPII_FIN_HEAL478));
+    healMember(t, Math.ceil(t.maxhp * RUPII_FIN_HEAL478), m); /* 記録531：回復者を渡す */
     cleanseMember478(t);
     t.invuln = Math.max(t.invuln || 0, RUPII_FIN_INVULN478); /* 発動後3秒はダメージを受けない */
     addFx('sparkle', t.x, t.y - 10, {col:'#fff3b0', r:36, dur:0.5});
   });
+  clogHealEnd531(); /* 記録531 */
   setMsg('るぴぃの禁忌解放「全力スマイル」　みんな元気いっぱいになった');
   return true;
 }
@@ -12968,12 +13333,16 @@ function stepCohaRainSeq478(dt){
     if(!G.boss || G.boss.dead){ G.cohaRainSeq478 = null; return; }
     var t = currentFocusPoint(); if(!t){ G.cohaRainSeq478 = null; return; }
     addFx('starfall', t.x + (Math.random()*70-35), t.y + (Math.random()*40-20), {x2:G.coha.x, y2:G.coha.y - 6, col:'#c9a6ff', dur:0.3});
+    clogSkillBegin531(G.coha, '千影の結界'); /* 記録531 */
     bossHit(t, per, G.coha);
     (sq.adds || []).forEach(function(a){ if(a.hp > 0 && (G.bossAdds || []).indexOf(a) >= 0){ addFx('starfall', a.x, a.y, {x2:G.coha.x, y2:G.coha.y - 6, col:'#c9a6ff', dur:0.3}); hitBossAdd(a, per, G.coha); } });
+    clogSkillEnd531(G.coha); /* 記録531 */
     sfx('sparkle');
   } else {
     var ms = (sq.mobs || []).filter(function(mm){ return mm.hp > 0 && G.mobs.indexOf(mm) >= 0; });
+    clogSkillBegin531(G.coha, '千影の結界'); /* 記録531 */
     ms.forEach(function(mm){ addFx('starfall', mm.x + (Math.random()*36-18), mm.y + (Math.random()*24-12), {x2:G.coha.x, y2:G.coha.y - 6, col:'#c9a6ff', dur:0.3}); hitEnemy(mm, per, G.coha); });
+    clogSkillEnd531(G.coha); /* 記録531 */
     if(ms.length) sfx('sparkle');
   }
   if(sq.left <= 0) G.cohaRainSeq478 = null;
@@ -13134,13 +13503,13 @@ function stepNokaFinSeq(dt){
     if(!t) t = currentFocusPoint();
     if(!t){ G.nokaFinSeq = null; return; }
     addFx('flamepillar', t.x, t.y, {dur:0.4});
-    bossHit(t, NOKA_FIN_DMG, m, true, false, true); /* 防御貫通の確定会心 */
+    clogSkillBegin531(m, '紅蓮の戴冠'); bossHit(t, NOKA_FIN_DMG, m, true, false, true); clogSkillEnd531(m); /* 防御貫通の確定会心／記録531：技名の文脈 */
   } else {
     var tg = (sq.mob && sq.mob.hp > 0 && G.mobs.indexOf(sq.mob) >= 0) ? sq.mob : nearestMob(m.x, m.y, 340);
     if(!tg){ G.nokaFinSeq = null; return; }
     sq.mob = tg;
     addFx('flamepillar', tg.x, tg.y, {dur:0.4});
-    hitEnemy(tg, NOKA_FIN_DMG, m, true, true); /* 防御貫通の確定会心 */
+    clogSkillBegin531(m, '紅蓮の戴冠'); hitEnemy(tg, NOKA_FIN_DMG, m, true, true); clogSkillEnd531(m); /* 防御貫通の確定会心／記録531：技名の文脈 */
   }
   if(sq.left <= 0) G.nokaFinSeq = null;
 }
@@ -13156,12 +13525,16 @@ function stepRainSeq(dt){
     if(!G.boss || G.boss.dead){ G.rainSeq = null; return; }
     var t = currentFocusPoint(); if(!t){ G.rainSeq = null; return; }
     addFx('starfall', t.x + (Math.random()*70-35), t.y + (Math.random()*40-20), {x2:G.sero.x, y2:G.sero.y - 6, col:'#ffe98a', dur:0.3});
+    clogSkillBegin531(G.sero, 'スターダスト・レイン'); /* 記録531 */
     bossHit(t, per, G.sero);
     (sq.adds || []).forEach(function(a){ if(a.hp > 0 && (G.bossAdds || []).indexOf(a) >= 0){ addFx('starfall', a.x, a.y, {x2:G.sero.x, y2:G.sero.y - 6, col:'#ffe98a', dur:0.3}); hitBossAdd(a, per, G.sero); } });
+    clogSkillEnd531(G.sero); /* 記録531 */
     sfx('sparkle');
   } else {
     var ms = (sq.mobs || []).filter(function(m){ return m.hp > 0 && G.mobs.indexOf(m) >= 0; });
+    clogSkillBegin531(G.sero, 'スターダスト・レイン'); /* 記録531 */
     ms.forEach(function(m){ addFx('starfall', m.x + (Math.random()*36-18), m.y + (Math.random()*24-12), {x2:G.sero.x, y2:G.sero.y - 6, col:'#ffe98a', dur:0.3}); hitEnemy(m, per, G.sero); });
+    clogSkillEnd531(G.sero); /* 記録531 */
     if(ms.length) sfx('sparkle');
   }
   if(sq.left <= 0) G.rainSeq = null;
@@ -13176,6 +13549,7 @@ function castFinGyutan(){
   addFx('ring', g.x, g.y, {col:'#c9a7ff', r:150, dur:0.42});
   addFx('ring', g.x, g.y, {col:'#efe6ff', r:100, dur:0.55});
   addBurstFx(g.x, g.y - 8, '#c9a7ff', 36);
+  clogSkillBegin531(g, '断頭の円舞'); /* 記録531 */
   if(G.mode === 'boss'){ var t2 = currentFocusPoint(); if(t2) bossHit(t2, 460, g); } /* 記録397：240→460 */
   else {
     for(var i=G.mobs.length-1;i>=0;i--){ var m = G.mobs[i];
@@ -13184,6 +13558,7 @@ function castFinGyutan(){
         var d = Math.max(1, dist(g, m));
         m.x += (m.x-g.x)/d*34; m.y += (m.y-g.y)/d*34; } }
   }
+  clogSkillEnd531(g); /* 記録531 */
   setMsg('ぎゅーたんの必殺技「断頭の円舞」　大鎌が大きく円を描いた');
 }
 var STANCE_NAMES = ['がんがん','バランス','まもり','回避'];
@@ -13397,6 +13772,7 @@ function step(dt){
   if(G.shake > 0) G.shake -= dt;
   if(G.slashCd > 0) G.slashCd -= dt;
   if(G.msgTimer > 0) G.msgTimer -= dt;
+  stepClog531(dt); /* 記録531：戦闘ログの保留分を反映（最短間隔つき） */
   party().forEach(function(m){ if(m.invuln > 0) m.invuln -= dt; if(m.animT < 9) m.animT += dt; if(m.bubbleT > 0){ m.bubbleT -= dt; if(m.bubbleT <= 0 && m.bubbleQ && m.bubbleQ.length){ m.bubble = m.bubbleQ.shift(); m.bubbleT = 1.8; } } });
   stepNpcGuard(dt);
   dustTrack(party()); if(G.mobs) dustTrack(G.mobs);
@@ -13415,6 +13791,7 @@ function step(dt){
   stepNokaFinSeq(dt); /* 記録443：紅蓮の戴冠の5連撃 */
   stepCohaRainSeq478(dt); /* 記録478：千影の結界の連撃 */
   stepPoison(dt);
+  stepBuffs530(dt); /* 記録530：強化薬の残り時間 */
   stepFinSeq(dt);
   stepSkills(dt);
   stepRewind(dt);
@@ -13682,7 +14059,7 @@ function seroHealTick(){
   party().forEach(function(m){ if(m.down || (m.isMonster && m.species === 'zombie')) return; var miss = m.maxhp - m.hp; if(miss >= healAmountFor(s, m) && miss > worstMiss){ worstMiss = miss; tgt = m; } }); /* 記録452：ゾンビには回復魔法が効かないので対象に選ばない */
   if(!tgt){ npcHealBoss482(s); return; } /* 記録482：味方の回復が不要な時は、レイスキング戦なら回復魔法を攻撃に使う */
   G.healCd = Math.round(16 * cdMul(G.sero));
-  healMember(tgt, healAmountFor(s, tgt));
+  healMember(tgt, healAmountFor(s, tgt), s); /* 記録531 */
   var healPool = CHAT_LINES.sero.heal; s.bubble = healPool[Math.floor(Math.random()*healPool.length)]; s.bubbleT = 1.6; G.chatCd = 7;
   sfx('heal');
 }
@@ -13697,14 +14074,14 @@ function priestHealTick(){
   party().forEach(function(m){ if(m.down || (m.isMonster && m.species === 'zombie')) return; var miss = m.maxhp - m.hp; if(miss >= healAmountFor(s, m) && miss > worstMiss){ worstMiss = miss; tgt = m; } }); /* 記録452：ゾンビには回復魔法が効かないので対象に選ばない */
   if(!tgt){ npcHealBoss482(s); return; } /* 記録482：味方の回復が不要な時は、レイスキング戦なら回復魔法を攻撃に使う */
   G.priestHealCd = Math.round(16 * cdMul(G.player));
-  healMember(tgt, healAmountFor(s, tgt));
+  healMember(tgt, healAmountFor(s, tgt), s); /* 記録531 */
   s.bubble = '回復魔法'; s.bubbleT = 1.5;
   sfx('heal');
 }
 /* 回復ボタン：星狼か僧侶を自分で操作している時だけ、好きなタイミングで回復する（2026-12-15 魔王様の要望）。
    自動回復と同じ効果・同じクールダウンで、対象は割合が一番低い仲間（全員満タンなら使わない） */
 function healAmountFor(c, tgt){
-  var base = (c.kind === 'sero' || c.kind === 'rupii') ? Math.round(tgt.maxhp * 0.4) + (c.mpow || 0) : Math.round(tgt.maxhp * 0.35) + (c.mpow || 0); /* 記録432：るぴぃも星狼と同じ回復式 */
+  var base = (c.kind === 'sero' || c.kind === 'rupii') ? Math.round(tgt.maxhp * 0.4) + effMpow530(c) : Math.round(tgt.maxhp * 0.35) + effMpow530(c); /* 記録432：るぴぃも星狼と同じ回復式／記録530：魔力は実効値（魔力アップが回復量に効く） */
   var j = advJobOf(c);
   return Math.round(base * (1 + (j ? (j.heal || 0) : 0)));
 }
@@ -13712,15 +14089,15 @@ function healCastOn(c, tgt){
   if(tgt && tgt.isMonster && tgt.species === 'zombie'){ addFloat(tgt.x, tgt.y - 40, '効かない', '#bdb8d9'); return false; } /* 記録452：ゾンビに回復魔法は一切効かない */
   if(c.kind === 'sero'){
     G.healCd = Math.round(16 * cdMul(c));
-    healMember(tgt, healAmountFor(c, tgt));
+    healMember(tgt, healAmountFor(c, tgt), c); /* 記録531 */
     var healPool = CHAT_LINES.sero.heal; c.bubble = healPool[Math.floor(Math.random()*healPool.length)]; c.bubbleT = 1.6; G.chatCd = 7;
   } else if(c.kind === 'rupii'){ /* 記録432：るぴぃの回復（専用クールダウン） */
     G.rupiiHealCd = Math.round(16 * cdMul(c));
-    healMember(tgt, healAmountFor(c, tgt));
+    healMember(tgt, healAmountFor(c, tgt), c); /* 記録531 */
     var healPoolR = CHAT_LINES.rupii.heal; c.bubble = healPoolR[Math.floor(Math.random()*healPoolR.length)]; c.bubbleT = 1.6; G.chatCd = 7;
   } else {
     G.priestHealCd = Math.round(16 * cdMul(c));
-    healMember(tgt, healAmountFor(c, tgt));
+    healMember(tgt, healAmountFor(c, tgt), c); /* 記録531 */
     c.bubble = '回復魔法'; c.bubbleT = 1.5;
   }
   sfx('heal');
@@ -14576,6 +14953,7 @@ function healHurtSpecter(c, m){
   else { G.priestHealCd = Math.round(16 * cdMul(c)); }
   c.bubble = '回復魔法'; c.bubbleT = 1.5;
   m.hp -= dmg; m.flash = 0.12;
+  clog531(c.name + 'の回復魔法‼️\n' + m.name + 'に' + dmg + 'のダメージを与えた'); /* 記録531 */
   addFloat(m.x, m.y - m.r - 10, '' + dmg, '#ffe98a');
   addPart(m.x, m.y - 10, '#ffe98a', 10);
   sfx('heal');
@@ -14593,6 +14971,7 @@ function bossHealHurt482(c){
   else { G.priestHealCd = Math.round(16 * cdMul(c)); }
   c.bubble = '回復魔法'; c.bubbleT = 1.5;
   b.hp -= dmg; b.shakeT = 0.09;
+  clog531(c.name + 'の回復魔法‼️\n' + b.name + 'に' + dmg + 'のダメージを与えた'); /* 記録531 */
   addFloat(b.x, b.y - 100, '' + dmg, '#ffe98a');
   addPart(b.x, b.y - 10, '#ffe98a', 10);
   sfx('heal');
@@ -15434,6 +15813,12 @@ function drawMob(m){
   } else {
     ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(x-16, y-m.r-14, 32, 4.5);
     ctx.fillStyle = '#7ee787'; ctx.fillRect(x-16, y-m.r-14, 32*Math.max(0, m.hp/m.maxhp), 4.5);
+  }
+  if(typeof G !== 'undefined' && G && G.reading > 0 && (readingDefCut527(m.def) < (m.def || 0) || readingDefCut527(m.mdef) < (m.mdef || 0))){
+    /* 記録527：星読みで守備・魔防が実際に下がっている敵の頭上に印を出す */
+    ctx.fillStyle = '#d9a5ff'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('守備ダウン', x, y - m.r - ((m.midboss || m.support471 || m.crystal483) ? 46 : 22));
+    ctx.textAlign = 'left';
   }
 }
 /* 地面トランスフォームの中で呼ぶこと（円が楕円に潰れて地面に沿う） */
@@ -17494,7 +17879,7 @@ function equipArmor(kind, id){
   renderStatus();
 }
 var shopState = {open:false, type:null, sig:''};
-function shopSig(){ return shopState.type + '|' + getLate() + '|' + (G ? G.potions : 0) + '|' + (G ? (G.antidotes || 0) : 0) + '|' + (G ? (G.parals || 0) : 0) + '|' + (G ? (G.wakes || 0) : 0) + '|' + (G ? (G.stones || 0) : 0) /* 記録490 */ + '|' + JSON.stringify(SMITH.levels) + '|' + SHOP_SAVE.weapons.join(',') + '|' + JSON.stringify(SHOP_SAVE.armorOwned) + '|' + JSON.stringify(SHOP_SAVE.armorEquip); }
+function shopSig(){ return shopState.type + '|' + getLate() + '|' + (G ? G.potions : 0) + '|' + (G ? (G.antidotes || 0) : 0) + '|' + (G ? (G.parals || 0) : 0) + '|' + (G ? (G.wakes || 0) : 0) + '|' + (G ? (G.stones || 0) : 0) /* 記録490 */ + '|' + (G ? (G.atkpots || 0) : 0) + '|' + (G ? (G.magpots || 0) : 0) /* 記録530 */ + '|' + (G ? (G.atkpots2 || 0) : 0) + '|' + (G ? (G.magpots2 || 0) : 0) /* 記録535 */ + '|' + JSON.stringify(SMITH.levels) + '|' + SHOP_SAVE.weapons.join(',') + '|' + JSON.stringify(SHOP_SAVE.armorOwned) + '|' + JSON.stringify(SHOP_SAVE.armorEquip); }
 function openShop(type){
   if(!G || !G.started || G.over || G.clear) return;
   shopState.open = true; shopState.type = type; G.shopCd = 1.2;
@@ -17521,6 +17906,10 @@ function renderShop(){
     h += shopItemRow('paral', '麻痺消し草', 20, '仲間の麻痺を治す', '所持 ' + (G.parals || 0) + '／' + paralCap490(), (G.parals || 0) >= paralCap490() ? '所持上限です' : (late < 20 ? 'ラテが足りません' : '')); /* 記録490：価格は毒消し草（状態異常回復草）と同額20ラテ */
     h += shopItemRow('wake', '目覚め草', 20, '仲間を眠りから起こす', '所持 ' + (G.wakes || 0) + '／' + wakeCap490(), (G.wakes || 0) >= wakeCap490() ? '所持上限です' : (late < 20 ? 'ラテが足りません' : '')); /* 記録490 */
     h += shopItemRow('seal', '破界の札', 300, '結界師ヴァルガの結界を破る札（結界ボス戦で使える）', '所持 ' + (G.seals || 0) + '／' + SEAL_MAX, (G.seals || 0) >= SEAL_MAX ? '所持上限です' : (late < 300 ? 'ラテが足りません' : ''));
+    h += shopItemRow('atkpot', BUFF530_DEFS.atk.name, BUFF530_PRICE, BUFF530_DEFS.atk.desc, '所持 ' + (G.atkpots || 0) + '／' + BUFF530_MAX, (G.atkpots || 0) >= BUFF530_MAX ? '所持上限です' : (late < BUFF530_PRICE ? 'ラテが足りません' : '')); /* 記録530 */
+    h += shopItemRow('magpot', BUFF530_DEFS.mag.name, BUFF530_PRICE, BUFF530_DEFS.mag.desc, '所持 ' + (G.magpots || 0) + '／' + BUFF530_MAX, (G.magpots || 0) >= BUFF530_MAX ? '所持上限です' : (late < BUFF530_PRICE ? 'ラテが足りません' : '')); /* 記録530 */
+    h += shopItemRow('atkpot2', BUFF530_DEFS.atk2.name, BUFF535_PRICE, BUFF530_DEFS.atk2.desc, '所持 ' + (G.atkpots2 || 0) + '／' + BUFF530_MAX, (G.atkpots2 || 0) >= BUFF530_MAX ? '所持上限です' : (late < BUFF535_PRICE ? 'ラテが足りません' : '')); /* 記録535 */
+    h += shopItemRow('magpot2', BUFF530_DEFS.mag2.name, BUFF535_PRICE, BUFF530_DEFS.mag2.desc, '所持 ' + (G.magpots2 || 0) + '／' + BUFF530_MAX, (G.magpots2 || 0) >= BUFF530_MAX ? '所持上限です' : (late < BUFF535_PRICE ? 'ラテが足りません' : '')); /* 記録535 */
   } else if(shopState.type === 'weapons'){
     var heroWc = weaponClassOf(G.player);
     SHOP_WEAPONS.filter(function(w){ return !heroWc || w.cls === heroWc; }).forEach(function(w){
@@ -17596,6 +17985,26 @@ function buyItem(id){
     if(!spendLate(3000)){ setMsg('ラテが足りません'); renderShop(); return; }
     G.certs = (G.certs || 0) + 1; saveItems();
     sfx('coin'); setMsg('上位の証を買った（残り' + G.certs + '個）');
+  } else if(id === 'atkpot'){ /* 記録530：剛力の薬 */
+    if((G.atkpots || 0) >= BUFF530_MAX){ setMsg('剛力の薬は ' + BUFF530_MAX + '個までしか持てません'); return; }
+    if(!spendLate(BUFF530_PRICE)){ setMsg('ラテが足りません'); renderShop(); return; }
+    G.atkpots = (G.atkpots || 0) + 1; saveItems();
+    sfx('coin'); setMsg('剛力の薬を買った（残り' + G.atkpots + '個）');
+  } else if(id === 'magpot'){ /* 記録530：魔力の薬 */
+    if((G.magpots || 0) >= BUFF530_MAX){ setMsg('魔力の薬は ' + BUFF530_MAX + '個までしか持てません'); return; }
+    if(!spendLate(BUFF530_PRICE)){ setMsg('ラテが足りません'); renderShop(); return; }
+    G.magpots = (G.magpots || 0) + 1; saveItems();
+    sfx('coin'); setMsg('魔力の薬を買った（残り' + G.magpots + '個）');
+  } else if(id === 'atkpot2'){ /* 記録535：剛力の薬（改） */
+    if((G.atkpots2 || 0) >= BUFF530_MAX){ setMsg('剛力の薬（改）は ' + BUFF530_MAX + '個までしか持てません'); return; }
+    if(!spendLate(BUFF535_PRICE)){ setMsg('ラテが足りません'); renderShop(); return; }
+    G.atkpots2 = (G.atkpots2 || 0) + 1; saveItems();
+    sfx('coin'); setMsg('剛力の薬（改）を買った（残り' + G.atkpots2 + '個）');
+  } else if(id === 'magpot2'){ /* 記録535：魔力の薬（改） */
+    if((G.magpots2 || 0) >= BUFF530_MAX){ setMsg('魔力の薬（改）は ' + BUFF530_MAX + '個までしか持てません'); return; }
+    if(!spendLate(BUFF535_PRICE)){ setMsg('ラテが足りません'); renderShop(); return; }
+    G.magpots2 = (G.magpots2 || 0) + 1; saveItems();
+    sfx('coin'); setMsg('魔力の薬（改）を買った（残り' + G.magpots2 + '個）');
   }
   renderShop();
 }
@@ -18998,6 +19407,15 @@ var TEX_STATS = {rock:0, earth:0, steps:0};
    全体の hurtMember は改変しない）。受けたダメージはそのままボス戦へ持ち越される */
 var DASH_LEN = 39345, DASH_SPEED = 215, DASH_GROUND_Y = 590, DASH_PX = 150, DASH_GX = 300, DASH_RX = 202; /* 記録481：ぎゅーたんはさらに前（300）へ出る。先頭として他メンバー（るぴぃ202／主人公150）と重ならない位置 */ /* 記録447：るぴぃはぎゅーたんの直後（202）を走る */ /* 記録414：約3分走る／記録418：39345÷215＝183秒。曲が終わって無音になって少ししたらゴールする長さに調整（下記 DASH_SONG_SEC） */
 var DASH_SONG_SEC = 177; /* 記録418：ダッシュ曲「Heart of the Fray」の長さ（秒）。ダッシュの総尺はこの曲＋約6秒の無音。曲はループさせず1回だけ鳴らす（FILE_ONCE_KEYS） */
+var DASH_SONG_DELAY525 = 3; /* 記録525：ダッシュ曲は開始から3秒後に鳴り始める（魔王様の指示。曲が終わった後に無音でダッシュが続く区間を短くするため）。内訳は先頭3秒の無音＋曲177秒＋終盤の無音約3秒＝総尺183秒 */
+function dashSongReady525(){
+  /* 記録525：ダッシュ曲を開始してよいか。ダッシュ中は、開始からの経過時間
+     （G.dash.t。stepDash が進めるゲーム内時間）が DASH_SONG_DELAY525 秒に
+     達するまで false。ダッシュ中でない時は true（呼び出し側は
+     'scene:dash' の開始判定にだけ使う） */
+  if(!G || G.mode !== 'dash' || !G.dash) return true;
+  return G.dash.t >= DASH_SONG_DELAY525;
+}
 var DASH_XP_RATE = 0.25; /* 記録417：ダッシュ中の撃破経験値の倍率（魔王様の決定で1/4）。416の実測 約7,800/ラン はレベル曲線に対して大きすぎたため。フィールド戦闘の経験値には適用しない */
 var DASH_IMG13_KEYS = ['bg_forest1','bg_forest2','bg_forest3','bg_forest4','bg_forest5','bg_forest6','bg_forest7','dash_log','dash_branch','dash_branch2','mob_lizard','mob_fungus','mob_runewolf','mob_grasshopper','mob_raven','mob_eagle','mob_moth','mob_dragonfly','dash_sero_fly1','dash_sero_fly4','dash_coha_fly1','dash_coha_fly2']; /* 記録446：img13に残す分（エリア17の敵・地面絵・従来のダッシュ素材） */
 var DASH_IMG16_KEYS = ['dash_rupii_run1','dash_rupii_jump','dash_rupii_run2','dash_sero_fly440_1','dash_sero_fly440_2','dash_sero_fly440_3','dash_sero_fly440_4','dash_sero_fly440_5','dash_sero_fly440_6','dash_sero_adv_1','dash_sero_adv_2','dash_sero_adv_3','dash_sero_adv_4','dash_sero_adv_5','dash_sero_adv_6','dash_sero_adv_7','dash_sero_adv_8','dash_sero_adv_9','dash_sero_adv_10','dash_noka_run1','dash_noka_run2','dash_noka_jump']; /* 記録446：ダッシュ専用絵19枚（るぴぃ3＋星狼6＋星狼クラスアップ10）は img16 に分離。img13が5.2MBになり公開（GitHub送信）の単一ファイル上限を超えたため／記録488：のかのダッシュ絵3枚を追加（計22枚） */
@@ -19897,7 +20315,7 @@ function useCleanseHerbOn490(kind, field){
 }
 
 window.__BR = { get G(){ return G; }, IMG:IMG, freshGame:freshGame, step:step, enterBoss:enterBoss, gateHit:gateHit, gate3Front507:gate3Front507, gate3Guard507:gate3Guard507, hF:hF, /* 記録507 */ GATE_TRIG:GATE_TRIG, knightDown:knightDown,
-  hurtMember:hurtMember, hitEnemy:hitEnemy, attackIsMagic:attackIsMagic, memberAtkBase:memberAtkBase, allocMdefOf:allocMdefOf, groundImg: groundImg, groundPaintingFor: groundPaintingFor, ensureImgBundle: ensureImgBundle, loadProgress: loadProgress, LOAD_KEYS: LOAD_KEYS, bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, GATE4:GATE4, GATE4_BACK:GATE4_BACK, SEKIMON:SEKIMON, SENTRY:SENTRY, startSentryDialog:startSentryDialog, spawnRoadMobs:spawnRoadMobs, TREES4:TREES4, PROPS4:PROPS4, TREES_P:TREES_P, TCOLS4:TCOLS4, GATE5:GATE5, GATE5_BACK:GATE5_BACK, CAPITAL_GATE:CAPITAL_GATE, spawnCapitalMobs:spawnCapitalMobs, TREES5:TREES5, PROPS5:PROPS5, separateParty:separateParty, MOB_TYPES:MOB_TYPES, MOB_SPR:MOB_SPR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, PLAZA_GATE:PLAZA_GATE, PLAZA_BACK:PLAZA_BACK, TAVERN_DOOR:TAVERN_DOOR, FOUNTAIN:FOUNTAIN, TAVERN_NPC:TAVERN_NPC, TAVERN_W:TAVERN_W, TAVERN_H:TAVERN_H, enterTavern:enterTavern, exitTavern:exitTavern, TAVERN_ENTRY:TAVERN_ENTRY, TAVERN_GEOM:TAVERN_GEOM, plazaBldBlocked:plazaBldBlocked, wallBlocksFor:wallBlocksFor, startTavernDialog:startTavernDialog, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, startLatekoWarpDialog:startLatekoWarpDialog, openWarpChoice:openWarpChoice, warpChoose:warpChoose, advChoose:advChoose, openAdvChoice:openAdvChoice, eligibleAdvMember:eligibleAdvMember, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, customSave:customSave, customDef:customDef, selectCustomChibi:selectCustomChibi, registerCustomChibi:registerCustomChibi, chooseCustomClass:chooseCustomClass, verifyPetgenImage:verifyPetgenImage, verifyPetgenFull:verifyPetgenFull, customSheetFromFile:customSheetFromFile, customFlipX:customFlipX, presetFlipX:presetFlipX, onCustomFile:onCustomFile, customReg:customReg, CUSTOM_KEY:CUSTOM_KEY, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack, FINISHERS:FINISHERS, stepFinSeq:stepFinSeq, castFinSero:castFinSero, stepRainSeq:stepRainSeq, SERO_RAIN_TOTAL:SERO_RAIN_TOTAL, SERO_ABYSS_P:SERO_ABYSS_P, SERO_ABYSS_DMG:SERO_ABYSS_DMG, bossBodyRed:bossBodyRed, bossAtkMul:bossAtkMul, bossStateLabels:bossStateLabels, readingOrder:readingOrder, drawBossOverlay:drawBossOverlay, LEAVE_REASONS:LEAVE_REASONS, leavePartyForPlaza:leavePartyForPlaza, rejoinPartyFromPlaza:rejoinPartyFromPlaza, REJOIN_LINES:REJOIN_LINES, spendLate:spendLate, getLate:getLate, AREA_W:AREA_W, AREA_H:AREA_H, PLAZA_BUILDINGS:PLAZA_BUILDINGS, ONLINE_GATE:ONLINE_GATE, shopDoor:shopDoor, shopState:shopState, openShop:openShop, closeShop:closeShop, renderShop:renderShop, buyItem:buyItem, buyWeapon:buyWeapon, buyArmor:buyArmor, SHOP_WEAPONS:SHOP_WEAPONS, ARMORS:ARMORS, SHOP_SAVE:SHOP_SAVE, armorOf:armorOf, applyArmor:applyArmor, equipArmor:equipArmor, allWeapons:allWeapons, isShopWeapon:isShopWeapon, POTION_MAX:POTION_MAX, ANTIDOTE_MAX:ANTIDOTE_MAX, applyPoison:applyPoison, stepPoison:stepPoison, useAntidoteOn:useAntidoteOn, anyPoisoned:anyPoisoned, innState:innState, openInn:openInn, closeInn:closeInn, makeTransferCode:makeTransferCode, applyTransferCode:applyTransferCode, TRANSFER_KEYS:TRANSFER_KEYS, areaHudName:areaHudName, AREA_HUD_NAMES:AREA_HUD_NAMES, AREA_REC_LV:AREA_REC_LV, areaRecLv:areaRecLv, stepPlazaAnimals:stepPlazaAnimals, makePlazaAnimals:makePlazaAnimals, BIRD_PERCHES:BIRD_PERCHES, MP:MP, mpTick:mpTick, mpCurArea:mpCurArea, mpConnect:mpConnect, mpJoin:mpJoin, mpLeave:mpLeave, mpSendChat:mpSendChat, mpLogPush:mpLogPush, mpChatSetVisible491:mpChatSetVisible491, mpChatPanelTop491:mpChatPanelTop491, mpChatPanelApply491:mpChatPanelApply491, MP_CHAT_LINES491:MP_CHAT_LINES491 /* 記録491 */, mpStackTop498:mpStackTop498, MP_STRIP_H498:MP_STRIP_H498 /* 記録498 */, mpOpenPrompt:mpOpenPrompt, mpClosePrompt:mpClosePrompt, mpCancelPrompt:mpCancelPrompt, mpHandleMsg:mpHandleMsg, mpAddPeer:mpAddPeer, mpPeerList:mpPeerList, drawPeer:drawPeer, mpMyAvatar:mpMyAvatar, MP_PRESETS:MP_PRESETS, mpSendPreset:mpSendPreset, MP_CUSTOM:MP_CUSTOM, get MP_ORDER(){ return MP_ORDER; }, MP_ORDER_KEY:MP_ORDER_KEY, MP_CUSTOM_MAX:MP_CUSTOM_MAX, MP_CUSTOM_LEN:MP_CUSTOM_LEN, MP_CUSTOM_KEY:MP_CUSTOM_KEY, mpCustomSaveAt:mpCustomSaveAt, mpCustomDeleteAt:mpCustomDeleteAt, mpToggleCustomPanel:mpToggleCustomPanel, get MP_CUSTOM_OPEN(){ return MP_CUSTOM_OPEN; }, RD:RD, enterRaid:enterRaid, exitRaid:exitRaid, enterRaidField:enterRaidField, isRaid:isRaid, RAID_FIELDS:RAID_FIELDS, RAID_NEXT:RAID_NEXT, raidRevive:raidRevive, RAID_EXIT:RAID_EXIT, weaponDispName:weaponDispName, weaponDispDesc:weaponDispDesc, skillDefFor:skillDefFor, playerSkillDef:playerSkillDef, MAGIC_WEAPON_NAMES:MAGIC_WEAPON_NAMES, cleanAlphaBorder:cleanAlphaBorder, npcCleanImg:npcCleanImg, castlePlaceParty:castlePlaceParty, CASTLE_TOASTER:CASTLE_TOASTER, pokeToaster:pokeToaster, GROUP_PRESETS:GROUP_PRESETS, groupPresetUnlocked:groupPresetUnlocked, castleDims:castleDims, cW:cW, cH:cH, THRONE_W:THRONE_W, THRONE_H:THRONE_H, mpFinCast:mpFinCast, raidOnState:raidOnState, stepRaidSync:stepRaidSync, drawRaidBoss:drawRaidBoss, raidTetherLimit:raidTetherLimit, tavernInfoState:tavernInfoState, openTavernInfo:openTavernInfo, closeTavernInfo:closeTavernInfo, tavernInfoHtml:tavernInfoHtml, loadBossBest:loadBossBest, recordBossClear:recordBossClear, fmtFightTime:fmtFightTime, BOSS_BEST_KEY:BOSS_BEST_KEY, TAVERN_PATRONS:TAVERN_PATRONS, TAVERN_RUMORS:TAVERN_RUMORS, LEGEND_RECORDS:LEGEND_RECORDS, startPatronDialog:startPatronDialog, tavernResolve:tavernResolve, TAVERN_TABLES:TAVERN_TABLES, TAVERN_BARRELS:TAVERN_BARRELS, TAVERN_BOARD:TAVERN_BOARD, tavernCamUpdate:tavernCamUpdate, drawSignGlyph:drawSignGlyph, collide:collide, desiredBgm:desiredBgm, syncSceneBgm:syncSceneBgm, SCENE_KEYS:SCENE_KEYS, SCENE_PARTS:SCENE_PARTS, ensureSceneTrack:ensureSceneTrack, decodeSceneBuf:decodeSceneBuf, HUT_BODY:HUT_BODY, hutResolve:hutResolve, HUT_PROPS:HUT_PROPS, gateState:gateState, openGateChoice:openGateChoice, gateChoose:gateChoose, innRest:innRest, INN_REST_COST:INN_REST_COST, gainPartyXp:gainPartyXp, xpNext:xpNext, LV_CAP:LV_CAP, LEVELS:LEVELS, LEVEL_BAK_KEY:LEVEL_BAK_KEY, parseLevels:parseLevels, levelScore:levelScore, saveLevels:saveLevels, levelOf:levelOf, allocStat:allocStat, respecAlloc:respecAlloc, allocCritRate:allocCritRate, allocCdrRate:allocCdrRate, applyLevelStats:applyLevelStats, MOB_XP:MOB_XP, ITEMS_KEY:ITEMS_KEY, saveItems:saveItems, loadItems:loadItems, bossDie:bossDie, SMITH:SMITH, smithLevel:smithLevel, smithUpgrade:smithUpgrade, smithBonusOf:smithBonusOf, SMITH_COSTS:SMITH_COSTS, WEAPONS:WEAPONS, armorClassOf:armorClassOf, weaponClassOf:weaponClassOf, playerWeaponUsable494:playerWeaponUsable494, fixPlayerWeapon494:fixPlayerWeapon494, /* 記録494 */ weaponClassGroup496:weaponClassGroup496, /* 記録496 */ armorDefOf:armorDefOf, shopWeaponFor:shopWeaponFor, ARMORS:ARMORS, SHOP_WEAPONS:SHOP_WEAPONS, buyArmor:buyArmor, shopState:shopState, renderShop:renderShop, openShop:openShop, spirePowerLv:spirePowerLv, stepBossAdds:stepBossAdds, BOSS_ADD_PROFILE:BOSS_ADD_PROFILE, bossAddProfile:bossAddProfile, hitBossAdd:hitBossAdd, nearestBossAdd:nearestBossAdd, currentFocusPoint:currentFocusPoint, FIELD_INNS:FIELD_INNS, fieldInnFor:fieldInnFor, fieldInnObj:fieldInnObj, startFieldInn:startFieldInn, stepInnKeeper:stepInnKeeper, fieldInnObj:fieldInnObj, INN_KEEPER_LINES:INN_KEEPER_LINES, HUT_BED:HUT_BED, bossBufLoad:bossBufLoad, trimSceneBufs:trimSceneBufs, drawFieldInn:drawFieldInn, drawFieldInnKeeper:drawFieldInnKeeper, canFly:canFly, setAir:setAir, setAirParty512:setAirParty512, get airOrder512(){ return (typeof G !== 'undefined' && G && G.airOrder512 !== undefined) ? G.airOrder512 : null; }, /* 記録512 */ airborne:airborne, stepFlight:stepFlight, fireEnemyBolt:fireEnemyBolt, stepEprojs:stepEprojs, flightAreaBlocked:flightAreaBlocked, spawnMob:spawnMob, stepMobs:stepMobs, stepBossEntity:stepBossEntity, bossActive:bossActive, bossEverDown:bossEverDown, saveProgress:saveProgress, loadProgressRaw:loadProgressRaw, restoreProgress:restoreProgress, PROGRESS_KEY:PROGRESS_KEY, BOSS_RESPAWN_MS:BOSS_RESPAWN_MS, recordBossClear:recordBossClear, companionSay:companionSay, stepChatter:stepChatter, SUSHI_SEQ467:SUSHI_SEQ467, SUSHI_GAP467:SUSHI_GAP467, SUSHI_INTERVAL467:SUSHI_INTERVAL467, startSushiSeq467:startSushiSeq467, stepSushiSeq467:stepSushiSeq467, sushiTrioFourth467:sushiTrioFourth467, /* 記録467 */ CHAT_LINES:CHAT_LINES, COMMON_CHAT_LINES:COMMON_CHAT_LINES, RARE_CHAT_LINES:RARE_CHAT_LINES, chatCandidates:chatCandidates, auRebuild:auRebuild, auResume:auResume, killMob:killMob, fireProjectile:fireProjectile, stepProjectiles:stepProjectiles, stepBoomerangProj:stepBoomerangProj, stepCompanion:stepCompanion, bossCompanion:bossCompanion, deployCircle:deployCircle, stepPoison:stepPoison, stepSkills:stepSkills, stepMonster:stepMonster, npcAutoSlash:npcAutoSlash, castHealManual:castHealManual, addLate:addLate, dataUriToAB:dataUriToAB, alertCallout:alertCallout, ALERT_LINES:ALERT_LINES, spokenName:spokenName, GATE_A:GATE_A, GATE_A_BACK:GATE_A_BACK, GATE_B:GATE_B, GATE_B_BACK:GATE_B_BACK, spawnFieldAMobs:spawnFieldAMobs, spawnFieldBMobs:spawnFieldBMobs, SERO_SPOT:SERO_SPOT, GATE_C:GATE_C, GATE_C_BACK:GATE_C_BACK, GATE_D:GATE_D, GATE_D_BACK:GATE_D_BACK, GATE_E:GATE_E, COHA_SPOT:COHA_SPOT, TOWER9:TOWER9, drawTowerBld:drawTowerBld, TOWER_GUARD:TOWER_GUARD, TOWER_GUARD_FLOAT:TOWER_GUARD_FLOAT, TOWER_GUARD_DX:TOWER_GUARD_DX, TOWER_GUARD_LINES:TOWER_GUARD_LINES, towerGuardSay:towerGuardSay, drawTowerGuard:drawTowerGuard, POISON_LINES:POISON_LINES, dualStrike:dualStrike, TOWER_DOOR_SKEY:TOWER_DOOR_SKEY, spawnForestMobs:spawnForestMobs, spawnTowerMobs:spawnTowerMobs, spawnTownMobs:spawnTownMobs, GATE_TOWN_BACK:GATE_TOWN_BACK, GATE_TOWN_NORTH:GATE_TOWN_NORTH, GATE11_N:GATE11_N, GATE11_S:GATE11_S, GATE12_N:GATE12_N, GATE12_S:GATE12_S, GATE13_N:GATE13_N, GATE13_S:GATE13_S, GATE13_E:GATE13_E, GATE17_W:GATE17_W, GATE18_W:GATE18_W, GATE_F:GATE_F, GATE19_E:GATE19_E, SPRING_SPOT:SPRING_SPOT, RUPII_SPOT:RUPII_SPOT, drawSpring:drawSpring, /* 記録427 */ GATE18_E:GATE18_E, GATE20_W:GATE20_W, NOKA_SPOT:NOKA_SPOT, MONUMENT20_SPOT:MONUMENT20_SPOT, BOSS_STAGE20:BOSS_STAGE20, TORCHES20:TORCHES20, drawRoadMonument:drawRoadMonument, drawGateAt:drawGateAt, /* 記録449 */ /* 記録433 */ RUPII_TRAIT:RUPII_TRAIT, rupiiTick:rupiiTick, startRupiiDialog:startRupiiDialog, rupiiEventApply:rupiiEventApply, startStandbySwapDialog:startStandbySwapDialog, standbyJoinApply472:standbyJoinApply472, /* 記録472 */ standbyKind:standbyKind, standbyMember:standbyMember, CASTLE_STANDBY_SPOT:CASTLE_STANDBY_SPOT, /* 記録432 */ NOKA_TRAIT:NOKA_TRAIT, nokaTick:nokaTick, startNokaDialog:startNokaDialog, nokaEventApply:nokaEventApply, standbyKinds:standbyKinds, standbyMembers:standbyMembers, standbyLeaveKind:standbyLeaveKind, castFinNoka:castFinNoka, stepNokaFinSeq:stepNokaFinSeq, critPierces:critPierces, NOKA_COUNTER_KEYS:NOKA_COUNTER_KEYS, NOKA_STEP_DUR:NOKA_STEP_DUR, NOKA_STEP_CD:NOKA_STEP_CD, NOKA_FIN_DMG:NOKA_FIN_DMG, /* 記録443 */ SOLDIER_SPOT:SOLDIER_SPOT, SOLDIERS_SPOT:SOLDIERS_SPOT, startSoldierDialog:startSoldierDialog, soldierChoose:soldierChoose, SOLDIER_CHOICE:SOLDIER_CHOICE, spawnArea17Mobs:spawnArea17Mobs, TREES17:TREES17, PROPS17:PROPS17, TREES18:TREES18, PROPS18:PROPS18, HMAP17:HMAP17, HMAP18:HMAP18, spawnArea19Mobs:spawnArea19Mobs, TREES19:TREES19, PROPS19:PROPS19, HMAP19:HMAP19, PROPS8:PROPS8, /* 記録427 */ spawnArea20Mobs:spawnArea20Mobs, TREES20:TREES20, PROPS20:PROPS20, HMAP20:HMAP20, /* 記録433 */ WRAITHKING_SPOT:WRAITHKING_SPOT, STELE_SPOT:STELE_SPOT, startSteleDialog:startSteleDialog, drawStele:drawStele, /* 記録429 */ spawnArea11Mobs:spawnArea11Mobs, spawnArea12Mobs:spawnArea12Mobs, spawnArea13Mobs:spawnArea13Mobs, TREES11:TREES11, TREES12:TREES12, TREES13:TREES13, PROPS11:PROPS11, PROPS12:PROPS12, PROPS13:PROPS13, GATE14_N:GATE14_N, GATE14_S:GATE14_S, GATE15_N:GATE15_N, GATE15_S:GATE15_S, GATE16_N:GATE16_N, GATE16_S:GATE16_S, WARP9:WARP9, WARP9B:WARP9B, WARP16:WARP16, spireWarpOpen:spireWarpOpen, spawnTower1Mobs:spawnTower1Mobs, spawnTower2Mobs:spawnTower2Mobs, spawnTower3Mobs:spawnTower3Mobs, TREES14:TREES14, TREES15:TREES15, TREES16:TREES16, PROPS14:PROPS14, PROPS15:PROPS15, PROPS16:PROPS16, healHurtSpecter:healHurtSpecter, circleHurtSpecters:circleHurtSpecters, /* 記録428 */ spectersNear:spectersNear, hitEnemy:hitEnemy, castReadingManual:castReadingManual, startReading:startReading, bossStateBarRect:bossStateBarRect, BOSS_BGM:BOSS_BGM, TREES10:TREES10, PROPS10:PROPS10, TREES8:TREES8, TREES9:TREES9, knightDown:knightDown, openStory:openStory, advanceStory:advanceStory, backStory:backStory, closeStory:closeStory, STORY_PAGES:STORY_PAGES, spawnCoinFx:spawnCoinFx, stepCoinFx:stepCoinFx, healCastOn:healCastOn, storySeen:storySeen, HUT_DOOR:HUT_DOOR, setCtrl:setCtrl, bossMusicState:bossMusicState, nextBossKind:nextBossKind, setNotice:setNotice, moveToward:moveToward, TREES2:TREES2, PROPS2:PROPS2, setBossAlwaysRespawn:setBossAlwaysRespawn, get BOSS_ALWAYS_RESPAWN(){ return BOSS_ALWAYS_RESPAWN; }, MIDBOSS_DEFS:MIDBOSS_DEFS, midbossActive:midbossActive, recordMidbossKill:recordMidbossKill, maybeSpawnMidboss:maybeSpawnMidboss, loadMidboss:loadMidboss, loadQuest:loadQuest, offerQuest:offerQuest, QUEST_REWARD513:QUEST_REWARD513, /* 記録513 */ questTrackerText:questTrackerText, HELP_SECTIONS:HELP_SECTIONS, helpHtml:helpHtml, openHelp:openHelp, closeHelp:closeHelp, stepSpireBoss:stepSpireBoss, ARCHMAGE_SPOT:ARCHMAGE_SPOT, ARCHMAGE_IMG_KEYS:ARCHMAGE_IMG_KEYS, archmageSpriteKey:archmageSpriteKey, soldierSpriteKey:soldierSpriteKey, stepArchmageBoss:stepArchmageBoss, spawnMeteor:spawnMeteor, stepMeteors:stepMeteors, drawArchmageAtField:drawArchmageAtField, drawMeteors:drawMeteors, startSoldierReliefDialog:startSoldierReliefDialog, startSoldierWarningDialog:startSoldierWarningDialog, startSoldiersGroupDialog:startSoldiersGroupDialog, breakBarrier:breakBarrier, castBarrierBreak:castBarrierBreak, drawMagicCircle:drawMagicCircle, drawFlame:drawFlame, openPetRename:openPetRename, openHealPicker:openHealPicker, closeHealPicker:closeHealPicker, useHealOn:useHealOn, healPickState:healPickState, openRevivePicker509:openRevivePicker509, useReviveOn509:useReviveOn509, revivePickState509:revivePickState509, castReviveManual509:castReviveManual509, /* 記録509 */ castTauntManual:castTauntManual, fireTaunt:fireTaunt, stepTaunt:stepTaunt, castHealManual:castHealManual, closePetRename:closePetRename, applyPetRename:applyPetRename, PET_NAME_KEY:PET_NAME_KEY, PET_CHOICE_KEY:PET_CHOICE_KEY, loadGraduates:loadGraduates, chosenGraduate:chosenGraduate, petCanAdventure:petCanAdventure, /* 記録458 */ PET_LEVEL_KEY495:PET_LEVEL_KEY495, PET_LEVELS495:PET_LEVELS495, petKey495:petKey495, petLevelOf495:petLevelOf495, petLevelRecord495:petLevelRecord495, savePetLevels495:savePetLevels495, migratePetLevels495:migratePetLevels495, /* 記録495 */ petInField:petInField, buildHutPets:buildHutPets, stepHutPets:stepHutPets, openPetPick:openPetPick, chooseHutPet:chooseHutPet, petHutPet:petHutPet, NAME_META_KEY:NAME_META_KEY, NAME_COST:NAME_COST, loadNameMeta:loadNameMeta, nameChangeState:nameChangeState, nameDecided:nameDecided, maybePromptNameOnPlaza:maybePromptNameOnPlaza, openNameChange:openNameChange, applyNameChange:applyNameChange, openBedConfirm:openBedConfirm, openKaraoke:openKaraoke, closeKaraoke:closeKaraoke, stopKaraoke:stopKaraoke, toggleKaraoke:toggleKaraoke, karaokeLineAt:karaokeLineAt, LYRICS404:LYRICS404, LYRICS_OTO:LYRICS_OTO, KARAOKE_SONGS:KARAOKE_SONGS, selectKaraokeSong:selectKaraokeSong, curLyrics:curLyrics, KARAOKE_POS:KARAOKE_POS, BOOKSHELF_POS:BOOKSHELF_POS, MIRROR_POS:MIRROR_POS, HUT_EXIT_PT:HUT_EXIT_PT, loadWallShift:loadWallShift, setWallShift:setWallShift, coverShiftRect:coverShiftRect, castCtrlFinisher:castCtrlFinisher, finCastable:finCastable, finReady:finReady, skillReady:skillReady, stepNpcGuard:stepNpcGuard, stepTavernPatrons:stepTavernPatrons, kahaiRetreat:kahaiRetreat, KHAI_CHAT:KHAI_CHAT, KHAI_RUMORS:KHAI_RUMORS, areaNameLines:areaNameLines, rubyHtml:rubyHtml, drawImageContain:drawImageContain, closeBedConfirm:closeBedConfirm, bedSleepStart:bedSleepStart, drawSleepBlanket:drawSleepBlanket, memberAttack:memberAttack, weaponOf:weaponOf, castRewind:castRewind, rewindReady:rewindReady, rewindLeftMs:rewindLeftMs, rewindNeed:rewindNeed, REWIND_KEY:REWIND_KEY, BANK_KEY:BANK_KEY, CAMPAIGN_KEY:CAMPAIGN_KEY, CAMPAIGN_CODES:CAMPAIGN_CODES, loadCampaignUsed:loadCampaignUsed, saveCampaignUsed:saveCampaignUsed, campaignDef:campaignDef, grantCampaignReward:grantCampaignReward, openCampaign:openCampaign, closeCampaign:closeCampaign, redeemCampaign:redeemCampaign, loadBank:loadBank, bankDeposit:bankDeposit, bankWithdraw:bankWithdraw, renderRecords:renderRecords, openRecords:openRecords, SHELF:SHELF, BANK_SPOT:BANK_SPOT, gameOver:gameOver, ROOM_KEY:ROOM_KEY, ROOM_IMG_KEYS:ROOM_IMG_KEYS, loadRoom:loadRoom, setRoomPart:setRoomPart, clearRoomImage:clearRoomImage, roomImage:roomImage, openRoomOv:openRoomOv, renderRoomOv:renderRoomOv, MONITOR_POS:MONITOR_POS, FLOOR_THEMES:FLOOR_THEMES, WALL_THEMES:WALL_THEMES, FIRE_POS:FIRE_POS, NEST_POS:NEST_POS, NEST_SPOTS:NEST_SPOTS, drawFireplaceAt:drawFireplaceAt, pokeFireplace:pokeFireplace, ensureHutFurniture:ensureHutFurniture, IMG:IMG, HUT_DECOR_KEYS:HUT_DECOR_KEYS, openHutRoomOv:openHutRoomOv, closeHutRoomOv:closeHutRoomOv, hutRoomJoin:hutRoomJoin, hutRoomLeave:hutRoomLeave, mpCurArea:mpCurArea, drawPeer:drawPeer, openFriendOv:openFriendOv, closeFriendOv:closeFriendOv, renderFriendOv:renderFriendOv, friendRegister:friendRegister, friendLogin:friendLogin, friendLogout:friendLogout, friendAdd:friendAdd, openDmOv:openDmOv, closeDmOv:closeDmOv, sendDm:sendDm, acceptInvite:acceptInvite, openInviteOv:openInviteOv, FRIEND_KEY:FRIEND_KEY, friendCreds:friendCreds, loadReferral:loadReferral, referralTier:referralTier, referralTitleName:referralTitleName, titleBonusOn:titleBonusOn, claimReferral:claimReferral, toggleReferralTitle:toggleReferralTitle, grantReferralPet:grantReferralPet, REF_PET_FORM:REF_PET_FORM, REF_PET_STATS:REF_PET_STATS, referralBind:referralBind, referralMilestoneSend:referralMilestoneSend, HUT_W:HUT_W, HUT_H:HUT_H, get HUT_CAMX(){ return HUT_CAMX; }, get CASTLE_CAMX(){ return CASTLE_CAMX; }, castleCamTarget:castleCamTarget, castleOX:castleOX /* 記録448 */, stepCastleNpcs:stepCastleNpcs, CASTLE_CHAT_RATERARU463:CASTLE_CHAT_RATERARU463, CASTLE_CHAT_LATEKO463:CASTLE_CHAT_LATEKO463, /* 記録463 */ stepCastleStandbyChat464:stepCastleStandbyChat464, stepCastleStandbyWander472:stepCastleStandbyWander472, /* 記録472 */ STANDBY_CHAT_COMMON464:STANDBY_CHAT_COMMON464, STANDBY_CHAT_COHA464:STANDBY_CHAT_COHA464, standbyChatPool464:standbyChatPool464, /* 記録464 */ STANDBY_CHAT_RUPII468:STANDBY_CHAT_RUPII468, /* 記録468 */ CASTLE_TALKS465:CASTLE_TALKS465, CASTLE_TALK465:castleTalk465, stepCastleTalk465:stepCastleTalk465, castleTalkActive465:castleTalkActive465, /* 記録465 */ petNameOverride:petNameOverride, trickleSpawn:trickleSpawn, healAmountFor:healAmountFor, bossRespawnMs:bossRespawnMs, advUnlockedOf:advUnlockedOf, advActionMember:advActionMember, advLockedMember474:advLockedMember474, advChosenBranch515:advChosenBranch515, advBranchLocked515:advBranchLocked515, /* 記録515 */ /* 記録474 */ castleStoryHint475:castleStoryHint475, /* 記録475 */ openMap479:openMap479, closeMap479:closeMap479, selectMapArea479:selectMapArea479, mapMarkers479:mapMarkers479, mapDetail479:mapDetail479, mapAreaName479:mapAreaName479, MAP_LAYOUT479:MAP_LAYOUT479, MAP_LINKS479:MAP_LINKS479, MAP_STATE479:MAP_STATE479, mapVisited479:mapVisited479, ensureVisited479:ensureVisited479, markVisited479:markVisited479, /* 記録479 */ gyutanFlightTarget477:gyutanFlightTarget477, gyutanSpinCast477:gyutanSpinCast477, stepGyutanSpin477:stepGyutanSpin477, gyutanSpinTargets477:gyutanSpinTargets477, GYUTAN_SPIN_R477:GYUTAN_SPIN_R477, GYUTAN_SPIN_CD477:GYUTAN_SPIN_CD477, GYUTAN_SPIN_MIN477:GYUTAN_SPIN_MIN477, GYUTAN_SPIN_MUL477:GYUTAN_SPIN_MUL477, GYUTAN_COVER_P477:GYUTAN_COVER_P477, GYUTAN_COVER_HP477:GYUTAN_COVER_HP477, GYUTAN_COVER_CD477:GYUTAN_COVER_CD477, /* 記録477 */ castCohaClone478:castCohaClone478, stepCohaClone478:stepCohaClone478, hurtCohaClone478:hurtCohaClone478, castFinCoha478:castFinCoha478, stepCohaRainSeq478:stepCohaRainSeq478, castFinRupii478:castFinRupii478, cleanseMember478:cleanseMember478, castRupiiRush478:castRupiiRush478, stepRupiiRush478:stepRupiiRush478, nokaTorchCast478:nokaTorchCast478, stepNokaTorch478:stepNokaTorch478, nokaTorchTarget478:nokaTorchTarget478, drawCohaClone478:drawCohaClone478, COHA_CLONE_DUR478:COHA_CLONE_DUR478, COHA_CLONE_CD478:COHA_CLONE_CD478, COHA_RAIN_TOTAL478:COHA_RAIN_TOTAL478, RUPII_FIN_HEAL478:RUPII_FIN_HEAL478, RUPII_FIN_INVULN478:RUPII_FIN_INVULN478, RUPII_RUSH_DUR478:RUPII_RUSH_DUR478, RUPII_RUSH_CD478:RUPII_RUSH_CD478, RUPII_RUSH_SPEED_MUL478:RUPII_RUSH_SPEED_MUL478, RUPII_REVIVE_MIN478:RUPII_REVIVE_MIN478, RUPII_REVIVE_MAX478:RUPII_REVIVE_MAX478, NOKA_TORCH_CD478:NOKA_TORCH_CD478, NOKA_TORCH_MUL478:NOKA_TORCH_MUL478, NOKA_TORCH_RANGE478:NOKA_TORCH_RANGE478, skillSay478:skillSay478, SKILL_DESC478:SKILL_DESC478, playerSkillDesc478:playerSkillDesc478, /* 記録478 */ petCry:petCry, MON_CRIES:MON_CRIES, openFleeConfirm:openFleeConfirm, closeFleeConfirm:closeFleeConfirm, maouPresetUnlocked:maouPresetUnlocked, presetListForPicker:presetListForPicker, drawAdvAura:drawAdvAura, ADV_JOBS:ADV_JOBS, advJobOf:advJobOf, advJobIdOf:advJobIdOf, advDefOf:advDefOf, advBranchesFor:advBranchesFor, startAdvCeremony:startAdvCeremony, openAdvDecide:openAdvDecide, openAdvInfo:openAdvInfo, closeAdvInfo:closeAdvInfo, fleeBoss:fleeBoss, useSeal:useSeal, SEAL_MAX:SEAL_MAX, isAdvanced:isAdvanced, ADV_LV:ADV_LV, roleLabel:roleLabel, rangeTagFor:rangeTagFor, applyWeapon:applyWeapon, bossStateLabels2:bossStateLabels, enterHut:enterHut, exitHut:exitHut, startDash:startDash, endDash:endDash, dashJump:dashJump, dashDamage:dashDamage, drawDash:drawDash, DASH_CHAT:DASH_CHAT, DASH_CHAT_COMMON:DASH_CHAT_COMMON, dashChatLine:dashChatLine, DASH_SONG_SEC:DASH_SONG_SEC, FILE_ONCE_KEYS:FILE_ONCE_KEYS, DASH_GYU_JUMP_P:DASH_GYU_JUMP_P, DASH_FLY_DIV:DASH_FLY_DIV, DASH_GROUND_DIV:DASH_GROUND_DIV, /* 記録419 */ bossFileSync:bossFileSync, DASH_LEN:DASH_LEN, DASH_SPEED:DASH_SPEED, DASH_XP_RATE:DASH_XP_RATE, DASH_IMG_KEYS:DASH_IMG_KEYS, DASH_IMG13_KEYS:DASH_IMG13_KEYS, DASH_IMG16_KEYS:DASH_IMG16_KEYS, /* 記録446 */ dashMemberPos:dashMemberPos, DASH_RX:DASH_RX, memberByKind:memberByKind, NOKA_COUNTER_DUR:NOKA_COUNTER_DUR, /* 記録447 */ dashRupiiImg:dashRupiiImg, DASH_RUPII_KEYS:DASH_RUPII_KEYS, /* 記録434 */ dashNokaImg488:dashNokaImg488, DASH_NOKA_KEYS:DASH_NOKA_KEYS, /* 記録488 */ dashSeroImg:dashSeroImg, DASH_SERO_KEYS:DASH_SERO_KEYS, /* 記録440 */ dashSeroKeys:dashSeroKeys, DASH_SERO_ADV_KEYS:DASH_SERO_ADV_KEYS, /* 記録442 */ CIRCLE21:CIRCLE21, GATE21_S:GATE21_S, spawnArea21Mobs:spawnArea21Mobs, stepCircle21:stepCircle21, circle21Alive:circle21Alive, spawnFromCircle21:spawnFromCircle21, CIRCLE21_CAP:CIRCLE21_CAP, CIRCLE21_POOL:CIRCLE21_POOL, startStampedeEvent:startStampedeEvent, stampedeEventApply:stampedeEventApply, startStampedeReportDialog:startStampedeReportDialog, stampedeReportApply:stampedeReportApply, wraithkingEverDown:wraithkingEverDown, wraithkingEngaged:wraithkingEngaged, road20GateSealed:road20GateSealed, nokaJoinOpen:nokaJoinOpen, /* 記録448 */ fieldBossBgmKind:fieldBossBgmKind, wardenEngaged:wardenEngaged, /* 記録453 */ /* 記録445 */ COHA_DELIVERY_JOIN_LINES444:COHA_DELIVERY_JOIN_LINES444, TREES21:TREES21, PROPS21:PROPS21, HMAP21:HMAP21, TCOLS21:TCOLS21, TROWS21:TROWS21, /* 記録444 */ GATE_IMG_KEYS:GATE_IMG_KEYS, GATE449_IMG_KEYS:GATE449_IMG_KEYS, /* 記録449 */ RUPII_IMG_KEYS:RUPII_IMG_KEYS, /* 記録450 */ PET_SPR451:PET_SPR451, PET451_IMG_KEYS:PET451_IMG_KEYS, petSpriteKey:petSpriteKey, /* 記録451 */ PET_TRAIT:PET_TRAIT, petTraitTick:petTraitTick, petIsSpirit:petIsSpirit, PET_FIN_CD:PET_FIN_CD, PET_INK_DUR:PET_INK_DUR, PET_INK_MISS:PET_INK_MISS, /* 記録452 */ PET_ZOMBIE_REVIVE_SEC:PET_ZOMBIE_REVIVE_SEC, /* 記録454 */ PET_ZOMBIE_REGEN_INTERVAL:PET_ZOMBIE_REGEN_INTERVAL, /* 記録523 */ PRIEST471_KIND:PRIEST471_KIND, spawnBossPriest471:spawnBossPriest471, stepBossPriest471:stepBossPriest471, bossPriestAlive471:bossPriestAlive471, priestHealAmount471:priestHealAmount471, PRIEST471_HEAL_CD:PRIEST471_HEAL_CD, PRIEST471_HEAL_RATE:PRIEST471_HEAL_RATE, PRIEST471_HEAL_MIN:PRIEST471_HEAL_MIN, PRIEST471_MAX_JOINS:PRIEST471_MAX_JOINS, GOATBISHOP471_IMG_KEYS:GOATBISHOP471_IMG_KEYS, /* 記録471 */ PRIEST455_IMG_KEYS:PRIEST455_IMG_KEYS, /* 記録455 */ FIST456_IMG_KEYS:FIST456_IMG_KEYS, /* 記録456 */ WARRIOR457_IMG_KEYS:WARRIOR457_IMG_KEYS, /* 記録457 */ MAGE459_IMG_KEYS:MAGE459_IMG_KEYS, /* 記録459 */ IMG_BUNDLE_CFG:IMG_BUNDLE_CFG, IMG_BUNDLE_STATE:IMG_BUNDLE_STATE, IMG_BUNDLE_KEYS:IMG_BUNDLE_KEYS, healBrokenImages480:healBrokenImages480, imgHealKey480:imgHealKey480, IMG_HEAL480_TRIES:IMG_HEAL480_TRIES, iconSet480:iconSet480, /* 記録480 */ bossLines481:bossLines481, rotMember481:rotMember481, bossBubbleMember481:bossBubbleMember481, DASH_GX:DASH_GX, /* 記録481 */ bossHealHurt482:bossHealHurt482, npcHealBoss482:npcHealBoss482, stepWraithkingBoss482:stepWraithkingBoss482, /* 記録482 */ WK_BOLT_DMG483:WK_BOLT_DMG483, WK_BOLT2_DMG483:WK_BOLT2_DMG483, WK_BOLT2_CHANCE483:WK_BOLT2_CHANCE483, WK_DEATH_FIRST483:WK_DEATH_FIRST483, WK_DEATH_INTERVAL483:WK_DEATH_INTERVAL483, WK_DEATH_TELEGRAPH483:WK_DEATH_TELEGRAPH483, WK_DEATH_CHANCE483:WK_DEATH_CHANCE483, WK_DEATH_RESIST483:WK_DEATH_RESIST483, wraithkingPowerLv483:wraithkingPowerLv483, startWraithDeath483:startWraithDeath483, resolveWraithDeath483:resolveWraithDeath483, stepWraithDeath483:stepWraithDeath483, /* 記録483 */ WK_RUPII_LINES497:WK_RUPII_LINES497, /* 記録497 */ galdPlus484:galdPlus484, /* 記録484 */ galdQuestState485:galdQuestState485, galdBriefingLines485:galdBriefingLines485, galdBriefingClosing485:galdBriefingClosing485, startGaldBriefing485:startGaldBriefing485, startGaldRebrief485:startGaldRebrief485, openGaldAsk485:openGaldAsk485, closeGaldAsk485:closeGaldAsk485, galdAskChoose485:galdAskChoose485, GALD_ASK485:GALD_ASK485, TENT485_SPOT:TENT485_SPOT, TENT485_IMG_KEYS:TENT485_IMG_KEYS, drawTent485:drawTent485, startTentInn485:startTentInn485, tentFirstLines524:tentFirstLines524, tentFirstTalkReady524:tentFirstTalkReady524, startTentTalk524:startTentTalk524, openTentAsk524:openTentAsk524, closeTentAsk524:closeTentAsk524, tentAskChoose524:tentAskChoose524, TENT_ASK524:TENT_ASK524, /* 記録524 */ nokaJoinSequence485:nokaJoinSequence485, stepDepart485:stepDepart485, /* 記録485 */ GATE23_W:GATE23_W, GATE23_E:GATE23_E, GATE24_W:GATE24_W, GATE24_E:GATE24_E, GATE25_W:GATE25_W, FLAMEFIST25_SPOT:FLAMEFIST25_SPOT, FLAMEFIST486_IMG_KEYS:FLAMEFIST486_IMG_KEYS, spawnArea23Mobs:spawnArea23Mobs, spawnArea24Mobs:spawnArea24Mobs, spawnArea25Mobs:spawnArea25Mobs, stepFlamefistBoss486:stepFlamefistBoss486, flamefistSpriteKey486:flamefistSpriteKey486, drawFlamefistAtField486:drawFlamefistAtField486, galdReportLines486:galdReportLines486, startGaldReport486:startGaldReport486, crystalReportLines518:crystalReportLines518, crystalReportShortLines518:crystalReportShortLines518, startCrystalReport518:startCrystalReport518, /* 記録518 */ knightLines521:knightLines521, knightShortLines521:knightShortLines521, startKnightReport521:startKnightReport521, /* 記録521 */ galdStage486:galdStage486, galdStageForRecord486:galdStageForRecord486, galdClears486:galdClears486, galdPlus1Lines486:galdPlus1Lines486, startGaldPlus1Scene486:startGaldPlus1Scene486, nokaJoinTalkLines486:nokaJoinTalkLines486, /* 記録486 */ ROYALE483_BASE_LV:ROYALE483_BASE_LV, ROYALE483_CORE_LV:ROYALE483_CORE_LV, ROYALE483_CERT_CHANCE:ROYALE483_CERT_CHANCE, ROYALE483_ENGAGE_R:ROYALE483_ENGAGE_R, ROYALE483_MAX_ACTIVE:ROYALE483_MAX_ACTIVE, ROYALE489_MAX_ACTIVE:ROYALE489_MAX_ACTIVE, /* 記録489 */ ROYALE483_PARTIES:ROYALE483_PARTIES, ROYALE483_CORE_NAMES:ROYALE483_CORE_NAMES, ROYALE_DIALOG483_FIRST:ROYALE_DIALOG483_FIRST, ROYALE_DIALOG483_REMATCH:ROYALE_DIALOG483_REMATCH, GATE19_N:GATE19_N, GATE22_S:GATE22_S, CRYSTAL22_SPOT:CRYSTAL22_SPOT, CRYSTAL483_IMG_KEYS:CRYSTAL483_IMG_KEYS, spawnArea22Mobs:spawnArea22Mobs, spawnRoyale483:spawnRoyale483, stepRoyale483:stepRoyale483, royaleGuarded483:royaleGuarded483, royaleCrystalBroken483:royaleCrystalBroken483, royaleVictory483:royaleVictory483, destroyCrystal483:destroyCrystal483, mobTargetable503:mobTargetable503, focusOrNull503:focusOrNull503, partyThreat503:partyThreat503, THREAT503_NEAR:THREAT503_NEAR, THREAT503_PICKUP:THREAT503_PICKUP, rainFieldTargets:rainFieldTargets, seroAbyssTarget:seroAbyssTarget, nearestMob:nearestMob, /* 記録503 */ rupiiReviveCd483:rupiiReviveCd483, rupiiRushDur483:rupiiRushDur483, nokaEvadeBase483:nokaEvadeBase483, nokaCounterMul483:nokaCounterMul483, nokaTorchCd483:nokaTorchCd483, TREES22:TREES22, PROPS22:PROPS22, HMAP22:HMAP22, /* 記録483 */ readingCircleFor:readingCircleFor, READING_CIRCLE_MAX_R:READING_CIRCLE_MAX_R, bossLabelDrawText:bossLabelDrawText, countQuestKill:countQuestKill, /* 記録425・426 */ drawTextNorm:drawTextNorm, wrapText:wrapText, /* 記録431 */ meteorQuestState:meteorQuestState, meteorQuestUnlocked:meteorQuestUnlocked, meteorQuestEligible:meteorQuestEligible, startMeteorQuestDialog:startMeteorQuestDialog, openMeteorChoice:openMeteorChoice, closeMeteorChoice:closeMeteorChoice, meteorChoose:meteorChoose, METEOR_CHOICE:METEOR_CHOICE, startTimeRewindFx:startTimeRewindFx, /* 記録423 */ /* 記録421 */ /* 記録420 */ get DASH(){ return (typeof G !== 'undefined' && G) ? G.dash : null; },
+  hurtMember:hurtMember, hitEnemy:hitEnemy, attackIsMagic:attackIsMagic, memberAtkBase:memberAtkBase, staffUser528:staffUser528, stepPlayerBoss:stepPlayerBoss, /* 記録528 */ allocMdefOf:allocMdefOf, groundImg: groundImg, groundPaintingFor: groundPaintingFor, ensureImgBundle: ensureImgBundle, loadProgress: loadProgress, LOAD_KEYS: LOAD_KEYS, loadTick:loadTick, loadShowPct526:loadShowPct526, loadShowReset526:loadShowReset526, LOAD_SHOW_CAP526:LOAD_SHOW_CAP526, /* 記録526 */ bossHit:bossHit, tapAt:tapAt, party:party, chibiStats:CHIBI_STATS, texStats:TEX_STATS, castCtrlSkill:castCtrlSkill, updateHud:updateHud, chipRect:chipRect, CAMTAB:CAMTAB, joinMember:joinMember, BOSS_DEFS:BOSS_DEFS, bossPartScreen:bossPartScreen, vx:vx, vy:vy, toWorld:toWorld, startDialog:startDialog, advanceDialog:advanceDialog, loadGraduate:loadGraduate, joinMonster:joinMonster, goArea:goArea, GATE2:GATE2, GATE2_BACK:GATE2_BACK, enterHut:enterHut, exitHut:exitHut, HUT_DOOR:HUT_DOOR, openStatus:openStatus, openStatusFor:openStatusFor, statusControl:statusControl, closeStatus:closeStatus, equipWeapon:equipWeapon, openPotionPicker:openPotionPicker, closePotionPicker:closePotionPicker, usePotionOn:usePotionOn, potionState:potionState, statusStance:statusStance, GATE:GATE, GATE2:GATE2, northGate:northGate, GATE3:GATE3, GATE3_BACK:GATE3_BACK, GATE4:GATE4, GATE4_BACK:GATE4_BACK, SEKIMON:SEKIMON, SENTRY:SENTRY, startSentryDialog:startSentryDialog, spawnRoadMobs:spawnRoadMobs, TREES4:TREES4, PROPS4:PROPS4, TREES_P:TREES_P, TCOLS4:TCOLS4, GATE5:GATE5, GATE5_BACK:GATE5_BACK, CAPITAL_GATE:CAPITAL_GATE, spawnCapitalMobs:spawnCapitalMobs, TREES5:TREES5, PROPS5:PROPS5, separateParty:separateParty, MOB_TYPES:MOB_TYPES, MOB_SPR:MOB_SPR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_DOOR:CASTLE_DOOR, CASTLE_NPCS:CASTLE_NPCS, CASTLE_W:CASTLE_W, CASTLE_H:CASTLE_H, enterCastle:enterCastle, exitCastle:exitCastle, PLAZA_GATE:PLAZA_GATE, PLAZA_BACK:PLAZA_BACK, TAVERN_DOOR:TAVERN_DOOR, FOUNTAIN:FOUNTAIN, TAVERN_NPC:TAVERN_NPC, TAVERN_W:TAVERN_W, TAVERN_H:TAVERN_H, enterTavern:enterTavern, exitTavern:exitTavern, TAVERN_ENTRY:TAVERN_ENTRY, TAVERN_GEOM:TAVERN_GEOM, plazaBldBlocked:plazaBldBlocked, wallBlocksFor:wallBlocksFor, startTavernDialog:startTavernDialog, ironDown:ironDown, spawnCastleMobs:spawnCastleMobs, startCastleDialog:startCastleDialog, startLatekoWarpDialog:startLatekoWarpDialog, openWarpChoice:openWarpChoice, warpChoose:warpChoose, advChoose:advChoose, openAdvChoice:openAdvChoice, eligibleAdvMember:eligibleAdvMember, WEAPONS:WEAPONS, statusState:statusState, skillsInfo:skillsInfo, statusIcon:statusIcon, GYUTAN2_SPOT:GYUTAN2_SPOT, chibiSprite:chibiSprite, fleeMonster:fleeMonster, seroHealTick:seroHealTick, MON_SPOT:MON_SPOT, monTemper:monTemper, AU:AU, sfx:sfx, bgmSet:bgmSet, audioTick:audioTick, dialogPortraitRect:dialogPortraitRect, PRESETS:PRESETS, CLASSES:CLASSES, applyPreset:applyPreset, selectPreset:selectPreset, openPresetPicker:openPresetPicker, closePresetPicker:closePresetPicker, presetPicker:presetPicker, loadPresetId:loadPresetId, customSave:customSave, customDef:customDef, selectCustomChibi:selectCustomChibi, registerCustomChibi:registerCustomChibi, chooseCustomClass:chooseCustomClass, verifyPetgenImage:verifyPetgenImage, verifyPetgenFull:verifyPetgenFull, customSheetFromFile:customSheetFromFile, customFlipX:customFlipX, presetFlipX:presetFlipX, onCustomFile:onCustomFile, customReg:customReg, CUSTOM_KEY:CUSTOM_KEY, priestHealTick:priestHealTick, rollCritMul:rollCritMul, DRESSER:DRESSER, bossAttack:bossAttack, FINISHERS:FINISHERS, stepFinSeq:stepFinSeq, castFinSero:castFinSero, stepRainSeq:stepRainSeq, SERO_RAIN_TOTAL:SERO_RAIN_TOTAL, SERO_ABYSS_P:SERO_ABYSS_P, SERO_ABYSS_DMG:SERO_ABYSS_DMG, bossBodyRed:bossBodyRed, bossAtkMul:bossAtkMul, bossStateLabels:bossStateLabels, readingOrder:readingOrder, drawBossOverlay:drawBossOverlay, LEAVE_REASONS:LEAVE_REASONS, leavePartyForPlaza:leavePartyForPlaza, rejoinPartyFromPlaza:rejoinPartyFromPlaza, REJOIN_LINES:REJOIN_LINES, spendLate:spendLate, getLate:getLate, AREA_W:AREA_W, AREA_H:AREA_H, PLAZA_BUILDINGS:PLAZA_BUILDINGS, ONLINE_GATE:ONLINE_GATE, shopDoor:shopDoor, shopState:shopState, openShop:openShop, closeShop:closeShop, renderShop:renderShop, buyItem:buyItem, buyWeapon:buyWeapon, buyArmor:buyArmor, SHOP_WEAPONS:SHOP_WEAPONS, ARMORS:ARMORS, SHOP_SAVE:SHOP_SAVE, armorOf:armorOf, applyArmor:applyArmor, equipArmor:equipArmor, allWeapons:allWeapons, isShopWeapon:isShopWeapon, POTION_MAX:POTION_MAX, ANTIDOTE_MAX:ANTIDOTE_MAX, applyPoison:applyPoison, stepPoison:stepPoison, useAntidoteOn:useAntidoteOn, anyPoisoned:anyPoisoned, innState:innState, openInn:openInn, closeInn:closeInn, makeTransferCode:makeTransferCode, applyTransferCode:applyTransferCode, TRANSFER_KEYS:TRANSFER_KEYS, areaHudName:areaHudName, AREA_HUD_NAMES:AREA_HUD_NAMES, AREA_REC_LV:AREA_REC_LV, areaRecLv:areaRecLv, stepPlazaAnimals:stepPlazaAnimals, makePlazaAnimals:makePlazaAnimals, BIRD_PERCHES:BIRD_PERCHES, MP:MP, mpTick:mpTick, mpCurArea:mpCurArea, mpConnect:mpConnect, mpJoin:mpJoin, mpLeave:mpLeave, mpSendChat:mpSendChat, mpLogPush:mpLogPush, mpChatSetVisible491:mpChatSetVisible491, mpChatPanelTop491:mpChatPanelTop491, mpChatPanelApply491:mpChatPanelApply491, MP_CHAT_LINES491:MP_CHAT_LINES491 /* 記録491 */, mpStackTop498:mpStackTop498, MP_STRIP_H498:MP_STRIP_H498 /* 記録498 */, mpOpenPrompt:mpOpenPrompt, mpClosePrompt:mpClosePrompt, mpCancelPrompt:mpCancelPrompt, mpHandleMsg:mpHandleMsg, mpAddPeer:mpAddPeer, mpPeerList:mpPeerList, drawPeer:drawPeer, mpMyAvatar:mpMyAvatar, MP_PRESETS:MP_PRESETS, mpSendPreset:mpSendPreset, MP_CUSTOM:MP_CUSTOM, get MP_ORDER(){ return MP_ORDER; }, MP_ORDER_KEY:MP_ORDER_KEY, MP_CUSTOM_MAX:MP_CUSTOM_MAX, MP_CUSTOM_LEN:MP_CUSTOM_LEN, MP_CUSTOM_KEY:MP_CUSTOM_KEY, mpCustomSaveAt:mpCustomSaveAt, mpCustomDeleteAt:mpCustomDeleteAt, mpToggleCustomPanel:mpToggleCustomPanel, get MP_CUSTOM_OPEN(){ return MP_CUSTOM_OPEN; }, RD:RD, enterRaid:enterRaid, exitRaid:exitRaid, enterRaidField:enterRaidField, isRaid:isRaid, RAID_FIELDS:RAID_FIELDS, RAID_NEXT:RAID_NEXT, raidRevive:raidRevive, RAID_EXIT:RAID_EXIT, weaponDispName:weaponDispName, weaponDispDesc:weaponDispDesc, skillDefFor:skillDefFor, playerSkillDef:playerSkillDef, MAGIC_WEAPON_NAMES:MAGIC_WEAPON_NAMES, cleanAlphaBorder:cleanAlphaBorder, npcCleanImg:npcCleanImg, castlePlaceParty:castlePlaceParty, CASTLE_TOASTER:CASTLE_TOASTER, pokeToaster:pokeToaster, GROUP_PRESETS:GROUP_PRESETS, groupPresetUnlocked:groupPresetUnlocked, castleDims:castleDims, cW:cW, cH:cH, THRONE_W:THRONE_W, THRONE_H:THRONE_H, mpFinCast:mpFinCast, raidOnState:raidOnState, stepRaidSync:stepRaidSync, drawRaidBoss:drawRaidBoss, raidTetherLimit:raidTetherLimit, tavernInfoState:tavernInfoState, openTavernInfo:openTavernInfo, closeTavernInfo:closeTavernInfo, tavernInfoHtml:tavernInfoHtml, loadBossBest:loadBossBest, recordBossClear:recordBossClear, fmtFightTime:fmtFightTime, BOSS_BEST_KEY:BOSS_BEST_KEY, TAVERN_PATRONS:TAVERN_PATRONS, TAVERN_RUMORS:TAVERN_RUMORS, LEGEND_RECORDS:LEGEND_RECORDS, startPatronDialog:startPatronDialog, tavernResolve:tavernResolve, TAVERN_TABLES:TAVERN_TABLES, TAVERN_BARRELS:TAVERN_BARRELS, TAVERN_BOARD:TAVERN_BOARD, tavernCamUpdate:tavernCamUpdate, drawSignGlyph:drawSignGlyph, collide:collide, desiredBgm:desiredBgm, syncSceneBgm:syncSceneBgm, SCENE_KEYS:SCENE_KEYS, SCENE_PARTS:SCENE_PARTS, ensureSceneTrack:ensureSceneTrack, decodeSceneBuf:decodeSceneBuf, HUT_BODY:HUT_BODY, hutResolve:hutResolve, HUT_PROPS:HUT_PROPS, gateState:gateState, openGateChoice:openGateChoice, gateChoose:gateChoose, innRest:innRest, INN_REST_COST:INN_REST_COST, gainPartyXp:gainPartyXp, xpNext:xpNext, LV_CAP:LV_CAP, LEVELS:LEVELS, LEVEL_BAK_KEY:LEVEL_BAK_KEY, parseLevels:parseLevels, levelScore:levelScore, saveLevels:saveLevels, levelOf:levelOf, allocStat:allocStat, respecAlloc:respecAlloc, allocCritRate:allocCritRate, allocCdrRate:allocCdrRate, applyLevelStats:applyLevelStats, MOB_XP:MOB_XP, ITEMS_KEY:ITEMS_KEY, saveItems:saveItems, loadItems:loadItems, bossDie:bossDie, SMITH:SMITH, smithLevel:smithLevel, smithUpgrade:smithUpgrade, smithBonusOf:smithBonusOf, SMITH_COSTS:SMITH_COSTS, WEAPONS:WEAPONS, armorClassOf:armorClassOf, weaponClassOf:weaponClassOf, playerWeaponUsable494:playerWeaponUsable494, fixPlayerWeapon494:fixPlayerWeapon494, /* 記録494 */ weaponClassGroup496:weaponClassGroup496, /* 記録496 */ armorDefOf:armorDefOf, shopWeaponFor:shopWeaponFor, ARMORS:ARMORS, SHOP_WEAPONS:SHOP_WEAPONS, buyArmor:buyArmor, shopState:shopState, renderShop:renderShop, openShop:openShop, spirePowerLv:spirePowerLv, stepBossAdds:stepBossAdds, BOSS_ADD_PROFILE:BOSS_ADD_PROFILE, bossAddProfile:bossAddProfile, GALD529_KINDS:GALD529_KINDS, GALD529_WAVE:GALD529_WAVE, GALD529_EVERY:GALD529_EVERY, GALD529_FIRST:GALD529_FIRST, GALD529_ALIVE_CAP:GALD529_ALIVE_CAP, GALD529_TOTAL:GALD529_TOTAL, spawnGaldWeakAdd529:spawnGaldWeakAdd529, stepGaldWeakAdds529:stepGaldWeakAdds529, galdWeakAlive529:galdWeakAlive529, /* 記録529 */ BUFF530_DUR:BUFF530_DUR, BUFF530_MUL:BUFF530_MUL, BUFF530_PRICE:BUFF530_PRICE, BUFF530_MAX:BUFF530_MAX, BUFF530_DEFS:BUFF530_DEFS, buffCount530:buffCount530, buffTotal530:buffTotal530, buffLeft530:buffLeft530, buffAtkMul530:buffAtkMul530, buffMagMul530:buffMagMul530, effMpow530:effMpow530, stepBuffs530:stepBuffs530, pickBuff530:pickBuff530, useBuffOn530:useBuffOn530, /* 記録530 */ clog531:clog531, clog531Flush:clog531Flush, stepClog531:stepClog531, clogText531:clogText531, clogSkillBegin531:clogSkillBegin531, clogSkillEnd531:clogSkillEnd531, clogHealBegin531:clogHealBegin531, clogHealEnd531:clogHealEnd531, CLOG531_GAP:CLOG531_GAP, /* 記録531 */ valgaRespawnLeft536:valgaRespawnLeft536, valgaRespawnLines536:valgaRespawnLines536, /* 記録536 */ hitBossAdd:hitBossAdd, nearestBossAdd:nearestBossAdd, currentFocusPoint:currentFocusPoint, FIELD_INNS:FIELD_INNS, fieldInnFor:fieldInnFor, fieldInnObj:fieldInnObj, startFieldInn:startFieldInn, stepInnKeeper:stepInnKeeper, fieldInnObj:fieldInnObj, INN_KEEPER_LINES:INN_KEEPER_LINES, HUT_BED:HUT_BED, bossBufLoad:bossBufLoad, trimSceneBufs:trimSceneBufs, drawFieldInn:drawFieldInn, drawFieldInnKeeper:drawFieldInnKeeper, canFly:canFly, setAir:setAir, setAirParty512:setAirParty512, get airOrder512(){ return (typeof G !== 'undefined' && G && G.airOrder512 !== undefined) ? G.airOrder512 : null; }, /* 記録512 */ airborne:airborne, stepFlight:stepFlight, fireEnemyBolt:fireEnemyBolt, stepEprojs:stepEprojs, flightAreaBlocked:flightAreaBlocked, spawnMob:spawnMob, stepMobs:stepMobs, stepBossEntity:stepBossEntity, bossActive:bossActive, bossEverDown:bossEverDown, saveProgress:saveProgress, loadProgressRaw:loadProgressRaw, restoreProgress:restoreProgress, PROGRESS_KEY:PROGRESS_KEY, BOSS_RESPAWN_MS:BOSS_RESPAWN_MS, recordBossClear:recordBossClear, companionSay:companionSay, stepChatter:stepChatter, SUSHI_SEQ467:SUSHI_SEQ467, SUSHI_GAP467:SUSHI_GAP467, SUSHI_INTERVAL467:SUSHI_INTERVAL467, startSushiSeq467:startSushiSeq467, stepSushiSeq467:stepSushiSeq467, sushiTrioFourth467:sushiTrioFourth467, /* 記録467 */ CHAT_LINES:CHAT_LINES, COMMON_CHAT_LINES:COMMON_CHAT_LINES, RARE_CHAT_LINES:RARE_CHAT_LINES, chatCandidates:chatCandidates, auRebuild:auRebuild, auResume:auResume, killMob:killMob, fireProjectile:fireProjectile, stepProjectiles:stepProjectiles, stepBoomerangProj:stepBoomerangProj, stepCompanion:stepCompanion, bossCompanion:bossCompanion, deployCircle:deployCircle, stepPoison:stepPoison, stepSkills:stepSkills, stepMonster:stepMonster, npcAutoSlash:npcAutoSlash, castHealManual:castHealManual, addLate:addLate, dataUriToAB:dataUriToAB, alertCallout:alertCallout, ALERT_LINES:ALERT_LINES, spokenName:spokenName, GATE_A:GATE_A, GATE_A_BACK:GATE_A_BACK, GATE_B:GATE_B, GATE_B_BACK:GATE_B_BACK, spawnFieldAMobs:spawnFieldAMobs, spawnFieldBMobs:spawnFieldBMobs, SERO_SPOT:SERO_SPOT, GATE_C:GATE_C, GATE_C_BACK:GATE_C_BACK, GATE_D:GATE_D, GATE_D_BACK:GATE_D_BACK, GATE_E:GATE_E, COHA_SPOT:COHA_SPOT, TOWER9:TOWER9, drawTowerBld:drawTowerBld, TOWER_GUARD:TOWER_GUARD, TOWER_GUARD_FLOAT:TOWER_GUARD_FLOAT, TOWER_GUARD_DX:TOWER_GUARD_DX, TOWER_GUARD_LINES:TOWER_GUARD_LINES, towerGuardSay:towerGuardSay, drawTowerGuard:drawTowerGuard, POISON_LINES:POISON_LINES, dualStrike:dualStrike, TOWER_DOOR_SKEY:TOWER_DOOR_SKEY, spawnForestMobs:spawnForestMobs, spawnTowerMobs:spawnTowerMobs, spawnTownMobs:spawnTownMobs, GATE_TOWN_BACK:GATE_TOWN_BACK, GATE_TOWN_NORTH:GATE_TOWN_NORTH, GATE11_N:GATE11_N, GATE11_S:GATE11_S, GATE12_N:GATE12_N, GATE12_S:GATE12_S, GATE13_N:GATE13_N, GATE13_S:GATE13_S, GATE13_E:GATE13_E, GATE17_W:GATE17_W, GATE18_W:GATE18_W, GATE_F:GATE_F, GATE19_E:GATE19_E, SPRING_SPOT:SPRING_SPOT, RUPII_SPOT:RUPII_SPOT, drawSpring:drawSpring, /* 記録427 */ GATE18_E:GATE18_E, GATE20_W:GATE20_W, NOKA_SPOT:NOKA_SPOT, MONUMENT20_SPOT:MONUMENT20_SPOT, BOSS_STAGE20:BOSS_STAGE20, TORCHES20:TORCHES20, drawRoadMonument:drawRoadMonument, drawGateAt:drawGateAt, /* 記録449 */ /* 記録433 */ RUPII_TRAIT:RUPII_TRAIT, rupiiTick:rupiiTick, startRupiiDialog:startRupiiDialog, rupiiEventApply:rupiiEventApply, startStandbySwapDialog:startStandbySwapDialog, standbyJoinApply472:standbyJoinApply472, /* 記録472 */ standbyKind:standbyKind, standbyMember:standbyMember, CASTLE_STANDBY_SPOT:CASTLE_STANDBY_SPOT, /* 記録432 */ NOKA_TRAIT:NOKA_TRAIT, nokaTick:nokaTick, startNokaDialog:startNokaDialog, nokaEventApply:nokaEventApply, standbyKinds:standbyKinds, standbyMembers:standbyMembers, standbyLeaveKind:standbyLeaveKind, castFinNoka:castFinNoka, stepNokaFinSeq:stepNokaFinSeq, critPierces:critPierces, NOKA_COUNTER_KEYS:NOKA_COUNTER_KEYS, NOKA_STEP_DUR:NOKA_STEP_DUR, NOKA_STEP_CD:NOKA_STEP_CD, NOKA_FIN_DMG:NOKA_FIN_DMG, /* 記録443 */ SOLDIER_SPOT:SOLDIER_SPOT, SOLDIERS_SPOT:SOLDIERS_SPOT, startSoldierDialog:startSoldierDialog, soldierChoose:soldierChoose, SOLDIER_CHOICE:SOLDIER_CHOICE, spawnArea17Mobs:spawnArea17Mobs, TREES17:TREES17, PROPS17:PROPS17, TREES18:TREES18, PROPS18:PROPS18, HMAP17:HMAP17, HMAP18:HMAP18, spawnArea19Mobs:spawnArea19Mobs, TREES19:TREES19, PROPS19:PROPS19, HMAP19:HMAP19, PROPS8:PROPS8, /* 記録427 */ spawnArea20Mobs:spawnArea20Mobs, TREES20:TREES20, PROPS20:PROPS20, HMAP20:HMAP20, /* 記録433 */ WRAITHKING_SPOT:WRAITHKING_SPOT, STELE_SPOT:STELE_SPOT, startSteleDialog:startSteleDialog, drawStele:drawStele, /* 記録429 */ spawnArea11Mobs:spawnArea11Mobs, spawnArea12Mobs:spawnArea12Mobs, spawnArea13Mobs:spawnArea13Mobs, TREES11:TREES11, TREES12:TREES12, TREES13:TREES13, PROPS11:PROPS11, PROPS12:PROPS12, PROPS13:PROPS13, GATE14_N:GATE14_N, GATE14_S:GATE14_S, GATE15_N:GATE15_N, GATE15_S:GATE15_S, GATE16_N:GATE16_N, GATE16_S:GATE16_S, WARP9:WARP9, WARP9B:WARP9B, WARP16:WARP16, spireWarpOpen:spireWarpOpen, spawnTower1Mobs:spawnTower1Mobs, spawnTower2Mobs:spawnTower2Mobs, spawnTower3Mobs:spawnTower3Mobs, TREES14:TREES14, TREES15:TREES15, TREES16:TREES16, PROPS14:PROPS14, PROPS15:PROPS15, PROPS16:PROPS16, healHurtSpecter:healHurtSpecter, circleHurtSpecters:circleHurtSpecters, /* 記録428 */ spectersNear:spectersNear, hitEnemy:hitEnemy, castReadingManual:castReadingManual, startReading:startReading, readingDefCut527:readingDefCut527, READING_DEF_DOWN527:READING_DEF_DOWN527, /* 記録527 */ bossReadingMit533:bossReadingMit533, /* 記録533 */ staffStrikePasses534:staffStrikePasses534, /* 記録534 */ BUFF535_MUL:BUFF535_MUL, BUFF535_PRICE:BUFF535_PRICE, buffPairLeft535:buffPairLeft535, buffStatus535:buffStatus535, /* 記録535 */ BUFF537_PAIR_MUL:BUFF537_PAIR_MUL, /* 記録537 */ bossStateBarRect:bossStateBarRect, BOSS_BGM:BOSS_BGM, TREES10:TREES10, PROPS10:PROPS10, TREES8:TREES8, TREES9:TREES9, knightDown:knightDown, openStory:openStory, advanceStory:advanceStory, backStory:backStory, closeStory:closeStory, STORY_PAGES:STORY_PAGES, spawnCoinFx:spawnCoinFx, stepCoinFx:stepCoinFx, healCastOn:healCastOn, storySeen:storySeen, HUT_DOOR:HUT_DOOR, setCtrl:setCtrl, bossMusicState:bossMusicState, nextBossKind:nextBossKind, setNotice:setNotice, moveToward:moveToward, TREES2:TREES2, PROPS2:PROPS2, setBossAlwaysRespawn:setBossAlwaysRespawn, get BOSS_ALWAYS_RESPAWN(){ return BOSS_ALWAYS_RESPAWN; }, MIDBOSS_DEFS:MIDBOSS_DEFS, midbossActive:midbossActive, recordMidbossKill:recordMidbossKill, maybeSpawnMidboss:maybeSpawnMidboss, loadMidboss:loadMidboss, loadQuest:loadQuest, offerQuest:offerQuest, QUEST_REWARD513:QUEST_REWARD513, /* 記録513 */ questTrackerText:questTrackerText, HELP_SECTIONS:HELP_SECTIONS, helpHtml:helpHtml, openHelp:openHelp, closeHelp:closeHelp, stepSpireBoss:stepSpireBoss, ARCHMAGE_SPOT:ARCHMAGE_SPOT, ARCHMAGE_IMG_KEYS:ARCHMAGE_IMG_KEYS, archmageSpriteKey:archmageSpriteKey, soldierSpriteKey:soldierSpriteKey, stepArchmageBoss:stepArchmageBoss, spawnMeteor:spawnMeteor, stepMeteors:stepMeteors, drawArchmageAtField:drawArchmageAtField, drawMeteors:drawMeteors, startSoldierReliefDialog:startSoldierReliefDialog, startSoldierWarningDialog:startSoldierWarningDialog, startSoldiersGroupDialog:startSoldiersGroupDialog, breakBarrier:breakBarrier, castBarrierBreak:castBarrierBreak, drawMagicCircle:drawMagicCircle, drawFlame:drawFlame, openPetRename:openPetRename, openHealPicker:openHealPicker, closeHealPicker:closeHealPicker, useHealOn:useHealOn, healPickState:healPickState, openRevivePicker509:openRevivePicker509, useReviveOn509:useReviveOn509, revivePickState509:revivePickState509, castReviveManual509:castReviveManual509, /* 記録509 */ castTauntManual:castTauntManual, fireTaunt:fireTaunt, stepTaunt:stepTaunt, castHealManual:castHealManual, closePetRename:closePetRename, applyPetRename:applyPetRename, PET_NAME_KEY:PET_NAME_KEY, PET_CHOICE_KEY:PET_CHOICE_KEY, loadGraduates:loadGraduates, chosenGraduate:chosenGraduate, petCanAdventure:petCanAdventure, /* 記録458 */ PET_LEVEL_KEY495:PET_LEVEL_KEY495, PET_LEVELS495:PET_LEVELS495, petKey495:petKey495, petLevelOf495:petLevelOf495, petLevelRecord495:petLevelRecord495, savePetLevels495:savePetLevels495, migratePetLevels495:migratePetLevels495, /* 記録495 */ petInField:petInField, buildHutPets:buildHutPets, stepHutPets:stepHutPets, openPetPick:openPetPick, chooseHutPet:chooseHutPet, petHutPet:petHutPet, NAME_META_KEY:NAME_META_KEY, NAME_COST:NAME_COST, loadNameMeta:loadNameMeta, nameChangeState:nameChangeState, nameDecided:nameDecided, maybePromptNameOnPlaza:maybePromptNameOnPlaza, openNameChange:openNameChange, applyNameChange:applyNameChange, openBedConfirm:openBedConfirm, openKaraoke:openKaraoke, closeKaraoke:closeKaraoke, stopKaraoke:stopKaraoke, toggleKaraoke:toggleKaraoke, karaokeLineAt:karaokeLineAt, LYRICS404:LYRICS404, LYRICS_OTO:LYRICS_OTO, KARAOKE_SONGS:KARAOKE_SONGS, selectKaraokeSong:selectKaraokeSong, curLyrics:curLyrics, KARAOKE_POS:KARAOKE_POS, BOOKSHELF_POS:BOOKSHELF_POS, MIRROR_POS:MIRROR_POS, HUT_EXIT_PT:HUT_EXIT_PT, loadWallShift:loadWallShift, setWallShift:setWallShift, coverShiftRect:coverShiftRect, castCtrlFinisher:castCtrlFinisher, finCastable:finCastable, finReady:finReady, skillReady:skillReady, stepNpcGuard:stepNpcGuard, stepTavernPatrons:stepTavernPatrons, kahaiRetreat:kahaiRetreat, KHAI_CHAT:KHAI_CHAT, KHAI_RUMORS:KHAI_RUMORS, areaNameLines:areaNameLines, rubyHtml:rubyHtml, drawImageContain:drawImageContain, closeBedConfirm:closeBedConfirm, bedSleepStart:bedSleepStart, drawSleepBlanket:drawSleepBlanket, memberAttack:memberAttack, weaponOf:weaponOf, castRewind:castRewind, rewindReady:rewindReady, rewindLeftMs:rewindLeftMs, rewindNeed:rewindNeed, REWIND_KEY:REWIND_KEY, BANK_KEY:BANK_KEY, CAMPAIGN_KEY:CAMPAIGN_KEY, CAMPAIGN_CODES:CAMPAIGN_CODES, loadCampaignUsed:loadCampaignUsed, saveCampaignUsed:saveCampaignUsed, campaignDef:campaignDef, grantCampaignReward:grantCampaignReward, openCampaign:openCampaign, closeCampaign:closeCampaign, redeemCampaign:redeemCampaign, loadBank:loadBank, bankDeposit:bankDeposit, bankWithdraw:bankWithdraw, renderRecords:renderRecords, openRecords:openRecords, SHELF:SHELF, BANK_SPOT:BANK_SPOT, gameOver:gameOver, ROOM_KEY:ROOM_KEY, ROOM_IMG_KEYS:ROOM_IMG_KEYS, loadRoom:loadRoom, setRoomPart:setRoomPart, clearRoomImage:clearRoomImage, roomImage:roomImage, openRoomOv:openRoomOv, renderRoomOv:renderRoomOv, MONITOR_POS:MONITOR_POS, FLOOR_THEMES:FLOOR_THEMES, WALL_THEMES:WALL_THEMES, FIRE_POS:FIRE_POS, NEST_POS:NEST_POS, NEST_SPOTS:NEST_SPOTS, drawFireplaceAt:drawFireplaceAt, pokeFireplace:pokeFireplace, ensureHutFurniture:ensureHutFurniture, IMG:IMG, HUT_DECOR_KEYS:HUT_DECOR_KEYS, openHutRoomOv:openHutRoomOv, closeHutRoomOv:closeHutRoomOv, hutRoomJoin:hutRoomJoin, hutRoomLeave:hutRoomLeave, mpCurArea:mpCurArea, drawPeer:drawPeer, openFriendOv:openFriendOv, closeFriendOv:closeFriendOv, renderFriendOv:renderFriendOv, friendRegister:friendRegister, friendLogin:friendLogin, friendLogout:friendLogout, friendAdd:friendAdd, openDmOv:openDmOv, closeDmOv:closeDmOv, sendDm:sendDm, acceptInvite:acceptInvite, openInviteOv:openInviteOv, FRIEND_KEY:FRIEND_KEY, friendCreds:friendCreds, loadReferral:loadReferral, referralTier:referralTier, referralTitleName:referralTitleName, titleBonusOn:titleBonusOn, claimReferral:claimReferral, toggleReferralTitle:toggleReferralTitle, grantReferralPet:grantReferralPet, REF_PET_FORM:REF_PET_FORM, REF_PET_STATS:REF_PET_STATS, referralBind:referralBind, referralMilestoneSend:referralMilestoneSend, HUT_W:HUT_W, HUT_H:HUT_H, get HUT_CAMX(){ return HUT_CAMX; }, get CASTLE_CAMX(){ return CASTLE_CAMX; }, castleCamTarget:castleCamTarget, castleOX:castleOX /* 記録448 */, stepCastleNpcs:stepCastleNpcs, CASTLE_CHAT_RATERARU463:CASTLE_CHAT_RATERARU463, CASTLE_CHAT_LATEKO463:CASTLE_CHAT_LATEKO463, /* 記録463 */ stepCastleStandbyChat464:stepCastleStandbyChat464, stepCastleStandbyWander472:stepCastleStandbyWander472, /* 記録472 */ STANDBY_CHAT_COMMON464:STANDBY_CHAT_COMMON464, STANDBY_CHAT_COHA464:STANDBY_CHAT_COHA464, standbyChatPool464:standbyChatPool464, /* 記録464 */ STANDBY_CHAT_RUPII468:STANDBY_CHAT_RUPII468, /* 記録468 */ CASTLE_TALKS465:CASTLE_TALKS465, CASTLE_TALK465:castleTalk465, stepCastleTalk465:stepCastleTalk465, castleTalkActive465:castleTalkActive465, /* 記録465 */ petNameOverride:petNameOverride, trickleSpawn:trickleSpawn, healAmountFor:healAmountFor, bossRespawnMs:bossRespawnMs, advUnlockedOf:advUnlockedOf, advActionMember:advActionMember, advLockedMember474:advLockedMember474, advChosenBranch515:advChosenBranch515, advBranchLocked515:advBranchLocked515, /* 記録515 */ /* 記録474 */ castleStoryHint475:castleStoryHint475, /* 記録475 */ openMap479:openMap479, closeMap479:closeMap479, selectMapArea479:selectMapArea479, mapMarkers479:mapMarkers479, mapDetail479:mapDetail479, mapAreaName479:mapAreaName479, MAP_LAYOUT479:MAP_LAYOUT479, MAP_LINKS479:MAP_LINKS479, MAP_STATE479:MAP_STATE479, mapVisited479:mapVisited479, ensureVisited479:ensureVisited479, markVisited479:markVisited479, /* 記録479 */ gyutanFlightTarget477:gyutanFlightTarget477, gyutanSpinCast477:gyutanSpinCast477, stepGyutanSpin477:stepGyutanSpin477, gyutanSpinTargets477:gyutanSpinTargets477, GYUTAN_SPIN_R477:GYUTAN_SPIN_R477, GYUTAN_SPIN_CD477:GYUTAN_SPIN_CD477, GYUTAN_SPIN_MIN477:GYUTAN_SPIN_MIN477, GYUTAN_SPIN_MUL477:GYUTAN_SPIN_MUL477, GYUTAN_COVER_P477:GYUTAN_COVER_P477, GYUTAN_COVER_HP477:GYUTAN_COVER_HP477, GYUTAN_COVER_CD477:GYUTAN_COVER_CD477, /* 記録477 */ castCohaClone478:castCohaClone478, stepCohaClone478:stepCohaClone478, hurtCohaClone478:hurtCohaClone478, castFinCoha478:castFinCoha478, stepCohaRainSeq478:stepCohaRainSeq478, castFinRupii478:castFinRupii478, cleanseMember478:cleanseMember478, castRupiiRush478:castRupiiRush478, stepRupiiRush478:stepRupiiRush478, nokaTorchCast478:nokaTorchCast478, stepNokaTorch478:stepNokaTorch478, nokaTorchTarget478:nokaTorchTarget478, drawCohaClone478:drawCohaClone478, COHA_CLONE_DUR478:COHA_CLONE_DUR478, COHA_CLONE_CD478:COHA_CLONE_CD478, COHA_RAIN_TOTAL478:COHA_RAIN_TOTAL478, RUPII_FIN_HEAL478:RUPII_FIN_HEAL478, RUPII_FIN_INVULN478:RUPII_FIN_INVULN478, RUPII_RUSH_DUR478:RUPII_RUSH_DUR478, RUPII_RUSH_CD478:RUPII_RUSH_CD478, RUPII_RUSH_SPEED_MUL478:RUPII_RUSH_SPEED_MUL478, RUPII_REVIVE_MIN478:RUPII_REVIVE_MIN478, RUPII_REVIVE_MAX478:RUPII_REVIVE_MAX478, NOKA_TORCH_CD478:NOKA_TORCH_CD478, NOKA_TORCH_MUL478:NOKA_TORCH_MUL478, NOKA_TORCH_RANGE478:NOKA_TORCH_RANGE478, skillSay478:skillSay478, SKILL_DESC478:SKILL_DESC478, playerSkillDesc478:playerSkillDesc478, /* 記録478 */ petCry:petCry, MON_CRIES:MON_CRIES, openFleeConfirm:openFleeConfirm, closeFleeConfirm:closeFleeConfirm, maouPresetUnlocked:maouPresetUnlocked, presetListForPicker:presetListForPicker, drawAdvAura:drawAdvAura, ADV_JOBS:ADV_JOBS, advJobOf:advJobOf, advJobIdOf:advJobIdOf, advDefOf:advDefOf, advBranchesFor:advBranchesFor, startAdvCeremony:startAdvCeremony, openAdvDecide:openAdvDecide, openAdvInfo:openAdvInfo, closeAdvInfo:closeAdvInfo, fleeBoss:fleeBoss, useSeal:useSeal, SEAL_MAX:SEAL_MAX, isAdvanced:isAdvanced, ADV_LV:ADV_LV, roleLabel:roleLabel, rangeTagFor:rangeTagFor, applyWeapon:applyWeapon, bossStateLabels2:bossStateLabels, enterHut:enterHut, exitHut:exitHut, startDash:startDash, endDash:endDash, dashJump:dashJump, dashDamage:dashDamage, drawDash:drawDash, DASH_CHAT:DASH_CHAT, DASH_CHAT_COMMON:DASH_CHAT_COMMON, dashChatLine:dashChatLine, DASH_SONG_SEC:DASH_SONG_SEC, DASH_SONG_DELAY525:DASH_SONG_DELAY525, dashSongReady525:dashSongReady525, /* 記録525 */ FILE_ONCE_KEYS:FILE_ONCE_KEYS, DASH_GYU_JUMP_P:DASH_GYU_JUMP_P, DASH_FLY_DIV:DASH_FLY_DIV, DASH_GROUND_DIV:DASH_GROUND_DIV, /* 記録419 */ bossFileSync:bossFileSync, DASH_LEN:DASH_LEN, DASH_SPEED:DASH_SPEED, DASH_XP_RATE:DASH_XP_RATE, DASH_IMG_KEYS:DASH_IMG_KEYS, DASH_IMG13_KEYS:DASH_IMG13_KEYS, DASH_IMG16_KEYS:DASH_IMG16_KEYS, /* 記録446 */ dashMemberPos:dashMemberPos, DASH_RX:DASH_RX, memberByKind:memberByKind, NOKA_COUNTER_DUR:NOKA_COUNTER_DUR, /* 記録447 */ dashRupiiImg:dashRupiiImg, DASH_RUPII_KEYS:DASH_RUPII_KEYS, /* 記録434 */ dashNokaImg488:dashNokaImg488, DASH_NOKA_KEYS:DASH_NOKA_KEYS, /* 記録488 */ dashSeroImg:dashSeroImg, DASH_SERO_KEYS:DASH_SERO_KEYS, /* 記録440 */ dashSeroKeys:dashSeroKeys, DASH_SERO_ADV_KEYS:DASH_SERO_ADV_KEYS, /* 記録442 */ CIRCLE21:CIRCLE21, GATE21_S:GATE21_S, spawnArea21Mobs:spawnArea21Mobs, stepCircle21:stepCircle21, circle21Alive:circle21Alive, spawnFromCircle21:spawnFromCircle21, CIRCLE21_CAP:CIRCLE21_CAP, CIRCLE21_POOL:CIRCLE21_POOL, startStampedeEvent:startStampedeEvent, stampedeEventApply:stampedeEventApply, startStampedeReportDialog:startStampedeReportDialog, stampedeReportApply:stampedeReportApply, wraithkingEverDown:wraithkingEverDown, wraithkingEngaged:wraithkingEngaged, road20GateSealed:road20GateSealed, nokaJoinOpen:nokaJoinOpen, /* 記録448 */ fieldBossBgmKind:fieldBossBgmKind, wardenEngaged:wardenEngaged, /* 記録453 */ /* 記録445 */ COHA_DELIVERY_JOIN_LINES444:COHA_DELIVERY_JOIN_LINES444, TREES21:TREES21, PROPS21:PROPS21, HMAP21:HMAP21, TCOLS21:TCOLS21, TROWS21:TROWS21, /* 記録444 */ GATE_IMG_KEYS:GATE_IMG_KEYS, GATE449_IMG_KEYS:GATE449_IMG_KEYS, /* 記録449 */ RUPII_IMG_KEYS:RUPII_IMG_KEYS, /* 記録450 */ PET_SPR451:PET_SPR451, PET451_IMG_KEYS:PET451_IMG_KEYS, petSpriteKey:petSpriteKey, /* 記録451 */ PET_TRAIT:PET_TRAIT, petTraitTick:petTraitTick, petIsSpirit:petIsSpirit, PET_FIN_CD:PET_FIN_CD, PET_INK_DUR:PET_INK_DUR, PET_INK_MISS:PET_INK_MISS, /* 記録452 */ PET_ZOMBIE_REVIVE_SEC:PET_ZOMBIE_REVIVE_SEC, /* 記録454 */ PET_ZOMBIE_REGEN_INTERVAL:PET_ZOMBIE_REGEN_INTERVAL, /* 記録523 */ PRIEST471_KIND:PRIEST471_KIND, spawnBossPriest471:spawnBossPriest471, stepBossPriest471:stepBossPriest471, bossPriestAlive471:bossPriestAlive471, priestHealAmount471:priestHealAmount471, PRIEST471_HEAL_CD:PRIEST471_HEAL_CD, PRIEST471_HEAL_RATE:PRIEST471_HEAL_RATE, PRIEST471_HEAL_MIN:PRIEST471_HEAL_MIN, PRIEST471_MAX_JOINS:PRIEST471_MAX_JOINS, GOATBISHOP471_IMG_KEYS:GOATBISHOP471_IMG_KEYS, /* 記録471 */ PRIEST455_IMG_KEYS:PRIEST455_IMG_KEYS, /* 記録455 */ FIST456_IMG_KEYS:FIST456_IMG_KEYS, /* 記録456 */ WARRIOR457_IMG_KEYS:WARRIOR457_IMG_KEYS, /* 記録457 */ MAGE459_IMG_KEYS:MAGE459_IMG_KEYS, /* 記録459 */ IMG_BUNDLE_CFG:IMG_BUNDLE_CFG, IMG_BUNDLE_STATE:IMG_BUNDLE_STATE, IMG_BUNDLE_KEYS:IMG_BUNDLE_KEYS, healBrokenImages480:healBrokenImages480, imgHealKey480:imgHealKey480, IMG_HEAL480_TRIES:IMG_HEAL480_TRIES, iconSet480:iconSet480, /* 記録480 */ bossLines481:bossLines481, rotMember481:rotMember481, bossBubbleMember481:bossBubbleMember481, DASH_GX:DASH_GX, /* 記録481 */ bossHealHurt482:bossHealHurt482, npcHealBoss482:npcHealBoss482, stepWraithkingBoss482:stepWraithkingBoss482, /* 記録482 */ WK_BOLT_DMG483:WK_BOLT_DMG483, WK_BOLT2_DMG483:WK_BOLT2_DMG483, WK_BOLT2_CHANCE483:WK_BOLT2_CHANCE483, WK_DEATH_FIRST483:WK_DEATH_FIRST483, WK_DEATH_INTERVAL483:WK_DEATH_INTERVAL483, WK_DEATH_TELEGRAPH483:WK_DEATH_TELEGRAPH483, WK_DEATH_CHANCE483:WK_DEATH_CHANCE483, WK_DEATH_RESIST483:WK_DEATH_RESIST483, wraithkingPowerLv483:wraithkingPowerLv483, startWraithDeath483:startWraithDeath483, resolveWraithDeath483:resolveWraithDeath483, stepWraithDeath483:stepWraithDeath483, /* 記録483 */ WK_RUPII_LINES497:WK_RUPII_LINES497, /* 記録497 */ galdPlus484:galdPlus484, /* 記録484 */ galdQuestState485:galdQuestState485, galdBriefingLines485:galdBriefingLines485, galdBriefingClosing485:galdBriefingClosing485, startGaldBriefing485:startGaldBriefing485, startGaldRebrief485:startGaldRebrief485, openGaldAsk485:openGaldAsk485, closeGaldAsk485:closeGaldAsk485, galdAskChoose485:galdAskChoose485, GALD_ASK485:GALD_ASK485, TENT485_SPOT:TENT485_SPOT, TENT485_IMG_KEYS:TENT485_IMG_KEYS, drawTent485:drawTent485, startTentInn485:startTentInn485, tentFirstLines524:tentFirstLines524, tentFirstTalkReady524:tentFirstTalkReady524, startTentTalk524:startTentTalk524, openTentAsk524:openTentAsk524, closeTentAsk524:closeTentAsk524, tentAskChoose524:tentAskChoose524, TENT_ASK524:TENT_ASK524, /* 記録524 */ nokaJoinSequence485:nokaJoinSequence485, stepDepart485:stepDepart485, /* 記録485 */ GATE23_W:GATE23_W, GATE23_E:GATE23_E, GATE24_W:GATE24_W, GATE24_E:GATE24_E, GATE25_W:GATE25_W, FLAMEFIST25_SPOT:FLAMEFIST25_SPOT, FLAMEFIST486_IMG_KEYS:FLAMEFIST486_IMG_KEYS, spawnArea23Mobs:spawnArea23Mobs, spawnArea24Mobs:spawnArea24Mobs, spawnArea25Mobs:spawnArea25Mobs, stepFlamefistBoss486:stepFlamefistBoss486, flamefistSpriteKey486:flamefistSpriteKey486, drawFlamefistAtField486:drawFlamefistAtField486, galdReportLines486:galdReportLines486, startGaldReport486:startGaldReport486, crystalReportLines518:crystalReportLines518, crystalReportShortLines518:crystalReportShortLines518, startCrystalReport518:startCrystalReport518, /* 記録518 */ knightLines521:knightLines521, knightShortLines521:knightShortLines521, startKnightReport521:startKnightReport521, /* 記録521 */ galdStage486:galdStage486, galdStageForRecord486:galdStageForRecord486, galdClears486:galdClears486, galdPlus1Lines486:galdPlus1Lines486, startGaldPlus1Scene486:startGaldPlus1Scene486, nokaJoinTalkLines486:nokaJoinTalkLines486, /* 記録486 */ ROYALE483_BASE_LV:ROYALE483_BASE_LV, ROYALE483_CORE_LV:ROYALE483_CORE_LV, ROYALE483_CERT_CHANCE:ROYALE483_CERT_CHANCE, ROYALE483_ENGAGE_R:ROYALE483_ENGAGE_R, ROYALE483_MAX_ACTIVE:ROYALE483_MAX_ACTIVE, ROYALE489_MAX_ACTIVE:ROYALE489_MAX_ACTIVE, /* 記録489 */ ROYALE483_PARTIES:ROYALE483_PARTIES, ROYALE483_CORE_NAMES:ROYALE483_CORE_NAMES, ROYALE_DIALOG483_FIRST:ROYALE_DIALOG483_FIRST, ROYALE_DIALOG483_REMATCH:ROYALE_DIALOG483_REMATCH, GATE19_N:GATE19_N, GATE22_S:GATE22_S, CRYSTAL22_SPOT:CRYSTAL22_SPOT, CRYSTAL483_IMG_KEYS:CRYSTAL483_IMG_KEYS, spawnArea22Mobs:spawnArea22Mobs, spawnRoyale483:spawnRoyale483, stepRoyale483:stepRoyale483, royaleGuarded483:royaleGuarded483, royaleCrystalBroken483:royaleCrystalBroken483, royaleVictory483:royaleVictory483, destroyCrystal483:destroyCrystal483, mobTargetable503:mobTargetable503, focusOrNull503:focusOrNull503, partyThreat503:partyThreat503, THREAT503_NEAR:THREAT503_NEAR, THREAT503_PICKUP:THREAT503_PICKUP, rainFieldTargets:rainFieldTargets, seroAbyssTarget:seroAbyssTarget, nearestMob:nearestMob, /* 記録503 */ rupiiReviveCd483:rupiiReviveCd483, rupiiRushDur483:rupiiRushDur483, nokaEvadeBase483:nokaEvadeBase483, nokaCounterMul483:nokaCounterMul483, nokaTorchCd483:nokaTorchCd483, TREES22:TREES22, PROPS22:PROPS22, HMAP22:HMAP22, /* 記録483 */ readingCircleFor:readingCircleFor, READING_CIRCLE_MAX_R:READING_CIRCLE_MAX_R, bossLabelDrawText:bossLabelDrawText, countQuestKill:countQuestKill, /* 記録425・426 */ drawTextNorm:drawTextNorm, wrapText:wrapText, /* 記録431 */ meteorQuestState:meteorQuestState, meteorQuestUnlocked:meteorQuestUnlocked, meteorQuestEligible:meteorQuestEligible, startMeteorQuestDialog:startMeteorQuestDialog, openMeteorChoice:openMeteorChoice, closeMeteorChoice:closeMeteorChoice, meteorChoose:meteorChoose, METEOR_CHOICE:METEOR_CHOICE, startTimeRewindFx:startTimeRewindFx, /* 記録423 */ /* 記録421 */ /* 記録420 */ get DASH(){ return (typeof G !== 'undefined' && G) ? G.dash : null; },
   drawCastleWallTrim:drawCastleWallTrim, drawCastleFloorInlay:drawCastleFloorInlay, drawCastleRunner:drawCastleRunner, drawCastleLightPools:drawCastleLightPools, drawCastleGarland:drawCastleGarland, drawCastleGargoyle:drawCastleGargoyle, drawCastleTreasure:drawCastleTreasure, drawCastleThroneSteps:drawCastleThroneSteps, drawCastleCrystalStrings:drawCastleCrystalStrings, drawCastleRoom:drawCastleRoom, castlePt:castlePt,
   drawTavernWallTrim:drawTavernWallTrim, drawTavernMenuBoard:drawTavernMenuBoard, drawTavernPoster:drawTavernPoster, drawTavernMugRack:drawTavernMugRack, drawTavernMantel:drawTavernMantel, drawTavernCounterDetail:drawTavernCounterDetail, drawTavernStage:drawTavernStage, drawTavernLantern:drawTavernLantern, drawTavernLanterns:drawTavernLanterns, drawTavernRugPattern:drawTavernRugPattern, drawTavernCrates:drawTavernCrates, drawTavernSacks:drawTavernSacks, drawTavernRoom:drawTavernRoom, tavernPt:tavernPt,
   drawHutBunting:drawHutBunting, drawHutWindowDressing:drawHutWindowDressing, drawHutRugPattern:drawHutRugPattern, drawHutClothesRack:drawHutClothesRack, drawHutFullMirror:drawHutFullMirror, drawHutSewingBasket:drawHutSewingBasket, drawHutFloorLamp:drawHutFloorLamp, drawHutPlant:drawHutPlant, drawHutRoom:drawHutRoom, hutPt:hutPt, GACHA490_PRICE:GACHA490_PRICE, GACHA490_BONUS_CAP:GACHA490_BONUS_CAP, GACHA490_NEAR_PX:GACHA490_NEAR_PX, GACHA490_PREFIX:GACHA490_PREFIX, GACHA490_IMG_KEYS:GACHA490_IMG_KEYS, GACHA_MACHINES490:GACHA_MACHINES490, GACHA_TABLE490:GACHA_TABLE490, get GACHA_SAVE490(){ return GACHA_SAVE490; }, get gachaState490(){ return gachaState490; }, get GACHA490(){ return GACHA490; }, gachaMachine490:gachaMachine490, gachaCount490:gachaCount490, gachaAlloc490:gachaAlloc490, gachaSave490:gachaSave490, potionCap490:potionCap490, antidoteCap490:antidoteCap490, paralCap490:paralCap490, wakeCap490:wakeCap490, gachaRoll490:gachaRoll490, gachaApplyPrize490:gachaApplyPrize490, gachaCanSpin490:gachaCanSpin490, gachaScreenDist490:gachaScreenDist490, gachaBusy490:gachaBusy490, tryOpenGacha490:tryOpenGacha490, openGacha490:openGacha490, closeGacha490:closeGacha490, gachaSpin490:gachaSpin490, gachaOnMpChat490:gachaOnMpChat490, gachaNetFlush490:gachaNetFlush490, useCleanseHerbOn490:useCleanseHerbOn490, SEED_DEFS505:SEED_DEFS505, SEED_CAP505:SEED_CAP505, seedCount505:seedCount505, totalSeeds505:totalSeeds505, gachaMemberCount505:gachaMemberCount505, useSeedOn505:useSeedOn505, pickSeed505:pickSeed505, /* 記録505 */ anyParalyzed490:anyParalyzed490, anyAsleep490:anyAsleep490, drawGachaMachine490:drawGachaMachine490, allocAtkOf:allocAtkOf, allocDefOf:allocDefOf /* 記録490 */, noCombatArea501:noCombatArea501, chatBtnVisible501:chatBtnVisible501, topRightApply501:topRightApply501, areaNameBoxH501:areaNameBoxH501 /* 記録501 */ };
