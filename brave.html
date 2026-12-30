@@ -77,7 +77,7 @@ button.fin:disabled{opacity:0.45}
 @keyframes loadBlink{0%,100%{opacity:1}50%{opacity:0.2}}
 @keyframes pulse{from{filter:brightness(1)}to{filter:brightness(1.18)}}
 button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
-.msg{background:var(--paper);border-radius:10px;padding:9px 11px;margin-top:8px;font-size:13px;line-height:1.7;min-height:44px;white-space:pre-wrap}
+.msg{background:var(--paper);border-radius:10px;padding:12px 14px;margin-top:8px;font-size:16px;line-height:1.65;min-height:58px;white-space:pre-wrap} /* 記録540：ログ欄の拡大（font 13px→16px／min-height 44px→58px／padding 9px→12px） */
 .note{color:#cbb8ec;font-size:11px;line-height:1.7;margin-top:10px}
 .bossbar{display:none;background:var(--paper);border-radius:10px;padding:6px 8px;margin-top:8px;font-size:11px}
 .bossbar .bar i{background:linear-gradient(90deg,#b03a3a,#e07a5f)}
@@ -5557,7 +5557,7 @@ function bossFileSync(){
     }
   }
   if(AU.fileSrc && AU.fileKey !== wantKey){ var oldSrc2 = AU.fileSrc; AU.fileSrc = null; AU.fileKey = null; try { oldSrc2.stop(); } catch(e){} }
-  if(wantKey && !AU.fileSrc && !(FILE_ONCE_KEYS[wantKey] && AU.onceDone && AU.onceDone[wantKey]) && !(wantKey === 'scene:dash' && !dashSongReady525())){ /* 記録418：再生し終えた1回きり曲は、その場面の間は再開しない／記録525：ダッシュ曲は開始3秒後まで始めない（syncSceneBgm が毎フレーム呼び直すので、3秒経ったフレームで自然に始まる） */
+  if(wantKey && !AU.fileSrc && !(FILE_ONCE_KEYS[wantKey] && AU.onceDone && AU.onceDone[wantKey]) && !(wantKey === 'scene:dash' && !dashSongReady525())){ /* 記録418：再生し終えた1回きり曲は、その場面の間は再開しない／記録525：ダッシュ曲は開始から遅れて始める（遅れは DASH_SONG_DELAY525 秒。記録539で5秒。syncSceneBgm が毎フレーム呼び直すので、遅れを経たフレームで自然に始まる） */
     try {
       var src = AU.ctx.createBufferSource();
       src.buffer = wantBuf; src.loop = !FILE_ONCE_KEYS[wantKey]; /* 記録418：1回きり曲はループしない */
@@ -5584,7 +5584,7 @@ function audioTick(dt){
     if(AU.preT <= 0){ AU.preT = 3; var nk = nextBossKind(); if(!(AU.bossBuf && AU.bossBuf[nk]) && !(AU.bossLoading && AU.bossLoading[nk])) bossBufLoad(nk); }
   }
   if(!AU.ctx || AU.muted || !AU.bgm || AU.fileSrc) return;
-  if(AU.bgm === 'dash' && !dashSongReady525()) return; /* 記録525：ダッシュ曲が始まるまでの3秒間は、代替のシンセ曲でも埋めない（無音にする。効果音は別経路で従来どおり） */
+  if(AU.bgm === 'dash' && !dashSongReady525()) return; /* 記録525：ダッシュ曲が始まるまでの間（遅れは DASH_SONG_DELAY525 秒。記録539で5秒）は、代替のシンセ曲でも埋めない（無音にする。効果音は別経路で従来どおり） */
   if(FILE_ONCE_KEYS['scene:' + AU.bgm] && AU.onceDone && AU.onceDone['scene:' + AU.bgm]) return; /* 記録418：1回きり曲が終わった後は無音（シンセで埋めない） */
   var song = AU.bgm === 'boss' ? BGM_BOSS : BGM_FIELD;
   var spb = 60 / song.bpm / 2;
@@ -6035,7 +6035,11 @@ function hitEnemy(e, dmg, from, crit, pierce){ /* 記録443：pierce=true の時
   if(mitE && !pierce && !spirit452) dmg = Math.max(1, dmg - mitE); /* 記録443：防御貫通 */
   e.hp -= dmg; e.flash = 0.12; gainGauge(from, 0.35); sfx(crit ? 'crit' : 'hit');
   clogAtk531(from, clogEnemyName531(e), dmg, false); /* 記録531 */
-  if(from && from !== e && !e.crystal483){ var kx = e.x - from.x, ky = e.y - from.y, kd = Math.hypot(kx, ky) || 1; e.x += kx/kd*3; e.y += ky/kd*3; } /* 記録483：クリスタルは吹き飛ばない */
+  /* 記録538：記録483の被弾吹き飛ばし（攻撃者と反対へ3px）は廃止した。囲んだ敵が
+     別方向からの一撃ごとに押し戻され、その場で小刻みに往復する「震え」の原因だった
+     （実測：トレントを囲むと符号反転188回／12秒→廃止で0回）。押し戻しと歩いて戻る
+     往復自体が震えになるため、間隔制限では抑え切れなかった。手応えは点滅・
+     ダメージ数字・効果音が担う。クリスタルも当然もう吹き飛ばない */
   addFloat(e.x+(Math.random()*16-8), e.y-e.r-8, ''+dmg, '#fff');
   if(e.hp <= 0 && G.mode==='field'){ if(from && from.kind === 'noka' && !G.joined.noka) e.noReward485 = true; /* 記録485：合流前の、のかが倒した敵では経験値もラテも入らない */ if(e.crystal483) destroyCrystal483(e); else killMob(e); } /* 記録483：クリスタルの破壊は専用イベントへ */
 }
@@ -19407,7 +19411,7 @@ var TEX_STATS = {rock:0, earth:0, steps:0};
    全体の hurtMember は改変しない）。受けたダメージはそのままボス戦へ持ち越される */
 var DASH_LEN = 39345, DASH_SPEED = 215, DASH_GROUND_Y = 590, DASH_PX = 150, DASH_GX = 300, DASH_RX = 202; /* 記録481：ぎゅーたんはさらに前（300）へ出る。先頭として他メンバー（るぴぃ202／主人公150）と重ならない位置 */ /* 記録447：るぴぃはぎゅーたんの直後（202）を走る */ /* 記録414：約3分走る／記録418：39345÷215＝183秒。曲が終わって無音になって少ししたらゴールする長さに調整（下記 DASH_SONG_SEC） */
 var DASH_SONG_SEC = 177; /* 記録418：ダッシュ曲「Heart of the Fray」の長さ（秒）。ダッシュの総尺はこの曲＋約6秒の無音。曲はループさせず1回だけ鳴らす（FILE_ONCE_KEYS） */
-var DASH_SONG_DELAY525 = 3; /* 記録525：ダッシュ曲は開始から3秒後に鳴り始める（魔王様の指示。曲が終わった後に無音でダッシュが続く区間を短くするため）。内訳は先頭3秒の無音＋曲177秒＋終盤の無音約3秒＝総尺183秒 */
+var DASH_SONG_DELAY525 = 5; /* 記録525：ダッシュ曲は開始から遅れて鳴り始める（魔王様の指示。曲が終わった後に無音でダッシュが続く区間を短くするため）。遅れは当初3秒だったが、記録539で5秒に変更した（魔王様の実機感想「微妙でしたので5秒遅れに」）。内訳は先頭5秒の無音＋曲177秒＋終盤の無音約1秒＝総尺183秒 */
 function dashSongReady525(){
   /* 記録525：ダッシュ曲を開始してよいか。ダッシュ中は、開始からの経過時間
      （G.dash.t。stepDash が進めるゲーム内時間）が DASH_SONG_DELAY525 秒に
