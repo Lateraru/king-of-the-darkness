@@ -58,6 +58,25 @@
 </div>
 </div>
 
+<section id="newyear" style="display:none">
+<h2>新年のご挨拶</h2>
+<div class="card">
+<p><strong style="color:#e5383b">【魔王らてらる】</strong></p>
+<p>あけましておめでとう</p>
+<p>新しい年も魔王は活動を続けて行く予定だ</p>
+<p>ピグパだけでなくファンサイトでも会おう</p>
+<p><strong style="color:#a06cd5">【魔王らて子】</strong></p>
+<p>あけましておめでとぉ♥️</p>
+<p>魔王らて子だぉ</p>
+<p>ブレイブハート、レベル80まで上がるようになったぉ</p>
+<p>登場ファン🈂️メンバーは5人になったぉ</p>
+<p>今年もいっぱい遊びに来てねぇ♥️</p>
+</div>
+</section>
+<script>
+if (Date.now() >= Date.parse('2026-12-31T15:00:00Z')) { var ny = document.getElementById('newyear'); if (ny) ny.style.display = ''; }
+</script>
+
 <section id="profile">
 <h2>プロフィール</h2>
 <div class="cards">
@@ -196,7 +215,7 @@ document.getElementById('shareCopy').addEventListener('click', function(){
 <script>
 /* 来訪者カウンター＋導線クリック記録: デプロイ時に STATS_BASE へ接続先を設定（それまでは何もしません） */
 (function(){
-  var STATS_BASE = '';
+  var STATS_BASE = 'https://stats.trailer-project.com';
   if (!STATS_BASE) return;
   document.addEventListener('click', function(ev){
     var a = (ev.target && ev.target.closest) ? ev.target.closest('a[href]') : null;
