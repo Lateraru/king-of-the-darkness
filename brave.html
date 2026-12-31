@@ -709,6 +709,7 @@ button.stance{flex:0 1 auto;min-width:0;font-size:11px;padding:8px 6px}
 <script src="assets/audio21.js"></script> <!-- 記録410：大魔導士曲「The Archmage's Defiance」（魔王様提供） -->
 <script src="assets/audio22.js"></script> <!-- 記録445：レイスキング曲「The Hollow Throne」（魔王様提供） -->
 <script src="assets/audio27.js"></script> <!-- 記録453：番騎士曲「Under the Iron Crown」（魔王様提供） -->
+<script src="assets/audio28.js"></script> <!-- 記録562：ゴウエン曲「Beneath the Molten Caldera」（魔王様提供） -->
 <script>
 "use strict";
 /* ===== 魔王ブレイブハート試作版 =====
@@ -2773,11 +2774,11 @@ function redeemCampaign(){
 
 var G = null;
 /* ---------- レベルとステータス振り分け（記録234・魔王様の仕様） ----------
-   レベル上限は当面70（LV_CAP、記録417で50から引き上げ）。ゆくゆく9999まで上げる前提で、必要経験値は
+   レベル上限は当面80（LV_CAP、記録417で50→70、記録563で70→80に引き上げ）。ゆくゆく9999まで上げる前提で、必要経験値は
    xpNext() の式だけで決まる（テーブルを持たないので上限変更は定数1つ）。
    1レベルで3ポイント、ステータス画面で自由に振り分ける（せろ・ぎゅーたん・
    魔王っちも同じ）。会心率は0.1%刻み最大+30%、リキャスト短縮は0.1%刻み最大+20%。 */
-var LV_CAP = 70; /* 記録417：魔王様の指示で50から引き上げ */
+var LV_CAP = 80; /* 記録563：魔王様の指示で70から引き上げ（記録417で50→70）。上がりにくさは xpNext の式のまま不変 */
 var LEVEL_KEY = 'braveLevelV1';
 var LEVEL_BAK_KEY = 'braveLevelBakV1'; /* 記録356：レベル保存の保険バックアップ（更新でレベルが戻らないように） */
 var ALLOC_DEFS = [
@@ -2819,7 +2820,7 @@ var LEVELS = (function(){
 function saveLevels(){ try{ localStorage.setItem(LEVEL_KEY, JSON.stringify(LEVELS)); }catch(e){}
   try{ var bv = JSON.parse(localStorage.getItem(LEVEL_BAK_KEY) || 'null'); var bs = (bv && bv.data) ? levelScore(parseLevels(bv.data)) : 0;
     if(levelScore(LEVELS) >= bs) localStorage.setItem(LEVEL_BAK_KEY, JSON.stringify({t: Date.now(), data: LEVELS})); }catch(e){} /* バックアップは「より進んだ状態」でしか上書きしない（記録356） */ }
-function xpNext(lv){ if(lv < 50) return 36 + (lv - 1) * 24 + (lv - 1) * (lv - 1) * 2; var k417 = lv - 50; return 12000 + k417 * 1600 + k417 * k417 * 140; } /* 記録417：Lv50からは上がりにくく（魔王様の指示）。49までは従来式のまま、50以降は傾きを切り替えた別式（50→51は12,000＝49→50の約2.1倍、69→70は92,940）。長編化（上限9999）でも式のまま延びる */
+function xpNext(lv){ if(lv < 50) return 36 + (lv - 1) * 24 + (lv - 1) * (lv - 1) * 2; var k417 = lv - 50; return 12000 + k417 * 1600 + k417 * k417 * 140; } /* 記録417：Lv50からは上がりにくく（魔王様の指示）。49までは従来式のまま、50以降は傾きを切り替えた別式（50→51は12,000＝49→50の約2.1倍、69→70は92,940）。長編化（上限9999）でも式のまま延びる。記録563の上限80化でも式は不変（70→71は100,000、79→80は176,140） */
 function memberKeyOf(m){ if(!m) return null; if(m.kind === 'player') return 'hero'; if(m.kind === 'sero') return 'sero'; if(m.kind === 'gyutan') return 'gyutan'; if(m.kind === 'monster') return 'mon'; if(m.kind === 'coha') return 'coha'; if(m.kind === 'rupii') return 'rupii'; if(m.kind === 'noka') return 'noka'; return null; } /* 記録432：るぴぃ／記録443：のか */
 function levelOf(m){ var k = memberKeyOf(m); if(!k) return null; if(k === 'mon') return petLevelOf495(m); return LEVELS[k]; } /* 記録495：ペットのレベルは個体ごとに持つ */
 /* ---------- 記録495：ペットのレベル・経験値の個別化（魔王様の指示 2026-12-29） ----------
@@ -5300,7 +5301,7 @@ function gainGauge(m, v){ if(m) m.gauge = Math.min(100, (m.gauge || 0) + v); }
 
 /* ---------- 音（Web Audioで合成：曲も効果音もファイル不要） ---------- */
 var AU = {ctx:null, master:null, dead:false, muted:false, bgm:null, step:0, t:0, lastPlay:{}, fileSrc:null, fileKey:null, bossBuf:null, bufStarted:false, sceneBuf:null, sceneLoading:{}, bundleLoaded:{}};
-var BOSS_BGM = window.__BOSS_BGM || { stone:'', iron:'' }; /* ボス戦の曲：石の巨人・鉄の巨人=ポラリス作曲／守護巨神・黒騎士=魔王様提供（2026-12-13）／門番騎士ガルド=魔王様作曲「the_iron_siege」（記録385・audio19.js）／聖泉の守護霊レイスキング=魔王様提供「The Hollow Throne」（記録445・audio22.js）／結界塔の番騎士=魔王様提供「Under the Iron Crown」（記録453・audio27.js） */
+var BOSS_BGM = window.__BOSS_BGM || { stone:'', iron:'' }; /* ボス戦の曲：石の巨人・鉄の巨人=ポラリス作曲／守護巨神・黒騎士=魔王様提供（2026-12-13）／門番騎士ガルド=魔王様作曲「the_iron_siege」（記録385・audio19.js）／聖泉の守護霊レイスキング=魔王様提供「The Hollow Throne」（記録445・audio22.js）／結界塔の番騎士=魔王様提供「Under the Iron Crown」（記録453・audio27.js）／炎拳の武闘家ゴウエン=魔王様提供「Beneath the Molten Caldera」（記録562・audio28.js） */
 try { AU.muted = localStorage.getItem('braveSoundV1') === 'off'; } catch(e){}
 function auInit(){
   if(AU.ctx || AU.dead) return;
