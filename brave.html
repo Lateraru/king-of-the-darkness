@@ -2941,7 +2941,7 @@ function newMember(kind, name, x, y, hp, atk, range, interval, speed){
 }
 var ITEMS_KEY = 'braveItemsV1';
 var SEAL_MAX = 99; /* 破界の札の所持上限（記録435：99枚まで持てる） */
-var STONE_MAX = 99; /* 魔石の所持上限（記録325） */
+var STONE_MAX = 300; /* 魔石の所持上限（記録325・記録568で99→300に引き上げ） */
 function loadItems(){
   G.stones = 0;
   try{ var v = JSON.parse(localStorage.getItem(ITEMS_KEY) || 'null');
@@ -7841,7 +7841,8 @@ function galdReportLines486(){
   return [
     {kind:'rateraru', name:'魔王らてらる', text:'おー、のか\nキャンプ9時間勉強の\n真っ只中だったと思うが\n強力ありがとう'},
     {kind:'noka', name:'のか', text:'勉強中でも\n身体動かさないと\nいけないですからね'},
-    {kind:'rateraru', name:'魔王らてらる', text:'これでガルド+1を倒せる\n道筋が出来たはずだ\nさあ行け‼️' + nm + '\nガルド+1攻略は\nそなたの活躍に\nかかっているのだ‼️'}
+    {kind:'rateraru', name:'魔王らてらる', text:'これでガルド+1を倒せる\n道筋が出来たはずだ'},
+    {kind:'rateraru', name:'魔王らてらる', text:'さあ行け‼️' + nm + '\nガルド+1攻略は\nそなたの活躍に\nかかっているのだ‼️'} /* 記録566：旧エントリは6行で会話枠の表示上限5行を超え最終行が描画されなかったため、改行位置のまま2エントリに分割（文面は不変） */
   ];
 }
 function galdPlus1Lines486(){
@@ -12799,7 +12800,7 @@ function renderStatus(){
   var unspent = 0; ms.forEach(function(x){ var L = levelOf(x); if(L) unspent += (L.pts || 0); });
   if(unspent > 0 && body && body.setAttribute) body.setAttribute('data-unspent', String(unspent));
   var warnH = unspent > 0 ? '<div style="background:rgba(224,86,86,.16);border:1px solid rgba(224,86,86,.55);border-radius:8px;padding:6px 8px;margin-bottom:8px;font-size:12px;color:#ffb9b9">⚠ 未振り分けのポイントが合計 ' + unspent + ' あります　レベルアップが無駄にならないよう振り分けてください</div>' : '';
-  var stoneWarnH493 = (G.stones || 0) >= STONE_MAX ? '<div style="background:rgba(224,86,86,.16);border:1px solid rgba(224,86,86,.55);border-radius:8px;padding:6px 8px;margin-bottom:8px;font-size:12px;color:#ffb9b9">⚠ 魔石がこれ以上持てません<br>鍛冶屋で武器を鍛えましょう</div>' : ''; /* 記録493：魔石が上限（STONE_MAX=99）の間だけ出す警告。文面は魔王様指定の2行そのまま */
+  var stoneWarnH493 = (G.stones || 0) >= STONE_MAX ? '<div style="background:rgba(224,86,86,.16);border:1px solid rgba(224,86,86,.55);border-radius:8px;padding:6px 8px;margin-bottom:8px;font-size:12px;color:#ffb9b9">⚠ 魔石がこれ以上持てません<br>鍛冶屋で武器を鍛えましょう</div>' : ''; /* 記録493：魔石が上限（STONE_MAX=300、記録568で引き上げ）の間だけ出す警告。文面は魔王様指定の2行そのまま */
   var w = weaponOf(m);
   var h = '<div style="background:rgba(255,217,74,.12);border:1px solid rgba(255,217,74,.5);border-radius:8px;padding:6px 8px;margin-bottom:8px;font-size:13px;color:#ffd94d">所持ラテ　' + getLate() + ' ラテ　／　やくそう　' + (G.potions || 0) + '　／　毒消し　' + (G.antidotes || 0) + '　／　結界の札　' + (G.seals || 0) + '　／　上位の証　' + (G.certs || 0) + '　／　魔石　' + (G.stones || 0) + '　／　剛力の薬　' + (G.atkpots || 0) + '　／　魔力の薬　' + (G.magpots || 0) + '　／　剛力の薬（改）　' + (G.atkpots2 || 0) + '　／　魔力の薬（改）　' + (G.magpots2 || 0) + '　／　疾風の薬　' + (G.spdpots || 0) + '　／　疾風の薬（改）　' + (G.spdpots2 || 0) + '　／　会心の薬　' + (G.critpots || 0) + '　／　会心の薬（改）　' + (G.critpots2 || 0) + '</div>' /* 記録530・記録535・記録556・記録560 */ + warnH + stoneWarnH493;
   var hico = statusIcon(m);
@@ -12859,7 +12860,7 @@ function renderStatus(){
         + '<br>攻撃 ' + atkDisp + '／間隔 ' + wp.interval + '秒<br>' + weaponDispDesc(wp, m) + '</button>';
     });
   }
-  if(m.kind === 'player' || m.kind === 'sero' || m.kind === 'gyutan' || m.kind === 'coha'){
+  if(m.kind === 'player' || m.kind === 'sero' || m.kind === 'gyutan' || m.kind === 'coha' || m.kind === 'rupii' || m.kind === 'noka'){ /* 記録567：るぴぃ・のかにも防具欄を出す */
     var aown = SHOP_SAVE.armorOwned[m.kind] || [];
     if(aown.length){
       var acur = armorOf(m);
@@ -13616,7 +13617,7 @@ var SKILL_DESC478 = {
   barrierBlast: '周りの敵みんなに当たる‼️', /* 結界破り（全体攻撃の時） */
   clone: '分身が攻撃を引き受ける‼️',        /* 影の分身 */
   rush: '動きも回復も2倍速‼️',              /* 韋駄天の癒し手 */
-  torch: '遠くの敵にも炎が届く‼️',          /* 松明投げ */
+  torch: '松明いっくよー😻',               /* 松明投げ（記録565：魔王様指定の掛け声） */
   step: '回避60パーセントにアップ‼️'        /* 残影ステップ（魔王様の例示どおり） */
 };
 function skillSay478(m, name, desc){
@@ -18241,7 +18242,7 @@ var SHOP_WEAPONS = [
 var SMITH_KEY = 'braveSmithV1';
 var SMITH = (function(){ try{ var v = JSON.parse(localStorage.getItem(SMITH_KEY) || 'null'); if(v && typeof v === 'object' && v.levels) return v; }catch(e){} return {levels:{}}; })();
 function saveSmith(){ try{ localStorage.setItem(SMITH_KEY, JSON.stringify(SMITH)); }catch(e){} }
-var SMITH_TARGETS = {maouken:'主人公', maouken2:'主人公', hoshikuzu:'主人公', hoshiyomi:'せろ', kokuyoku:'ぎゅーたん', hakai:'こは'};
+var SMITH_TARGETS = {maouken:'主人公', maouken2:'主人公', hoshikuzu:'主人公', hoshiyomi:'せろ', kokuyoku:'ぎゅーたん', hakai:'こは', mikazuki:'るぴぃ', taimatsu:'のか'}; /* 記録567：るぴぃ・のかの専用武器も鍛冶の対象に（他の仲間と同じ扱い） */
 var SMITH_COSTS = [
   {late:300, stone:1}, {late:700, stone:2}, {late:1500, stone:3}, {late:3000, stone:5}, {late:6000, stone:8},
   {late:10000, stone:12}, {late:16000, stone:17}, {late:25000, stone:23}, {late:38000, stone:30}, {late:60000, stone:40}
@@ -18262,7 +18263,7 @@ function smithUpgrade(id){
   if(!spendLate(cost.late)){ setMsg('ラテが足りません'); renderShop(); return; }
   G.stones -= cost.stone; saveItems();
   SMITH.levels[id] = lv + 1; saveSmith();
-  ['player','sero','gyutan','coha'].forEach(function(k){ var mm = memberByKind(k); if(mm && mm.equip === id) applyWeapon(mm); });
+  ['player','sero','gyutan','coha','rupii','noka'].forEach(function(k){ var mm = memberByKind(k); if(mm && mm.equip === id) applyWeapon(mm); }); /* 記録567 */
   sfx('coin');
   var def = anyWeaponDef(id);
   setMsg((def ? def.name : id) + 'を +' + (lv + 1) + ' に鍛えた');
@@ -18270,7 +18271,7 @@ function smithUpgrade(id){
 }
 function weaponClassOf(m){ if(!m) return null; if(m.kind !== 'player') return null; if(m.cls === 'warrior') return 'warrior'; if(m.cls === 'martial') return 'martial'; if(m.cls === 'mage' || m.cls === 'priest') return 'magic'; return null; }
 function shopWeaponFor(id){ for(var i=0;i<SHOP_WEAPONS.length;i++) if(SHOP_WEAPONS[i].id === id) return SHOP_WEAPONS[i]; return null; }
-/* 防具も職業専用（記録322）：戦士＝鎧、武闘家＝胴衣・道衣、魔法使い＝ローブ、僧侶＝法衣。仲間は せろ・こは＝魔法使い、ぎゅーたん＝武闘家 */
+/* 防具も職業専用（記録322）：戦士＝鎧、武闘家＝胴衣・道衣、魔法使い＝ローブ、僧侶＝法衣。仲間は せろ・こは＝魔法使い、ぎゅーたん＝武闘家、るぴぃ＝僧侶、のか＝戦士（記録567） */
 var ARMORS = [
   {id:'light', cls:'warrior', name:'軽装の鎧', red:2, price:600},
   {id:'mid', cls:'warrior', name:'騎士の鎧', red:4, price:1200},
@@ -18290,9 +18291,11 @@ var ARMORS = [
   {id:'houi4', cls:'priest', name:'魔王の法衣', red:8, price:5000},
   {id:'sero_robe', cls:'mage', only:'sero', name:'星詠みのローブ', red:9, price:5000},
   {id:'gyutan_armor', cls:'martial', only:'gyutan', name:'黒翼の戦衣', red:9, price:5000},
-  {id:'coha_robe', cls:'mage', only:'coha', name:'結界のローブ', red:9, price:5000}
+  {id:'coha_robe', cls:'mage', only:'coha', name:'結界のローブ', red:9, price:5000},
+  {id:'rupii_houi', cls:'priest', only:'rupii', name:'三日月の法衣', red:9, price:5000}, /* 記録567：るぴぃ専用防具（記録323の本人専用防具と同じ段） */
+  {id:'noka_armor', cls:'warrior', only:'noka', name:'ノワールの騎士鎧', red:9, price:5000} /* 記録567：のか専用防具（同上） */
 ];
-function armorClassOf(m){ if(!m) return null; if(m.kind === 'player') return m.cls || null; if(m.kind === 'sero') return 'mage'; if(m.kind === 'gyutan') return 'martial'; if(m.kind === 'coha') return 'mage'; return null; }
+function armorClassOf(m){ if(!m) return null; if(m.kind === 'player') return m.cls || null; if(m.kind === 'sero') return 'mage'; if(m.kind === 'gyutan') return 'martial'; if(m.kind === 'coha') return 'mage'; if(m.kind === 'rupii') return 'priest'; if(m.kind === 'noka') return 'warrior'; return null; } /* 記録567：るぴぃ（僧侶系＝法衣）・のか（騎士＝鎧）にも防具の職業区分を持たせる */
 function armorDefOf(id){ for(var i=0;i<ARMORS.length;i++) if(ARMORS[i].id === id) return ARMORS[i]; return null; }
 var SHOP_KEY = 'braveShopV1';
 var SHOP_SAVE = (function(){ try{ var v = JSON.parse(localStorage.getItem(SHOP_KEY) || 'null'); if(v && typeof v === 'object'){ v.weapons = Array.isArray(v.weapons) ? v.weapons : []; v.armorOwned = v.armorOwned || {}; v.armorEquip = v.armorEquip || {}; return v; } }catch(e){} return {weapons:[], armorOwned:{}, armorEquip:{}}; })();
@@ -18371,7 +18374,7 @@ function renderShop(){
     });
     h += '<p class="shNote">魔石は敵を倒すとたまに手に入ります　強化するほど値段が跳ね上がります</p>';
   } else if(shopState.type === 'armor'){
-    ['player','sero','gyutan','coha'].forEach(function(kind){
+    ['player','sero','gyutan','coha','rupii','noka'].forEach(function(kind){ /* 記録567：るぴぃ・のかも防具屋の対象に */
       var m = memberByKind(kind); if(!m) return;
       var own = SHOP_SAVE.armorOwned[kind] || [];
       var curA = armorOf(m);
@@ -20469,7 +20472,7 @@ var GACHA490_REASONS = {
 /* ================= 記録505：ガチャのステータス景品を「種」アイテム化 =================
    保存形式（braveGachaV1 に追加）：
    ・seeds{atk,def,mdef,mpow,hp,crit,cdr}＝道具袋にある種の所持数。所持上限は SEED_CAP505（999個）。
-     札・魔石（99）より緩い大きな上限で、当選分は実質そのまま貯められる形にした
+     札・魔石（300、記録568で引き上げ）より緩い大きな上限で、当選分は実質そのまま貯められる形にした
    ・memberBonus{player,sero,gyutan,coha,rupii,noka}＝種を使って各メンバーに付けた回数（種類ごと）。
      上限はメンバーごと・種類ごとに GACHA490_BONUS_CAP（20回）
    ・bonus は記録490時代に主人公へ直接付いた既存分。そのまま残し、主人公の実効値と上限カウントに合算する
