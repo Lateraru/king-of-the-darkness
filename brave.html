@@ -7677,7 +7677,7 @@ var HELP_SECTIONS = [
   {h:'ラテ（お金）', lines:[
     '敵を倒すと、ラテが共通のお財布に入ります',
     '武器屋・防具屋で装備を買い、鍛冶屋で専用武器を強くできます',
-    '鍛冶屋では「上位の証」3枚で、武器1本の強化上限を+10から+20まで解放できます',
+    '鍛冶屋では、+10まで鍛えた武器を「上位の証」3枚で、強化上限+20まで解放できます',
     '上限解放した武器には金色のエフェクトが付きます　オンラインでは他のプレイヤーからも見えます',
     '宿屋に泊まると、みんなのHPが全回復します',
     '噴水の道具屋の「剛力の薬」「魔力の薬」は、飲んだ人の攻撃力・魔力が60秒間 3割上がります（200ラテ）',
@@ -18500,6 +18500,7 @@ function smithUnlock585(id){ /* 記録585：上位の証3枚で、その武器1�
   var def = anyWeaponDef(id);
   if(def && def.hidden584){ setMsg('まだ解放できない武器です'); renderShop(); return; } /* 記録584：非表示の武器は UI に出ないため通常はここに来ない（二重の守り） */
   if(smithUnlocked585(id)){ setMsg('もう上限解放してあります'); renderShop(); return; }
+  if(smithLevel(id) < SMITH_MAX_LV){ setMsg('上限解放は +10 まで鍛えた武器だけです'); renderShop(); return; } /* 記録586：解放の条件は +10 到達（表示側でも +10 未満には出さないが、万一の経路対策として関数側でもガードする） */
   if(!smithOwned584(id)){ setMsg('まだ持っていない武器です'); renderShop(); return; }
   if((G.certs || 0) < SMITH_UNLOCK_CERTS585){ setMsg('上位の証が足りません（現在 ' + (G.certs || 0) + ' 枚／必要 ' + SMITH_UNLOCK_CERTS585 + ' 枚）'); renderShop(); return; }
   G.certs -= SMITH_UNLOCK_CERTS585; saveItems();
@@ -18636,14 +18637,15 @@ function renderShop(){
       var unl585 = smithUnlocked585(id); /* 記録585 */
       var cost = lv < smithCap585(id) ? SMITH_COSTS[lv] : null; /* 記録585：上限は解放状態で変わる（通常 +10／解放後 +20） */
       var dis = !ownedW ? '未所持' : (!cost ? '最大まで強化済み' : ((late < cost.late || (G.stones || 0) < cost.stone) ? '素材かラテが足りません' : ''));
+      var unlReady586 = ownedW && lv >= SMITH_MAX_LV; /* 記録586：上限解放のボタンと説明行は +10 まで鍛えた武器にだけ出す（魔王様の指示。+0〜+9 は通常の「鍛える」表示のみ） */
       var unlLine585 = unl585 ? '<br><span class="wTag">上限解放済み</span> +20 まで鍛えられます'
-        : (ownedW ? '<br>上限解放：上位の証 ' + SMITH_UNLOCK_CERTS585 + ' 枚で +20 まで鍛えられるようになります（証の所持 ' + (G.certs || 0) + ' 枚）' : '');
-      var unlBtn585 = (!unl585 && ownedW) ? '<button type="button" class="shBuy" data-sunlock585="' + id + '"' + ((G.certs || 0) < SMITH_UNLOCK_CERTS585 ? ' disabled' : '') + '>上限解放（証' + SMITH_UNLOCK_CERTS585 + '枚）</button>' : '';
+        : (unlReady586 ? '<br>上限解放：上位の証 ' + SMITH_UNLOCK_CERTS585 + ' 枚で +20 まで鍛えられるようになります（証の所持 ' + (G.certs || 0) + ' 枚）' : '');
+      var unlBtn585 = (!unl585 && unlReady586) ? '<button type="button" class="shBuy" data-sunlock585="' + id + '"' + ((G.certs || 0) < SMITH_UNLOCK_CERTS585 ? ' disabled' : '') + '>上限解放（証' + SMITH_UNLOCK_CERTS585 + '枚）</button>' : '';
       h += '<div class="shRow"><div class="shMain"><span class="shName">' + def.name + smithTag(id) + '</span><span class="wTag">' + SMITH_TARGETS[id] + '専用</span><br>攻撃 ' + (def.atk + smithBonusOf(id)) + (lv > 0 ? '（強化 +' + lv + '）' : '') + '<br>' + (cost ? '次の強化：' + cost.late + 'ラテ／魔石 ' + cost.stone : (unl585 ? 'これ以上は鍛えられません' : '上限解放すると +20 まで鍛えられます')) + unlLine585 + '</div>'
         + (dis ? '<span class="shOwned">' + dis + '</span>' : '<button type="button" class="shBuy" data-smith="' + id + '">鍛える</button>') + unlBtn585
         + '</div>';
     });
-    h += '<p class="shNote">魔石は敵を倒すとたまに手に入ります　強化するほど値段が跳ね上がります<br>上位の証3枚で、武器1本の強化上限を +20 まで解放できます　上限解放した武器には金色のエフェクトが付きます</p>'; /* 記録585 */
+    h += '<p class="shNote">魔石は敵を倒すとたまに手に入ります　強化するほど値段が跳ね上がります<br>+10 まで鍛えた武器は、上位の証3枚で強化上限を +20 まで解放できます　上限解放した武器には金色のエフェクトが付きます</p>'; /* 記録585／記録586：解放の対象は +10 まで鍛えた武器と明記 */
   } else if(shopState.type === 'armor'){
     ['player','sero','gyutan','coha','rupii','noka'].forEach(function(kind){ /* 記録567：るぴぃ・のかも防具屋の対象に */
       var m = memberByKind(kind); if(!m) return;
